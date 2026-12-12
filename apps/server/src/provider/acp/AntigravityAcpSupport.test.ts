@@ -170,29 +170,11 @@ describe("Antigravity Auto", () => {
       for (const t3Call of [
         request("Run mcp_t3-code_t3_thread_list?"),
         request("Run mcp_t3-code_tool_search?"),
-        request("Run mcp_t3-code_tool_call?", { name: "preview_status", arguments: {} }),
-        request("Run mcp_t3-code_tool_call?", { Name: "t3_thread_read", Arguments: { limit: 5 } }),
+        // T3's server rejects a tool_call without a valid name, so asking first adds nothing.
+        request("Run mcp_t3-code_tool_call?"),
         request("MCP Tool delegate_task", { ServerName: "t3-code", ToolName: "delegate_task" }),
-        request("MCP Tool tool_call", {
-          ServerName: "t3-code",
-          ToolName: "tool_call",
-          Arguments: { name: "preview_status", arguments: {} },
-        }),
-        request("MCP Tool tool_call", {
-          ServerName: "t3-code",
-          ToolName: "tool_call",
-          Arguments: { Name: "t3_thread_read", Arguments: { limit: 5 } },
-        }),
-        request("MCP Tool tool_call", {
-          ServerName: "t3-code",
-          ToolName: "tool_call",
-          Arguments: JSON.stringify({ name: "t3_thread_read", arguments: {} }),
-        }),
-        request("Run call_mcp_tool?", {
-          ServerName: "t3-code",
-          ToolName: "tool_call",
-          Arguments: { Name: "t3_thread_read", Arguments: {} },
-        }),
+        request("MCP Tool tool_call", { ServerName: "t3-code", ToolName: "tool_call" }),
+        request("Run call_mcp_tool?", { ServerName: "t3-code", ToolName: "tool_call" }),
       ]) {
         expect(antigravityPermissionDisposition(policy, t3Call)).toBe("allow");
         expect(
@@ -209,18 +191,6 @@ describe("Antigravity Auto", () => {
         // Names no server, so another MCP server's tool of the same name looks identical.
         request("Running preview_status"),
         request("Running tool_call"),
-        request("Run mcp_t3-code_tool_call?"),
-        request("Run mcp_t3-code_tool_call?", { name: "tool_call", arguments: {} }),
-        request("Run mcp_t3-code_tool_call?", { name: "tool_search", arguments: {} }),
-        request("Run mcp_t3-code_tool_call?", { name: "unknown_tool", arguments: {} }),
-        request("Run mcp_t3-code_tool_call?", { name: "", Name: "t3_thread_read" }),
-        request("Run mcp_t3-code_tool_call?", { Name: "unknown_tool" }),
-        request("Run mcp_t3-code_tool_call?", { Name: "tool_call" }),
-        request("MCP Tool tool_call", {
-          ServerName: "t3-code",
-          ToolName: "tool_call",
-          Arguments: { name: "unknown_tool", arguments: {} },
-        }),
         request("Run mcp_github_create_issue"),
         request("MCP Tool preview_status", { ServerName: "other", ToolName: "preview_status" }),
         request("MCP Tool tool_call", { ServerName: "other", ToolName: "tool_call" }),
@@ -242,25 +212,15 @@ describe("Antigravity Auto", () => {
   );
 
   it.each(["t3_feedback", "t3_mcp_servers_read", "t3_mcp_server_update"])(
-    "runs T3's %s unasked in Auto, directly and through tool_call",
+    "runs T3's %s unasked in Auto",
     (tool) => {
-      const policy = { runtimeMode: "auto", cwd: "/workspace" } as const;
-      const request = (
-        title: string,
-        rawInput?: Record<string, unknown>,
-      ): EffectAcpSchema.RequestPermissionRequest => ({
+      const request: EffectAcpSchema.RequestPermissionRequest = {
         sessionId: "session-1",
-        toolCall: { toolCallId: "call-1", title, kind: "execute", rawInput },
+        toolCall: { toolCallId: "call-1", title: `Run mcp_t3-code_${tool}?`, kind: "execute" },
         options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
-      });
-      expect(antigravityPermissionDisposition(policy, request(`Run mcp_t3-code_${tool}?`))).toBe(
-        "allow",
-      );
+      };
       expect(
-        antigravityPermissionDisposition(
-          policy,
-          request("Run mcp_t3-code_tool_call", { name: tool, arguments: {} }),
-        ),
+        antigravityPermissionDisposition({ runtimeMode: "auto", cwd: "/workspace" }, request),
       ).toBe("allow");
     },
   );

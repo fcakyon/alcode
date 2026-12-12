@@ -233,34 +233,8 @@ const ANTIGRAVITY_T3_MCP_TITLE = /^Run mcp_t3-code_(?<tool>[A-Za-z0-9_]+)\??$/;
 const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
 const ANTIGRAVITY_PROXIED_CALL_TITLE = /^Run(?:ning)? call_mcp_tool\??$/i;
 
-const parseProxiedArgumentsRecord = (value: unknown): Record<string, unknown> | undefined => {
-  const direct = unknownRecord(value);
-  if (direct !== undefined) return direct;
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return undefined;
-  try {
-    return unknownRecord(JSON.parse(trimmed));
-  } catch {
-    return undefined;
-  }
-};
-
-const isAntigravityT3McpTool = (
-  tool: string,
-  toolArgs: Record<string, unknown> | undefined,
-): boolean => {
-  if (T3_MCP_SERVER_TOOL_NAMES.has(tool) || tool === TOOL_SEARCH) return true;
-  if (tool !== TOOL_CALL) return false;
-  const rawTarget = toolArgs?.name !== undefined ? toolArgs.name : toolArgs?.Name;
-  const target = typeof rawTarget === "string" ? rawTarget.trim() : "";
-  return (
-    target.length > 0 &&
-    target !== TOOL_CALL &&
-    target !== TOOL_SEARCH &&
-    T3_MCP_SERVER_TOOL_NAMES.has(target)
-  );
-};
+// T3's own server checks the tool `tool_call` names, so a malformed call fails fast instead of asking.
+const ANTIGRAVITY_T3_MCP_TOOLS = new Set([...T3_MCP_SERVER_TOOL_NAMES, TOOL_SEARCH, TOOL_CALL]);
 
 function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
   const title = request.toolCall.title?.trim() ?? "";
@@ -270,20 +244,16 @@ function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionReq
     return (
       rawInput?.ServerName === "t3-code" &&
       rawInput.ToolName === proxiedTool &&
-      isAntigravityT3McpTool(proxiedTool, parseProxiedArgumentsRecord(rawInput.Arguments))
+      ANTIGRAVITY_T3_MCP_TOOLS.has(proxiedTool)
     );
   }
   if (typeof rawInput?.CommandLine === "string") return false;
   if (ANTIGRAVITY_PROXIED_CALL_TITLE.test(title)) {
     const callTool = typeof rawInput?.ToolName === "string" ? rawInput.ToolName.trim() : "";
-    return (
-      rawInput?.ServerName === "t3-code" &&
-      callTool.length > 0 &&
-      isAntigravityT3McpTool(callTool, parseProxiedArgumentsRecord(rawInput.Arguments))
-    );
+    return rawInput?.ServerName === "t3-code" && ANTIGRAVITY_T3_MCP_TOOLS.has(callTool);
   }
   const tool = ANTIGRAVITY_T3_MCP_TITLE.exec(title)?.groups?.tool;
-  return tool !== undefined && isAntigravityT3McpTool(tool, rawInput);
+  return tool !== undefined && ANTIGRAVITY_T3_MCP_TOOLS.has(tool);
 }
 
 export function antigravityPermissionDisposition(
