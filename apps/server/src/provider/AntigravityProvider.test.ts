@@ -332,9 +332,10 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
     }),
   );
 
-  it.effect("offers Auto only while the signed-in session advertises agy's own Auto", () =>
+  it.effect("keeps Auto until the account changes once a session advertises agy's own Auto", () =>
     Effect.gen(function* () {
-      const harness = yield* makeHarness();
+      const email = yield* Ref.make("first@example.com");
+      const harness = yield* makeHarness({ readAccountEmail: Ref.get(email) });
       yield* harness.initialize;
       const supportedModes = harness.provider.snapshot.getSnapshot.pipe(
         Effect.map((snapshot) => snapshot.supportedRuntimeModes),
@@ -361,17 +362,21 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         "auto",
         "full-access",
       ]);
-      yield* harness.provider.onSessionStarted(started);
-      expect(yield* supportedModes).toEqual(withoutAuto);
-      yield* harness.provider.onSessionStarted(startedWithAuto);
-      yield* harness.provider.onSignedOut;
-      expect(yield* supportedModes).toEqual(withoutAuto);
       const withAuto: ReadonlyArray<RuntimeMode> = [
         "approval-required",
         "auto-accept-edits",
         "auto",
         "full-access",
       ];
+      // agy lists its modes without Auto while it cannot load the account, as after a DNS failure.
+      yield* harness.provider.onSessionStarted(started);
+      expect(yield* supportedModes).toEqual(withAuto);
+      yield* Ref.set(email, "second@example.com");
+      yield* harness.provider.onSessionStarted(started);
+      expect(yield* supportedModes).toEqual(withoutAuto);
+      yield* harness.provider.onSessionStarted(startedWithAuto);
+      yield* harness.provider.onSignedOut;
+      expect(yield* supportedModes).toEqual(withoutAuto);
       expect(yield* Ref.get(harness.savedRuntimeModes)).toEqual([
         withAuto,
         withoutAuto,
