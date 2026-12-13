@@ -1156,19 +1156,6 @@ const ANTIGRAVITY_TOOL_TITLE = /^Run(?:ning)? (?<name>[^\s?]+)\??$/;
 
 const T3_MCP_TOOL_CALL_PROXY = "tool_call";
 
-function parseJsonRecord(value: unknown): Record<string, unknown> | undefined {
-  if (isRecord(value)) return value;
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(trimmed);
-    return isRecord(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function unwrapT3ToolCallProxy(
   identity: AcpMcpToolCallIdentity,
   rawInput: Record<string, unknown> | undefined,
@@ -1182,7 +1169,9 @@ function unwrapT3ToolCallProxy(
       ? rawInput
       : isRecord(rawInput?.arguments)
         ? rawInput.arguments
-        : undefined;
+        : isRecord(rawInput?.tool_input)
+          ? rawInput.tool_input
+          : undefined;
   const rawDelegated = innerRaw?.name !== undefined ? innerRaw.name : innerRaw?.Name;
   const delegated = typeof rawDelegated === "string" ? rawDelegated.trim() : "";
   if (
@@ -1221,7 +1210,11 @@ export function extractMcpToolCallIdentity(
   const proxiedServer = typeof rawInput?.ServerName === "string" ? rawInput.ServerName.trim() : "";
   const proxiedTool = typeof rawInput?.ToolName === "string" ? rawInput.ToolName.trim() : "";
   if (proxiedServer.length > 0 && proxiedTool.length > 0) {
-    const input = parseJsonRecord(rawInput?.Arguments);
+    const input = isRecord(rawInput?.Arguments)
+      ? rawInput.Arguments
+      : acpMcpFallbackInput(
+          typeof rawInput?.Arguments === "string" ? rawInput.Arguments : undefined,
+        );
     return unwrapT3ToolCallProxy(
       { server: proxiedServer, tool: proxiedTool, ...(input === undefined ? {} : { input }) },
       input,
