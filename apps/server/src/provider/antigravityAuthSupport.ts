@@ -33,9 +33,9 @@ export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
 export const ANTIGRAVITY_AUTH_BROWSER_MARKER = "__T3_ANTIGRAVITY_AUTH_URL__";
 export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE =
   "Sign in to Antigravity in Settings before you continue.";
-export const ANTIGRAVITY_SIGN_IN_FILE = "antigravity-oauth-token";
+const ANTIGRAVITY_SIGN_IN_FILE = "antigravity-oauth-token";
 
-export const seedAntigravitySignIn = Effect.fn("seedAntigravitySignIn")(function* (
+const seedAntigravitySignIn = Effect.fn("seedAntigravitySignIn")(function* (
   acpDirectory: string,
   token: string,
 ) {

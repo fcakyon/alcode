@@ -44,7 +44,10 @@ import {
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
-import { resolveUsageLimitsAfterProbe } from "@t3tools/provider-core/server/usageLimits";
+import {
+  resolveUsageLimitsAfterProbe,
+  withUsageAccess,
+} from "@t3tools/provider-core/server/usageLimits";
 
 import { antigravityThinkingConfig } from "./acp/AntigravityAcpSupport.ts";
 
@@ -59,7 +62,7 @@ const AUTH_UNCHECKED_MESSAGE =
 const USAGE_REFRESH_INTERVAL_MS = 5 * 60_000;
 /** A second address means another sign-in, whose limits the cached windows do not describe. */
 const isOtherAccount = (previous: string | undefined, next: string | undefined) =>
-  previous !== undefined && next !== undefined && previous.toLowerCase() !== next.toLowerCase();
+  previous !== undefined && next !== undefined && previous !== next;
 
 const PublishingUsage = Context.Reference<boolean>("t3/provider/AntigravityPublishingUsage", {
   defaultValue: () => false,
@@ -228,6 +231,11 @@ export class AntigravityProbeIncompatibility extends Schema.TaggedError<Antigrav
   { version: Schema.String, detail: Schema.String },
 ) {}
 
+type AntigravityUsageResult = ServerProviderUsageLimits & {
+  /** Present for CLI-managed reads, including when the CLI could not identify the account. */
+  readonly cliEmail?: string | undefined;
+};
+
 interface AntigravityProviderOptions {
   readonly environment?: NodeJS.ProcessEnv;
   readonly stampIdentity: (snapshot: ServerProviderDraft) => Effect.Effect<ServerProvider>;
@@ -236,10 +244,7 @@ interface AntigravityProviderOptions {
     EffectAcpErrors.AcpError | ProviderSetupError | AntigravityProbeIncompatibility
   >;
   readonly supportsTextGeneration: Effect.Effect<boolean>;
-  readonly probeUsage?: Effect.Effect<{
-    readonly usageLimits: ServerProviderUsageLimits;
-    readonly email?: string | undefined;
-  }>;
+  readonly probeUsage?: Effect.Effect<AntigravityUsageResult>;
   /** Whether the user lets `probeUsage` read the sign-in. Absent means not allowed. */
   readonly usageAccess?: Effect.Effect<boolean>;
   readonly clearUsage?: Effect.Effect<void>;
@@ -378,6 +383,53 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   // Session starts whose account change has not yet published its cleared limits. A read that
   // fails before then would keep the previous account's windows, so reads wait for it.
   let pendingAccountClears = 0;
+
+  const refreshUsage = Effect.fn("AntigravityProvider.refreshUsage")(function* (throttled = false) {
+    if (!options.probeUsage || (yield* PublishingUsage)) return;
+    if (!(yield* usageAccess)) return yield* denyUsage;
+    if (pendingAccountClears > 0) return;
+    const now = yield* Clock.currentTimeMillis;
+    if (
+      throttled &&
+      lastUsageReadAt !== undefined &&
+      now - lastUsageReadAt < USAGE_REFRESH_INTERVAL_MS
+    ) {
+      return;
+    }
+    lastUsageReadAt = now;
+    yield* FiberHandle.run(
+      usageRead,
+      withUsageAccess(usageAccess, options.probeUsage).pipe(
+        Effect.flatMap((result: AntigravityUsageResult) =>
+          SubscriptionRef.update(metadata, (state) => {
+            const { cliEmail, ...probed } = result;
+            const { draft } = state;
+            const cliRead = "cliEmail" in result && draft.auth.status !== "unauthenticated";
+            return {
+              ...state,
+              // An older health check or session must not relabel these windows.
+              authRevision: cliRead ? state.authRevision + 1 : state.authRevision,
+              draft: {
+                ...draft,
+                auth: cliRead ? { ...draft.auth, email: cliEmail } : draft.auth,
+                usageLimits: cliRead
+                  ? probed
+                  : resolveUsageLimitsAfterProbe({
+                      published: draft.usageLimits,
+                      probed,
+                    }),
+              },
+            };
+          }),
+        ),
+        // Enrichment preserves published limits, so a health check publishes them.
+        Effect.andThen(publishUsage.pipe(Effect.ignoreCause({ log: true }))),
+        Effect.asVoid,
+      ),
+      // Store the fiber before it runs, so a sign-out during the read can interrupt it.
+      { onlyIfMissing: true, startImmediately: false },
+    );
+  });
   const resetUsage = Effect.gen(function* () {
     lastUsageReadAt = undefined;
     yield* FiberHandle.clear(usageRead);
@@ -396,53 +448,6 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       return [true, { ...state, draft: { ...state.draft, auth, usageLimits: denied } }] as const;
     });
     if (changed) yield* (yield* Deferred.await(applyUsageLimits))(denied);
-  });
-
-  const refreshUsage = Effect.fn("AntigravityProvider.refreshUsage")(function* (throttled = false) {
-    if (!options.probeUsage || (yield* PublishingUsage)) return;
-    if (!(yield* usageAccess)) return yield* denyUsage;
-    if (pendingAccountClears > 0) return;
-    const now = yield* Clock.currentTimeMillis;
-    if (
-      throttled &&
-      lastUsageReadAt !== undefined &&
-      now - lastUsageReadAt < USAGE_REFRESH_INTERVAL_MS
-    ) {
-      return;
-    }
-    lastUsageReadAt = now;
-    yield* FiberHandle.run(
-      usageRead,
-      options.probeUsage.pipe(
-        Effect.flatMap(({ usageLimits: probed, email: probedEmail }) =>
-          SubscriptionRef.update(metadata, (state) => {
-            // A signed-out instance can still read the machine's CLI sign-in. It shows no address.
-            const email =
-              state.draft.auth.status === "unauthenticated" ? state.draft.auth.email : probedEmail;
-            const sameAccount = state.draft.auth.email?.toLowerCase() === email?.toLowerCase();
-            return {
-              ...state,
-              // An older health check or session must not relabel these windows.
-              authRevision: sameAccount ? state.authRevision : state.authRevision + 1,
-              draft: {
-                ...state.draft,
-                auth: { ...state.draft.auth, email },
-                usageLimits: resolveUsageLimitsAfterProbe({
-                  published: sameAccount ? state.draft.usageLimits : undefined,
-                  probed,
-                }),
-              },
-            };
-          }),
-        ),
-        // Enrichment preserves published limits and the account they came from.
-        Effect.andThen(publishUsage.pipe(Effect.ignoreCause({ log: true }))),
-        Effect.when(usageAccess),
-        Effect.asVoid,
-      ),
-      // Store the fiber before it runs, so a sign-out during the read can interrupt it.
-      { onlyIfMissing: true, startImmediately: false },
-    );
   });
   const checkProvider = Effect.fn("checkAntigravityProvider")(function* () {
     if (!settings.enabled || (yield* PublishingUsage)) return yield* getSnapshot;
@@ -556,7 +561,6 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     haveSettingsChanged: () => false,
     initialSnapshot: () => getSnapshot,
     checkProvider: checkProvider(),
-    usageAccessControlsAuthEmail: true,
     enrichSnapshot: ({ snapshot, publishSnapshot }) =>
       Stream.merge(
         SubscriptionRef.changes(metadata),
@@ -822,14 +826,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     // cannot fall back to them; the session start then reads the new account's limits.
     onSignedIn: resetUsage.pipe(
       Effect.andThen(
-        SubscriptionRef.update(metadata, (state) => ({
-          ...state,
-          draft: {
-            ...state.draft,
-            usageLimits: undefined,
-            auth: { ...state.draft.auth, email: undefined },
-          },
-        })),
+        SubscriptionRef.update(metadata, (state) => {
+          const { usageLimits: _previousAccount, ...draft } = state.draft;
+          return { ...state, draft };
+        }),
       ),
       Effect.andThen(publishUsage),
       Effect.asVoid,

@@ -5,7 +5,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-import { ANTIGRAVITY_SIGN_IN_FILE } from "./antigravityAuthSupport.ts";
 import { makeAntigravityUsageProbe } from "./antigravityUsageLimits.ts";
 
 // Recorded from `agy usage --json` 1.5.22 (descriptions trimmed).
@@ -61,8 +60,6 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
   readonly script: string;
   readonly version?: string | null;
   readonly signedIn?: boolean;
-  readonly legacyMachineSignIn?: string;
-  readonly profileInUse?: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -71,14 +68,14 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
   if (input.signedIn !== false) {
     yield* fs.makeDirectory(path.join(profileDirectory, "antigravity-acp"), { recursive: true });
     yield* fs.writeFileString(
-      path.join(profileDirectory, "antigravity-acp", ANTIGRAVITY_SIGN_IN_FILE),
-      '{"id_token_email":"account@example.com"}',
+      path.join(profileDirectory, "antigravity-acp", "antigravity-oauth-token"),
+      "instance-token",
     );
   }
   const executablePath = path.join(root, "agy");
   yield* fs.writeFileString(executablePath, `#!/bin/sh\n${input.script}\n`);
   yield* fs.chmod(executablePath, 0o755);
-  const usage = yield* makeAntigravityUsageProbe({
+  return yield* makeAntigravityUsageProbe({
     profileDirectory,
     authMethod: "oauth-personal",
     environment: { PATH: "/usr/bin:/bin", HOME: USER_HOME },
@@ -87,18 +84,6 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
       version: input.version === undefined ? "1.5.22" : input.version,
     }),
   });
-  if (input.legacyMachineSignIn !== undefined) {
-    const userHome = path.join(root, "machine-home");
-    const cliDirectory = path.join(userHome, ".gemini", "antigravity-cli");
-    yield* fs.makeDirectory(cliDirectory, { recursive: true });
-    yield* fs.writeFileString(
-      path.join(cliDirectory, ANTIGRAVITY_SIGN_IN_FILE),
-      input.legacyMachineSignIn,
-    );
-    if (input.profileInUse) yield* usage.useProfile;
-    yield* usage.adoptMachineSignIn(userHome);
-  }
-  return usage;
 });
 
 // The fake agy is a POSIX shell script.
@@ -110,13 +95,11 @@ describe("Antigravity usage limits", () => {
         const usage = yield* probeWith({
           script: [
             `[ "$1 $2" = "usage --json" ] || exit 9`,
-            `[ "$(cat "$HOME/.gemini/antigravity-cli/antigravity-oauth-token")" = '{"id_token_email":"account@example.com"}' ] || exit 8`,
+            `[ "$(cat "$HOME/.gemini/antigravity-cli/antigravity-oauth-token")" = instance-token ] || exit 8`,
             `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
           ].join("\n"),
         });
-        const result = yield* usage.probe;
-        expect(result).toMatchObject({ email: "account@example.com" });
-        const limits = result.usageLimits;
+        const limits = yield* usage.probe;
         expect(limits.unavailable).toBeUndefined();
         expect(limits.windows).toEqual([
           {
@@ -157,42 +140,13 @@ describe("Antigravity usage limits", () => {
             `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
           ].join("\n"),
         });
-        const result = yield* usage.probe;
-        expect(result.usageLimits.unavailable).toBeUndefined();
-        expect(result.usageLimits.windows).toHaveLength(3);
-        expect(result).toMatchObject({ email: "person@x.com" });
+        const limits = yield* usage.probe;
+        expect(limits.unavailable).toBeUndefined();
+        expect(limits.windows).toHaveLength(3);
         expect(yield* usage.accountEmail).toBe("person@x.com");
         yield* usage.clear;
         expect(yield* usage.accountEmail).toBeUndefined();
       }).pipe(Effect.scoped),
-    );
-
-    it.effect.each([
-      { emptyHomeHasSignIn: false, profileInUse: false, email: "machine@example.com" },
-      { emptyHomeHasSignIn: true, profileInUse: false, email: undefined },
-      { emptyHomeHasSignIn: false, profileInUse: true, email: undefined },
-    ])(
-      "imports a legacy Mac sign-in only when its file supplies the quota",
-      ({ emptyHomeHasSignIn, profileInUse, email }) =>
-        Effect.gen(function* () {
-          if (yield* HostProcess.isWindows) return;
-          const usage = yield* probeWith({
-            signedIn: false,
-            legacyMachineSignIn: '{"id_token_email":"machine@example.com"}',
-            profileInUse,
-            script: [
-              ...(emptyHomeHasSignIn
-                ? []
-                : [
-                    `[ "$HOME" = ${USER_HOME} ] || test -f "$HOME/.gemini/antigravity-cli/${ANTIGRAVITY_SIGN_IN_FILE}" || { echo 'Error: Please sign in.' >&2; exit 1; }`,
-                  ]),
-              `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
-            ].join("\n"),
-          });
-          const result = yield* usage.probe;
-          expect(result).toMatchObject({ email });
-          expect(result.usageLimits.windows).toHaveLength(3);
-        }).pipe(Effect.scoped),
     );
 
     it.effect("groups Gemini 5-hour and weekly ahead of Claude and GPT windows", () =>
@@ -231,8 +185,8 @@ describe("Antigravity usage limits", () => {
         const usage = yield* probeWith({
           script: `printf '%s' ${shellQuote(JSON.stringify(payload))}`,
         });
-        const { usageLimits } = yield* usage.probe;
-        expect(usageLimits.windows.map((window) => [window.id, window.label])).toEqual([
+        const limits = yield* usage.probe;
+        expect(limits.windows.map((window) => [window.id, window.label])).toEqual([
           ["gemini-5h", "Session"],
           ["gemini-weekly", "Weekly"],
           ["3p-5h", "Claude and GPT session"],
@@ -251,7 +205,7 @@ describe("Antigravity usage limits", () => {
       {
         name: "an unversioned runtime without the subcommand",
         version: null,
-        script: `[ "$1 $2" = "usage --json" ] || exit 9\necho 'Error: unexpected argument "usage".' >&2; exit 1`,
+        script: `echo 'Error: unexpected argument "usage".' >&2; exit 1`,
         expected: { reason: "unsupported", message: expect.stringContaining("1.5.22") },
       },
       {
@@ -273,7 +227,7 @@ describe("Antigravity usage limits", () => {
       Effect.gen(function* () {
         if (yield* HostProcess.isWindows) return;
         const usage = yield* probeWith({ script, ...(version === undefined ? {} : { version }) });
-        const { usageLimits: limits } = yield* usage.probe;
+        const limits = yield* usage.probe;
         expect(limits.windows).toEqual([]);
         expect(limits.unavailable).toMatchObject(expected);
       }).pipe(Effect.scoped),

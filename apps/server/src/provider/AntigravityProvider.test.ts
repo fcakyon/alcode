@@ -140,7 +140,9 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     readonly auth?: { readonly type: string; readonly label: string };
     readonly enabled?: boolean;
     readonly safe?: boolean;
-    readonly probeUsage?: Effect.Effect<{ usageLimits: ServerProviderUsageLimits; email?: string }>;
+    readonly probeUsage?: Effect.Effect<
+      ServerProviderUsageLimits & { readonly cliEmail?: string | undefined }
+    >;
     readonly usageAccess?: Effect.Effect<boolean>;
     readonly readAccountEmail?: Effect.Effect<string>;
     readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
@@ -794,13 +796,12 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
             },
           ],
         };
-        const usage = yield* Ref.make(limits);
-        const email = yield* Ref.make("first@example.com");
+        const usage = yield* Ref.make<
+          ServerProviderUsageLimits & { readonly cliEmail?: string | undefined }
+        >(limits);
         const reads = yield* Ref.make(0);
         const harness = yield* makeHarness({
-          probeUsage: Ref.update(reads, (count) => count + 1).pipe(
-            Effect.andThen(Effect.all({ usageLimits: Ref.get(usage), email: Ref.get(email) })),
-          ),
+          probeUsage: Ref.update(reads, (count) => count + 1).pipe(Effect.andThen(Ref.get(usage))),
         });
         const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
         yield* harness.initialize;
@@ -815,20 +816,38 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           unavailable: { reason: "probeFailed" },
         });
         const healthChecks = yield* Ref.get(harness.probeCalls);
-        const sameAccount = yield* harness.nextPublish(
-          (snapshot) => snapshot.auth.email === "FIRST@example.com",
-        );
-        yield* Ref.set(email, "FIRST@example.com");
         yield* harness.provider.snapshot.refreshUsage!({ fresh: true });
-        expect((yield* sameAccount)?.usageLimits).toEqual(limits);
+        expect(yield* Ref.get(reads)).toBe(2);
+        expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(limits);
+        expect(yield* Ref.get(harness.probeCalls)).toBe(healthChecks);
         const switched = yield* harness.nextPublish(
           (snapshot) => snapshot.auth.email === "second@example.com",
         );
-        yield* Ref.set(email, "second@example.com");
+        yield* Ref.set(usage, {
+          checkedAt: "2026-10-09T12:01:30.000Z",
+          windows: [
+            {
+              id: "3p-weekly",
+              kind: "weekly",
+              label: "Claude & GPT (shared) · Weekly",
+              usedPercent: 25,
+            },
+          ],
+          cliEmail: "second@example.com",
+        });
         yield* harness.provider.snapshot.refreshUsage!({ fresh: true });
         expect(yield* switched).toMatchObject({
           auth: { email: "second@example.com" },
-          usageLimits: { unavailable: { reason: "probeFailed" }, windows: [] },
+          usageLimits: {
+            windows: [
+              {
+                id: "3p-weekly",
+                kind: "weekly",
+                label: "Claude & GPT (shared) · Weekly",
+                usedPercent: 25,
+              },
+            ],
+          },
         });
         expect(yield* Ref.get(harness.probeCalls)).toBe(healthChecks);
         const commandsPublished = yield* harness.nextPublish(
@@ -845,6 +864,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           checkedAt: "2026-10-09T12:02:00.000Z",
           windows: [],
           unavailable: { reason: "unsupported" },
+          cliEmail: "cli@example.com",
         });
         const unsupported = yield* harness.nextPublish(
           (snapshot) => snapshot.usageLimits?.unavailable?.reason === "unsupported",
@@ -871,7 +891,6 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         probeUsage: Ref.update(reads, (count) => count + 1).pipe(
           Effect.andThen(Ref.get(usage)),
           Effect.flatten,
-          Effect.map((usageLimits) => ({ usageLimits })),
         ),
       });
       const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
@@ -904,7 +923,9 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       // Concurrent user refreshes share one read, and a later one joins it while it runs.
       const concurrent = yield* Effect.all(
         [refreshUsage({ fresh: true }), refreshUsage({ fresh: true })],
-        { concurrency: "unbounded" },
+        {
+          concurrency: "unbounded",
+        },
       ).pipe(Effect.forkChild);
       yield* Deferred.await(readStarted);
       const joined = yield* refreshUsage({ fresh: true }).pipe(Effect.forkChild);
@@ -930,7 +951,6 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         probeUsage: Ref.update(reads, (count) => count + 1).pipe(
           Effect.andThen(Deferred.succeed(readStarted, undefined)),
           Effect.andThen(Deferred.await(readResult)),
-          Effect.map((usageLimits) => ({ usageLimits })),
         ),
       });
       const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
@@ -969,19 +989,14 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         );
         const harness = yield* makeHarness({
           usageAccess: Effect.sync(() => allowed),
-          readAccountEmail: Effect.succeed("person@example.com"),
           probeUsage: Ref.update(reads, (count) => count + 1).pipe(
             Effect.andThen(Ref.get(usage)),
             Effect.flatten,
-            Effect.map((usageLimits) => ({ usageLimits, email: "person@example.com" })),
           ),
         });
         const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
         yield* harness.initialize;
-        expect(yield* published).toMatchObject({
-          auth: { email: "person@example.com" },
-          usageLimits: limits(10),
-        });
+        expect((yield* published)?.usageLimits).toEqual(limits(10));
 
         // Past the throttle, a health check starts a read that is still running at revocation.
         yield* TestClock.adjust("5 minutes");
@@ -1007,9 +1022,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         const refreshUsage = harness.provider.snapshot.refreshUsage!;
         // Forked and fresh, as the registry runs it when the permission changes.
         yield* refreshUsage({ fresh: true }).pipe(Effect.forkChild);
-        const deniedSnapshot = yield* denied;
-        expect(deniedSnapshot?.usageLimits?.windows).toEqual([]);
-        expect(deniedSnapshot?.auth.email).toBeUndefined();
+        expect((yield* denied)?.usageLimits?.windows).toEqual([]);
         // Neither the read nor the check from before the revocation can restore limits.
         yield* Deferred.succeed(readResult, limits(20));
         yield* Deferred.succeed(hungCheck, initializeResult);

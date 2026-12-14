@@ -18,7 +18,7 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 - fix: Keep Auto offered until sign-out once an Antigravity session advertises it, because agy lists its modes without Auto while it cannot load the account (a DNS failure at sign-in), and that one session used to turn every Auto thread Supervised ([#50263](https://github.com/pingdotgg/t3code/issues/50263), covers what [PR #50528](https://github.com/pingdotgg/t3code/pull/50528) does not).
 - fix: Place running `edit_file` previews (`Target` and `Replacement`) and use whole-file diffs for final line numbers ([#39051](https://github.com/pingdotgg/t3code/issues/39051), [PR #39073](https://github.com/pingdotgg/t3code/pull/39073)).
 - feat: Show Antigravity background commands in Thread Details using agy's conversation database, including commands it does not report as ACP terminals ([`e8a84f972e`](https://github.com/fcakyon/t3code/commit/e8a84f972e), [`f58a00e58b`](https://github.com/fcakyon/t3code/commit/f58a00e58b), upstream declined [#39898](https://github.com/pingdotgg/t3code/issues/39898)).
-- fix: Seed eligible existing Mac profiles from a verified machine sign-in file. Refresh Antigravity limits without an ACP handshake and omit rolling resets on full buckets.
+- fix: Refresh Antigravity limits without an ACP handshake and omit rolling resets on full buckets.
 
 ## Approvals & UI
 

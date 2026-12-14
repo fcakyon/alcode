@@ -15,7 +15,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import * as Semaphore from "effect/Semaphore";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -26,10 +25,8 @@ import {
 } from "@t3tools/provider-core/server/usageLimits";
 
 import {
-  ANTIGRAVITY_SIGN_IN_FILE,
   antigravityUsageEnvironment,
   resolveAntigravityCaBundle,
-  seedAntigravitySignIn,
 } from "./antigravityAuthSupport.ts";
 import type { AntigravityInstallationError } from "./AntigravityInstallation.ts";
 
@@ -69,9 +66,6 @@ const decodeUsageOutput = Schema.decodeUnknownOption(Schema.fromJsonString(Usage
 const decodeTokenEmail = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ id_token_email: Schema.optional(Schema.String) })),
 );
-
-const tokenEmail = (token: string) =>
-  Option.getOrUndefined(decodeTokenEmail(token))?.id_token_email?.trim() || undefined;
 
 const WINDOWS: Record<
   string,
@@ -154,21 +148,13 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     yield* HostProcess.Platform,
     input.environment,
   );
-  const acpDirectory = path.join(input.profileDirectory, "antigravity-acp");
-  const tokenPath = path.join(acpDirectory, ANTIGRAVITY_SIGN_IN_FILE);
+  const tokenPath = path.join(input.profileDirectory, "antigravity-acp", "antigravity-oauth-token");
   const usageHome = path.join(input.profileDirectory, "usage-home");
   const usageTokenPath = path.join(
     usageHome,
     ".gemini",
     "antigravity-cli",
-    ANTIGRAVITY_SIGN_IN_FILE,
-  );
-  const profileImport = yield* Semaphore.make(1);
-  let profileInUse = false;
-  const useProfile = profileImport.withPermit(
-    Effect.sync(() => {
-      profileInUse = true;
-    }),
+    "antigravity-oauth-token",
   );
 
   let cliEmail: string | undefined;
@@ -197,11 +183,25 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     );
   });
 
-  const readLimits = Effect.fn("AntigravityUsageProbe.readLimits")(function* (
-    checkedAt: string,
-    home: string | undefined,
-  ) {
+  const read = Effect.gen(function* () {
     const started = yield* DateTime.now;
+    const checkedAt = DateTime.formatIso(started);
+    // API-key and Agent Platform sign-ins have no account quota.
+    if (input.authMethod !== "oauth-personal" && input.authMethod !== "oauth-business") {
+      return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
+    }
+    const hasToken = yield* fs.exists(tokenPath);
+    if (!hasToken) {
+      yield* fs.remove(usageTokenPath, { force: true });
+      // Personal sign-ins only: for Gemini Enterprise, agy reports buckets that ignore the shared quota pool.
+      if (input.authMethod !== "oauth-personal") {
+        return makeUnavailableUsageLimits({
+          checkedAt,
+          reason: "unsupported",
+          message: SIGN_IN_MESSAGE,
+        });
+      }
+    }
     const executable = yield* input.executable;
     if (
       executable.version !== null &&
@@ -213,7 +213,20 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
         message: UPDATE_MESSAGE,
       });
     }
-    const env = antigravityUsageEnvironment(input.environment, home, caBundlePath);
+    yield* fs.makeDirectory(path.dirname(usageTokenPath), { recursive: true, mode: 0o700 });
+    if (hasToken) {
+      cliEmail = undefined;
+      // Copy each time so the read follows the instance's current sign-in, not an older account.
+      yield* fs.copyFile(tokenPath, usageTokenPath);
+      yield* fs.chmod(usageTokenPath, 0o600);
+    }
+    // No token file means the CLI keeps the sign-in itself (the 1.5 CLI prefers an unlocked macOS
+    // Keychain), so it reads from the real home. A signed-out CLI answers "Please sign in".
+    const env = antigravityUsageEnvironment(
+      input.environment,
+      hasToken ? usageHome : undefined,
+      caBundlePath,
+    );
     // Status verifies the login online. Keep it off the session and health check paths.
     const statusEmail = run(executable.executablePath, env, ["login", "--status"]).pipe(
       Effect.scoped,
@@ -225,14 +238,14 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       ),
       Effect.orElseSucceed(() => undefined),
     );
-    const before = home === undefined ? yield* statusEmail : undefined;
+    const before = hasToken ? undefined : yield* statusEmail;
     const [stdout, stderr, exitCode] = yield* run(executable.executablePath, env, [
       "usage",
       "--json",
     ]);
     if (Number(exitCode) === 0) {
       const limits = antigravityUsageOutputToLimits(stdout.text, checkedAt);
-      if (home !== undefined || !limits.windows.length) return limits;
+      if (hasToken || !limits.windows.length) return limits;
 
       // A shared Keychain login can change outside T3 during the quota read. Only merge
       // windows when both checks agree, and never let the last check time out the quota.
@@ -241,7 +254,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
         before && elapsed + STATUS_TIMEOUT_MS < PROBE_TIMEOUT_MS && (yield* statusEmail) === before
           ? before
           : undefined;
-      return limits;
+      return { ...limits, cliEmail };
     }
     if (/please sign in/i.test(stderr.text)) {
       cliEmail = undefined;
@@ -268,107 +281,28 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     );
   });
 
-  const stageToken = Effect.fn("AntigravityUsageProbe.stageToken")(function* (token: string) {
-    yield* fs.writeFileString(usageTokenPath, token, { mode: 0o600 });
-    yield* fs.chmod(usageTokenPath, 0o600);
-  });
-
-  const adoptMachineSignIn = Effect.fn("AntigravityUsageProbe.adoptMachineSignIn")(
-    function* (userHome: string) {
-      if (profileInUse || (yield* fs.exists(tokenPath))) return;
-      const token = yield* fs
-        .readFileString(path.join(userHome, ".gemini", "antigravity-cli", ANTIGRAVITY_SIGN_IN_FILE))
-        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined));
-      if (token === undefined || !tokenEmail(token)) return;
-      yield* fs.makeDirectory(path.dirname(usageTokenPath), { recursive: true, mode: 0o700 });
-      yield* fs.remove(usageTokenPath, { force: true });
-      const checkedAt = DateTime.formatIso(yield* DateTime.now);
-      // A successful read from the empty home means agy can reach a separate sign-in.
-      const empty = yield* readLimits(checkedAt, usageHome).pipe(Effect.scoped);
-      if (empty.unavailable?.message !== SIGN_IN_MESSAGE) return;
-      yield* stageToken(token);
-      const fromFile = yield* readLimits(checkedAt, usageHome).pipe(Effect.scoped);
-      if (fromFile.windows.length > 0) {
-        yield* profileImport.withPermit(
-          Effect.suspend(() =>
-            profileInUse
-              ? Effect.void
-              : fs
-                  .readFileString(usageTokenPath)
-                  .pipe(
-                    Effect.flatMap((verifiedToken) =>
-                      seedAntigravitySignIn(acpDirectory, verifiedToken),
-                    ),
-                  ),
-          ),
-        );
-      }
-    },
-    Effect.provideService(FileSystem.FileSystem, fs),
-    Effect.provideService(Path.Path, path),
-  );
-
-  const probe = Effect.gen(function* () {
-    const checkedAt = DateTime.formatIso(yield* DateTime.now);
-    // API-key and Agent Platform sign-ins have no account quota.
-    if (input.authMethod !== "oauth-personal" && input.authMethod !== "oauth-business") {
-      return { usageLimits: makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" }) };
-    }
-    const token = yield* fs
-      .readFileString(tokenPath)
-      .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined));
-    if (token === undefined) {
-      yield* fs.remove(usageTokenPath, { force: true });
-      // Gemini Enterprise buckets omit the shared quota pool.
-      if (input.authMethod !== "oauth-personal") {
-        return {
-          usageLimits: makeUnavailableUsageLimits({
-            checkedAt,
-            reason: "unsupported",
-            message: SIGN_IN_MESSAGE,
-          }),
-        };
-      }
-    }
-    yield* fs.makeDirectory(path.dirname(usageTokenPath), { recursive: true, mode: 0o700 });
-    if (token !== undefined) {
-      cliEmail = undefined;
-      // Copy each time so the read follows the instance's current sign-in.
-      yield* stageToken(token);
-    }
-    // Without a profile token, agy uses the sign-in it stores, including the macOS Keychain.
-    const usageLimits = yield* readLimits(
-      checkedAt,
-      token === undefined ? undefined : usageHome,
-    ).pipe(
+  return {
+    probe: read.pipe(
       Effect.scoped,
       Effect.timeout(PROBE_TIMEOUT_MS),
-      Effect.orElseSucceed(() =>
-        makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed", message: FAILED_MESSAGE }),
-      ),
-    );
-    return { usageLimits, email: token === undefined ? cliEmail : tokenEmail(token) };
-  });
-
-  return {
-    adoptMachineSignIn,
-    useProfile,
-    probe: probe.pipe(
       Effect.catch(() =>
-        Effect.map(DateTime.now, (now) => ({
-          usageLimits: makeUnavailableUsageLimits({
+        Effect.map(DateTime.now, (now) =>
+          makeUnavailableUsageLimits({
             checkedAt: DateTime.formatIso(now),
             reason: "probeFailed",
             message: FAILED_MESSAGE,
           }),
-        })),
+        ),
       ),
     ),
     // Only the address is decoded, so the same account merges across machines and instances.
     accountEmail:
       input.authMethod === "oauth-personal" || input.authMethod === "oauth-business"
         ? fs.readFileString(tokenPath).pipe(
-            Effect.map(tokenEmail),
+            Effect.map(
+              (text) =>
+                Option.getOrUndefined(decodeTokenEmail(text))?.id_token_email?.trim() || undefined,
+            ),
             Effect.orElseSucceed((error) =>
               error.reason._tag === "NotFound" ? cliEmail : undefined,
             ),
