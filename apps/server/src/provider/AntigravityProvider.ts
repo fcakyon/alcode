@@ -414,21 +414,26 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     yield* FiberHandle.run(
       usageRead,
       options.probeUsage.pipe(
-        Effect.flatMap(({ usageLimits: probed, email }) =>
-          SubscriptionRef.update(metadata, (state) => ({
-            ...state,
-            draft: {
-              ...state.draft,
-              auth: { ...state.draft.auth, email },
-              usageLimits: resolveUsageLimitsAfterProbe({
-                published:
-                  state.draft.auth.email?.toLowerCase() === email?.toLowerCase()
-                    ? state.draft.usageLimits
-                    : undefined,
-                probed,
-              }),
-            },
-          })),
+        Effect.flatMap(({ usageLimits: probed, email: probedEmail }) =>
+          SubscriptionRef.update(metadata, (state) => {
+            // A signed-out instance can still read the machine's CLI sign-in. It shows no address.
+            const email =
+              state.draft.auth.status === "unauthenticated" ? state.draft.auth.email : probedEmail;
+            const sameAccount = state.draft.auth.email?.toLowerCase() === email?.toLowerCase();
+            return {
+              ...state,
+              // An older health check or session must not relabel these windows.
+              authRevision: sameAccount ? state.authRevision : state.authRevision + 1,
+              draft: {
+                ...state.draft,
+                auth: { ...state.draft.auth, email },
+                usageLimits: resolveUsageLimitsAfterProbe({
+                  published: sameAccount ? state.draft.usageLimits : undefined,
+                  probed,
+                }),
+              },
+            };
+          }),
         ),
         // Enrichment preserves published limits and the account they came from.
         Effect.andThen(publishUsage.pipe(Effect.ignoreCause({ log: true }))),
@@ -552,23 +557,22 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     initialSnapshot: () => getSnapshot,
     checkProvider: checkProvider(),
     usageAccessControlsAuthEmail: true,
-    enrichSnapshot: ({ getSnapshot: getPublishedSnapshot, publishSnapshot }) =>
+    enrichSnapshot: ({ snapshot, publishSnapshot }) =>
       Stream.merge(
         SubscriptionRef.changes(metadata),
         Stream.mapEffect(options.snapshotInputChanges ?? Stream.empty, () =>
           SubscriptionRef.get(metadata),
         ),
       ).pipe(
+        // Enrichment retains the published windows. Let the health check publish a new
+        // identity and its windows together.
+        Stream.filter(
+          (state) =>
+            !state.draft.usageLimits?.windows.length ||
+            state.draft.auth.email === snapshot.auth.email,
+        ),
         Stream.runForEach((state) =>
-          getPublishedSnapshot.pipe(
-            Effect.flatMap(({ auth }) =>
-              options.stampIdentity({
-                ...state.draft,
-                auth: { ...state.draft.auth, email: auth.email },
-              }),
-            ),
-            Effect.flatMap(publishSnapshot),
-          ),
+          options.stampIdentity(state.draft).pipe(Effect.flatMap(publishSnapshot)),
         ),
       ),
   });
@@ -590,8 +594,8 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const before = yield* SubscriptionRef.get(metadata);
     const supportsTextGeneration = yield* options.supportsTextGeneration;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
-    const email = yield* readAccountEmail;
-    const accountChanged = isOtherAccount(before.draft.auth.email, email);
+    const sessionEmail = yield* readAccountEmail;
+    const accountChanged = isOtherAccount(before.draft.auth.email, sessionEmail);
     const supportedRuntimeModes =
       antigravityRuntimeModes(started.sessionSetupResult) ??
       (accountChanged ? RUNTIME_MODES_WITHOUT_AUTO : undefined);
@@ -604,6 +608,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         return [supportedRuntimeModes, state] as const;
       }
       const { message: _previousMessage, ...draft } = state.draft;
+      const email = state.authRevision === before.authRevision ? sessionEmail : draft.auth.email;
       const workspaces = draft.workspaceSnapshots ?? [];
       const workspace = cwd ? workspaces.find((entry) => entry.cwd === cwd) : undefined;
       const skills = cwd ? discoveredSkills.get(cwd) : undefined;

@@ -851,6 +851,8 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         );
         yield* harness.provider.snapshot.refresh;
         expect((yield* unsupported)?.usageLimits?.windows).toEqual([]);
+        // The read still returns an address, which a signed-out instance does not show.
+        expect((yield* harness.provider.snapshot.getSnapshot).auth.email).toBeUndefined();
       }),
   );
 

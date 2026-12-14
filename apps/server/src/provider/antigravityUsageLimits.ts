@@ -36,6 +36,9 @@ import type { AntigravityInstallationError } from "./AntigravityInstallation.ts"
 /** The first release with `agy usage`. */
 const ANTIGRAVITY_USAGE_MIN_VERSION = "1.5.22";
 
+const PROBE_TIMEOUT_MS = 30_000;
+const STATUS_TIMEOUT_MS = 5_000;
+
 const UPDATE_MESSAGE = `Update Antigravity to ${ANTIGRAVITY_USAGE_MIN_VERSION} or newer to see limits.`;
 const SIGN_IN_MESSAGE = "Sign in with Google to see Antigravity limits.";
 const FAILED_MESSAGE = "Could not read Antigravity limits. Refresh provider status to retry.";
@@ -168,10 +171,37 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     }),
   );
 
+  let cliEmail: string | undefined;
+  const run = Effect.fn("AntigravityUsage.run")(function* (
+    executablePath: string,
+    env: NodeJS.ProcessEnv,
+    args: readonly string[],
+  ) {
+    const resolved = yield* resolveSpawnCommand(executablePath, args, { env });
+    const child = yield* spawner.spawn(
+      ChildProcess.make(resolved.command, resolved.args, {
+        cwd: usageHome,
+        env,
+        extendEnv: false,
+        shell: resolved.shell,
+        stdin: "ignore",
+      }),
+    );
+    return yield* Effect.all(
+      [
+        collectUint8StreamText({ stream: child.stdout, maxBytes: 256 * 1024 }),
+        collectUint8StreamText({ stream: child.stderr, maxBytes: 16 * 1024 }),
+        child.exitCode,
+      ],
+      { concurrency: "unbounded" },
+    );
+  });
+
   const readLimits = Effect.fn("AntigravityUsageProbe.readLimits")(function* (
     checkedAt: string,
     home: string | undefined,
   ) {
+    const started = yield* DateTime.now;
     const executable = yield* input.executable;
     if (
       executable.version !== null &&
@@ -184,28 +214,37 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       });
     }
     const env = antigravityUsageEnvironment(input.environment, home, caBundlePath);
-    const resolved = yield* resolveSpawnCommand(executable.executablePath, ["usage", "--json"], {
-      env,
-    });
-    const child = yield* spawner.spawn(
-      ChildProcess.make(resolved.command, resolved.args, {
-        cwd: usageHome,
-        env,
-        extendEnv: false,
-        shell: resolved.shell,
-        stdin: "ignore",
-      }),
+    // Status verifies the login online. Keep it off the session and health check paths.
+    const statusEmail = run(executable.executablePath, env, ["login", "--status"]).pipe(
+      Effect.scoped,
+      Effect.timeout(STATUS_TIMEOUT_MS),
+      Effect.map(([status, , code]) =>
+        Number(code) === 0
+          ? /^Signed in as ([^\s@]+@[^\s@]+) \(Google OAuth\)\.$/u.exec(status.text.trim())?.[1]
+          : undefined,
+      ),
+      Effect.orElseSucceed(() => undefined),
     );
-    const [stdout, stderr, exitCode] = yield* Effect.all(
-      [
-        collectUint8StreamText({ stream: child.stdout, maxBytes: 256 * 1024 }),
-        collectUint8StreamText({ stream: child.stderr, maxBytes: 16 * 1024 }),
-        child.exitCode,
-      ],
-      { concurrency: "unbounded" },
-    );
-    if (Number(exitCode) === 0) return antigravityUsageOutputToLimits(stdout.text, checkedAt);
+    const before = home === undefined ? yield* statusEmail : undefined;
+    const [stdout, stderr, exitCode] = yield* run(executable.executablePath, env, [
+      "usage",
+      "--json",
+    ]);
+    if (Number(exitCode) === 0) {
+      const limits = antigravityUsageOutputToLimits(stdout.text, checkedAt);
+      if (home !== undefined || !limits.windows.length) return limits;
+
+      // A shared Keychain login can change outside T3 during the quota read. Only merge
+      // windows when both checks agree, and never let the last check time out the quota.
+      const elapsed = DateTime.toEpochMillis(yield* DateTime.now) - DateTime.toEpochMillis(started);
+      cliEmail =
+        before && elapsed + STATUS_TIMEOUT_MS < PROBE_TIMEOUT_MS && (yield* statusEmail) === before
+          ? before
+          : undefined;
+      return limits;
+    }
     if (/please sign in/i.test(stderr.text)) {
+      cliEmail = undefined;
       return makeUnavailableUsageLimits({
         checkedAt,
         reason: "unsupported",
@@ -293,22 +332,22 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     }
     yield* fs.makeDirectory(path.dirname(usageTokenPath), { recursive: true, mode: 0o700 });
     if (token !== undefined) {
+      cliEmail = undefined;
       // Copy each time so the read follows the instance's current sign-in.
       yield* stageToken(token);
     }
-    const email = token === undefined ? undefined : tokenEmail(token);
     // Without a profile token, agy uses the sign-in it stores, including the macOS Keychain.
     const usageLimits = yield* readLimits(
       checkedAt,
       token === undefined ? undefined : usageHome,
     ).pipe(
       Effect.scoped,
-      Effect.timeout("30 seconds"),
+      Effect.timeout(PROBE_TIMEOUT_MS),
       Effect.orElseSucceed(() =>
         makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed", message: FAILED_MESSAGE }),
       ),
     );
-    return { usageLimits, email };
+    return { usageLimits, email: token === undefined ? cliEmail : tokenEmail(token) };
   });
 
   return {
@@ -330,10 +369,15 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       input.authMethod === "oauth-personal" || input.authMethod === "oauth-business"
         ? fs.readFileString(tokenPath).pipe(
             Effect.map(tokenEmail),
-            Effect.orElseSucceed(() => undefined),
+            Effect.orElseSucceed((error) =>
+              error.reason._tag === "NotFound" ? cliEmail : undefined,
+            ),
           )
         : Effect.undefined,
     // Sign-out removes the copied credential with the instance's own.
-    clear: fs.remove(usageTokenPath, { force: true }).pipe(Effect.ignore),
+    clear: Effect.gen(function* () {
+      cliEmail = undefined;
+      yield* fs.remove(usageTokenPath, { force: true }).pipe(Effect.ignore);
+    }),
   };
 });

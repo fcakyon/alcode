@@ -393,9 +393,13 @@ const carrySavedAntigravityAccount = (
   }
   const status =
     nextProvider.installed && nextProvider.status === "warning" ? "ready" : nextProvider.status;
-  // The check reads the email from the sign-in file, which the saved account may predate.
-  const email = nextProvider.auth.email;
-  return { auth: email ? { ...previousProvider.auth, email } : previousProvider.auth, status };
+  // Limits come with the account that read them. Without limits, the check reads the email from
+  // the sign-in file, which the saved account may predate.
+  const email = nextProvider.usageLimits
+    ? nextProvider.auth.email
+    : (nextProvider.auth.email ?? previousProvider.auth.email);
+  const { email: _savedEmail, ...auth } = previousProvider.auth;
+  return { auth: email ? { ...auth, email } : auth, status };
 };
 
 /** One failed check after a ready one is often transient, so its retained catalog stays offered. */
