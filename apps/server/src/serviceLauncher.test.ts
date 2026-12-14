@@ -1415,57 +1415,37 @@ if (context.update?.status === "pending") {
     }),
   );
 
-  // A local `t3 update` without `--yes` selects its runtime and leaves the old launcher serving
-  // until a restart, holding the selection it started with in memory.
-  it.effect.each([
-    { name: "commits", installed: "1.1.0", failTrial: false, active: "1.1.0", status: "committed" },
-    {
-      name: "rolls back",
-      installed: "1.1.0",
-      failTrial: true,
-      active: "1.0.0",
-      status: "rolled-back",
-    },
-    { name: "refuses to go below", installed: "1.2.0", failTrial: false, active: "1.2.0" },
-  ])("$name a newer local install that waits for a restart on a remote update", (scenario) =>
+  it.effect("takes over a restart a local update deferred when asked to update to it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-local-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-deferred-" });
       const statePath = path.join(root, "runtime", "service-state.json");
       const restartPending = path.join(root, "runtime", ".restart-pending");
       const databasePath = path.join(root, "userdata", "state.sqlite");
       const replyPath = path.join(root, "reply.txt");
       yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
       yield* fs.writeFileString(databasePath, "database");
-      const config = JSON.stringify({ databasePath, replyPath, failTrial: scenario.failTrial });
+      const encoded = JSON.stringify({ statePath, restartPending, databasePath, replyPath });
       const childSource = `
 import { writeFileSync } from "node:fs";
-const config = ${config};
+const paths = ${encoded};
 const context = JSON.parse(process.env.T3_SERVICE_LAUNCHER_CONTEXT);
-if (context.update?.status === "pending") {
-  if (config.failTrial) process.exit(1);
+if (context.update === undefined) {
+  // What \`t3 update\` writes when the restart is deferred.
+  writeFileSync(paths.statePath, JSON.stringify({ protocol: ${SERVICE_LAUNCHER_PROTOCOL}, activeVersion: "1.1.0" }));
+  writeFileSync(paths.restartPending, "1.1.0\\n");
   process.on("message", (message) => {
-    if (message.type === "committed") {
-      writeFileSync(config.replyPath, message.updateId);
-      process.exit(0);
+    if (message.type === "update-accepted" || message.type === "update-rejected") {
+      writeFileSync(paths.replyPath, message.type === "update-accepted" ? "accepted" : message.reason);
+      process.send("replied");
     }
   });
-  process.send({ type: "prepared", updateId: context.update.id });
-} else if (context.update?.id === "earlier-remote-update") {
-  process.on("message", (message) => {
-    if (message.type === "update-rejected") {
-      writeFileSync(config.replyPath, message.reason);
-      process.exit(0);
-    }
-  });
-  process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: config.databasePath });
-  setInterval(() => {}, 1_000);
-} else {
-  process.exit(0);
+  process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.databasePath });
 }
+setInterval(() => {}, 1_000);
 `;
-      for (const version of ["1.0.0", "1.1.0", "1.2.0"]) {
+      for (const version of ["1.0.0", "1.1.0"]) {
         yield* writeFakeRuntime(
           fs,
           path,
@@ -1473,48 +1453,34 @@ if (context.update?.status === "pending") {
           childSource,
         );
       }
-      const unit = yield* fakeServiceUnit(fs, path, root, scenario.installed);
       yield* Effect.promise(() =>
         writeServiceState(statePath, {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
-          activeVersion: scenario.installed,
+          activeVersion: "1.0.0",
         }),
       );
-      yield* fs.writeFileString(restartPending, `${scenario.installed}\n`);
-      const launcher = new Launcher(
-        root,
-        {
-          protocol: SERVICE_LAUNCHER_PROTOCOL,
-          activeVersion: "1.0.0",
-          update: {
-            id: "earlier-remote-update",
-            fromVersion: "0.9.0",
-            targetVersion: "1.0.0",
-            status: "committed",
-          },
-        },
-        { serviceUnit: unit },
+      const replied = Promise.withResolvers<void>();
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          spawnHook.current = (child) =>
+            child.on("message", (message) => {
+              if (message === "replied") replied.resolve();
+            });
+        }),
+        () =>
+          Effect.sync(() => {
+            spawnHook.current = undefined;
+          }),
       );
-      const failure = yield* Effect.promise(() =>
-        launcher.run().then(
-          () => "launcher unexpectedly completed",
-          (cause: unknown) => String(cause),
-        ),
-      );
-      assert.include(failure, "Active child exited unexpectedly (0)");
-      const state = yield* Effect.promise(() => readServiceState(statePath));
-      const reply = yield* fs.readFileString(replyPath).pipe(Effect.orElseSucceed(() => ""));
 
-      assert.equal(state.activeVersion, scenario.active);
-      assert.equal(state.update?.status, scenario.status);
-      assert.equal(yield* fs.exists(restartPending), scenario.status === undefined);
-      if (scenario.status === undefined) assert.include(reply, "Service selection changed");
-      if (scenario.status === "committed") assert.equal(reply, state.update?.id);
-      // The unit never moves its launcher back; the newer one starts the selected server.
-      assert.equal(
-        yield* fs.readFileString(unit.path),
-        renderBootServiceUnit(unitPlan(root, scenario.installed)),
-      );
+      const launcher = new Launcher(root, yield* Effect.promise(() => readServiceState(statePath)));
+      const running = launcher.run();
+      yield* Effect.promise(() => replied.promise);
+      yield* Effect.promise(() => launcher.stop("SIGTERM"));
+      yield* Effect.promise(() => running);
+
+      assert.equal(yield* fs.readFileString(replyPath), "accepted");
+      assert.isFalse(yield* fs.exists(restartPending));
     }),
   );
 

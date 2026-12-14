@@ -1207,28 +1207,29 @@ export class Launcher {
     const release = await acquireServiceSelectionLock(this.#statePath);
     try {
       const selected = await readServiceState(this.#statePath);
-      // Local installs replace the selection and clear its update record. An old
-      // launcher must not restore its own selection when asked to update again.
-      const changed =
-        selected.activeVersion !== this.#state.activeVersion ||
-        selected.update?.id !== this.#state.update?.id ||
-        selected.update?.status !== this.#state.update?.status;
-      // A remote update may still move past a newer local install that waits for a restart and
-      // take over that restart: its trial starts from the serving version, which the backup and a
-      // rollback both match.
-      const supersedesLocalInstall =
+      const restartPending = restartPendingPath(this.#baseDir);
+      // A local install that deferred its restart selects its version and leaves the marker;
+      // an update to exactly that version takes over the restart with the usual trial.
+      const takesOverDeferredInstall =
         next.update?.status === "pending" &&
         selected.update === undefined &&
-        compareExactServiceVersions(selected.activeVersion, this.#state.activeVersion) > 0 &&
-        compareExactServiceVersions(next.update.targetVersion, selected.activeVersion) >= 0;
-      if (changed && !supersedesLocalInstall) {
+        selected.activeVersion === next.update.targetVersion &&
+        (await NodeFSP.readFile(restartPending, "utf8").catch(() => undefined))?.trim() ===
+          next.update.targetVersion;
+      // Local installs replace the selection and clear its update record. An old
+      // launcher must not restore its own selection when asked to update again.
+      if (
+        !takesOverDeferredInstall &&
+        (selected.activeVersion !== this.#state.activeVersion ||
+          selected.update?.id !== this.#state.update?.id ||
+          selected.update?.status !== this.#state.update?.status)
+      ) {
         throw new Error("Service selection changed. Restart the service before updating.");
       }
       await writeServiceState(this.#statePath, next);
       this.#state = next;
-      if (supersedesLocalInstall) {
-        // The pending selection is already durable, so a failed cleanup must not reject the update.
-        await NodeFSP.rm(restartPendingPath(this.#baseDir), { force: true }).catch(() => undefined);
+      if (takesOverDeferredInstall) {
+        await NodeFSP.rm(restartPending, { force: true }).catch(() => undefined);
       }
     } finally {
       release();

@@ -13,7 +13,7 @@ export type UsagePagePreferences = typeof UsagePagePreferencesSchema.Type;
 
 const isEnvironmentId = Schema.is(EnvironmentId);
 const isUsageProvider = Schema.is(UsageProviderKind);
-export const isUsageMetric = Schema.is(UsagePagePreferencesSchema.fields.metric);
+const isUsageMetric = Schema.is(UsagePagePreferencesSchema.fields.metric);
 
 const DEFAULT_PREFERENCES: UsagePagePreferences = { metric: "limits", windowDays: 30 };
 

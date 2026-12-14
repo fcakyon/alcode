@@ -192,7 +192,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     provider.snapshot.streamChanges.pipe(
       Stream.filter(predicate),
       Stream.runHead,
-      Effect.map(Option.getOrUndefined),
+      Effect.map(Option.getOrThrow),
       Effect.forkChild({ startImmediately: true }),
       Effect.map(Fiber.join),
     );
@@ -415,7 +415,11 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         auth: { status: "authenticated", type: "oauth-personal" },
         supportsTextGeneration: true,
       });
-      expect(snapshot.models).toEqual(buildAntigravityModelsFromSession(sessionSetupResult));
+      expect(snapshot.models).toEqual(
+        buildAntigravityModelsFromSession(sessionSetupResult, undefined, {
+          supportsAudioInput: true,
+        }),
+      );
       expect(snapshot.slashCommands).toEqual(expectedCommands);
       expect((yield* harness.provider.snapshotForCwd("/workspace")).slashCommands).toEqual(
         expectedCommands,
@@ -483,13 +487,24 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       );
       yield* harness.provider.onConfigOptionsUpdated(configOptions);
       expect((yield* nextSnapshot)[0]).toMatchObject({
-        models: buildAntigravityModelsFromSession({ configOptions }),
+        models: buildAntigravityModelsFromSession({ configOptions }).map((model) => ({
+          ...model,
+          supportsAudioInput: true,
+        })),
         auth: before.auth,
         workspaceSnapshots: before.workspaceSnapshots,
         slashCommands: expectedCommands,
       });
       yield* harness.provider.onConfigOptionsUpdated([]);
       expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual([]);
+      yield* harness.provider.onSessionStarted({
+        ...started,
+        initializeResult: { ...initializeResult, agentCapabilities: {} },
+      });
+      const nextRefresh = yield* harness.nextPublish((snapshot) => snapshot.models.length === 3);
+      yield* harness.provider.onConfigOptionsUpdated(configOptions);
+      const refreshed = yield* nextRefresh;
+      expect(refreshed.models.some((model) => model.supportsAudioInput)).toBe(false);
     }),
   );
 
@@ -690,7 +705,11 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         status: "error",
         auth: { status: "authenticated" },
       });
-      expect(snapshot.models).toEqual(buildAntigravityModelsFromSession(sessionSetupResult));
+      expect(snapshot.models).toEqual(
+        buildAntigravityModelsFromSession(sessionSetupResult, undefined, {
+          supportsAudioInput: true,
+        }),
+      );
       expect(snapshot.slashCommands).toEqual(expectedCommands);
       expect(snapshot.workspaceSnapshots?.[0]?.cwd).toBe("/workspace");
     }),
