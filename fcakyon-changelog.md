@@ -4,7 +4,7 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 
 ## Release & fork
 
-- feat: Dispatch-only nightly builds on OpenShip Actions (`akyon-5090-ci` and `m5max`), `fcakyon/t3code` update feeds, and unsigned macOS `.zip` update swap in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/t3code/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/t3code/commit/aa3e7435e4)).
+- feat: Dispatch-only nightly builds on OpenShip Actions (`akyon-5090-ci` and `m5max`), `fcakyon/t3code` update feeds, and unsigned macOS `.zip` update swap (bypassing Squirrel `prepareInstall`) in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/t3code/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/t3code/commit/aa3e7435e4)).
 - docs: Remove the root `CLAUDE.md` shim.
 - test: Move the old directory aside before creating its replacement so the directory-watcher fixture works on Windows. [Upstream #52149](https://github.com/pingdotgg/t3code/pull/52149) renames the replacement over the existing directory.
 

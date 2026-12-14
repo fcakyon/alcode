@@ -4,13 +4,14 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { app as electronApp } from "electron";
 
-import { AppImageUpdater, autoUpdater, DebUpdater } from "electron-updater";
+import * as Electron from "electron";
+import { AppImageUpdater, autoUpdater, DebUpdater, MacUpdater } from "electron-updater";
 
 type AutoUpdater = typeof autoUpdater;
 type SpawnLog = (cmd: string, args?: Array<string>, ...rest: Array<unknown>) => Promise<boolean>;
@@ -82,6 +83,17 @@ function resolveDownloadedUpdateZipPath(): string | null {
   return null;
 }
 
+function resolveUnsignedMacUpdateTarget(): {
+  readonly appBundlePath: string;
+  readonly zipFilePath: string;
+} | null {
+  const appBundlePath = resolveMacAppBundlePath(Electron.app.getPath("exe"));
+  if (!appBundlePath) return null;
+  const zipFilePath = resolveDownloadedUpdateZipPath();
+  if (!zipFilePath || isMacAppDeveloperIdSigned(appBundlePath)) return null;
+  return { appBundlePath, zipFilePath };
+}
+
 function installUnsignedMacUpdateAndRestart(
   zipFilePath: string,
   appBundlePath: string,
@@ -131,7 +143,7 @@ function installUnsignedMacUpdateAndRestart(
       stagedAppPath,
       stagingRoot,
       isForceRunAfter ? "1" : "0",
-      electronApp.getPath("exe"),
+      Electron.app.getPath("exe"),
     ],
     {
       detached: true,
@@ -139,7 +151,7 @@ function installUnsignedMacUpdateAndRestart(
     },
   );
   child.unref();
-  electronApp.exit(0);
+  Electron.app.exit(0);
 }
 
 interface DebUpdaterInternals {
@@ -307,6 +319,7 @@ export class ElectronUpdater extends Context.Service<
       manualInstall: boolean,
     ) => Effect.Effect<void, ElectronUpdaterCheckForUpdatesError>;
     readonly downloadUpdate: Effect.Effect<void, ElectronUpdaterDownloadUpdateError>;
+    readonly prepareInstall: Effect.Effect<void, ElectronUpdaterQuitAndInstallError>;
     readonly quitAndInstall: (options: {
       readonly isSilent: boolean;
       readonly isForceRunAfter: boolean;
@@ -317,6 +330,71 @@ export class ElectronUpdater extends Context.Service<
     ) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("@t3tools/desktop/electron/ElectronUpdater") {}
+
+const prepareInstall = (() => {
+  type Preparation = Deferred.Deferred<void, ElectronUpdaterQuitAndInstallError>;
+  let current: Preparation | undefined;
+  let inFlight: Preparation | undefined;
+  const failure = (cause: unknown) =>
+    new ElectronUpdaterQuitAndInstallError({
+      channel: autoUpdater.channel,
+      isSilent: true,
+      isForceRunAfter: true,
+      cause,
+    });
+
+  const start = () => {
+    const native = Electron.autoUpdater;
+    const staged = Deferred.makeUnsafe<void, ElectronUpdaterQuitAndInstallError>();
+    current = staged;
+    inFlight = staged;
+    const invalidate = () => {
+      current = undefined;
+    };
+    const cleanup = () => {
+      inFlight = undefined;
+      native.removeListener("update-downloaded", ready);
+      native.removeListener("update-not-available", unavailable);
+      native.removeListener("error", fail);
+    };
+    const ready = () => {
+      cleanup();
+      Deferred.doneUnsafe(staged, Effect.void);
+    };
+    const fail = (cause: unknown) => {
+      cleanup();
+      autoUpdater.removeListener("update-downloaded", invalidate);
+      invalidate();
+      Deferred.doneUnsafe(staged, Effect.fail(failure(cause)));
+    };
+    const unavailable = () => fail(new Error("The downloaded macOS update is unavailable."));
+    // MacUpdater closes its loopback feed on quitAndInstall. Reuse success until a new ZIP arrives.
+    autoUpdater.once("update-downloaded", invalidate);
+    native.once("update-downloaded", ready);
+    native.once("update-not-available", unavailable);
+    native.once("error", fail);
+    try {
+      native.checkForUpdates();
+    } catch (cause) {
+      fail(cause);
+    }
+    return staged;
+  };
+
+  // Timing out a caller cannot cancel Squirrel. Even a replacement ZIP must wait its turn.
+  return Effect.fn("ElectronUpdater.prepareInstall")(
+    function* () {
+      if (!(autoUpdater instanceof MacUpdater)) return;
+      if (resolveUnsignedMacUpdateTarget() !== null) return;
+      if (!current && inFlight) yield* Deferred.await(inFlight).pipe(Effect.ignore);
+      yield* Deferred.await(current ?? start());
+    },
+    Effect.timeoutOrElse({
+      duration: "45 seconds",
+      orElse: () => Effect.fail(failure(new Error("Timed out preparing the macOS update."))),
+    }),
+  );
+})();
 
 /** @public */
 export const make = ElectronUpdater.of({
@@ -397,6 +475,7 @@ export const make = ElectronUpdater.of({
       catch: (cause) => new ElectronUpdaterDownloadUpdateError({ channel, cause }),
     }).pipe(Effect.asVoid);
   }),
+  prepareInstall: prepareInstall(),
   quitAndInstall: Effect.fn("ElectronUpdater.quitAndInstall")(function ({
     isSilent,
     isForceRunAfter,
@@ -419,10 +498,13 @@ export const make = ElectronUpdater.of({
       }
       return Effect.try({
         try: () => {
-          const appBundlePath = resolveMacAppBundlePath(electronApp.getPath("exe"));
-          const zipFilePath = appBundlePath ? resolveDownloadedUpdateZipPath() : null;
-          if (appBundlePath && zipFilePath && !isMacAppDeveloperIdSigned(appBundlePath)) {
-            installUnsignedMacUpdateAndRestart(zipFilePath, appBundlePath, isForceRunAfter);
+          const unsignedMacTarget = resolveUnsignedMacUpdateTarget();
+          if (unsignedMacTarget) {
+            installUnsignedMacUpdateAndRestart(
+              unsignedMacTarget.zipFilePath,
+              unsignedMacTarget.appBundlePath,
+              isForceRunAfter,
+            );
             return;
           }
           autoUpdater.quitAndInstall(isSilent, isForceRunAfter);
