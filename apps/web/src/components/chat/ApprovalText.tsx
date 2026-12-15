@@ -5,6 +5,7 @@ import {
 import { isUnifiedDiffText } from "@t3tools/shared/approvalPrompt";
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import { Fragment, useState } from "react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
@@ -110,6 +111,7 @@ export function ApprovalText({
 
 function ApprovalTextBody({ text, label, className }: ApprovalTextProps) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const [clipped, setClipped] = useState(false);
   const [endClipped, setEndClipped] = useState(false);
   const { parts, tail, hiddenLength } = approvalTextParts(text);
@@ -131,8 +133,8 @@ function ApprovalTextBody({ text, label, className }: ApprovalTextProps) {
             {gt`${plural(
               { count: hiddenLength },
               {
-                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} character in the middle is not shown.`,
-                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString(locale) }} character in the middle is not shown.`,
+                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString(locale) }} characters in the middle are not shown.`,
               },
             )} The text ends with:`}
           </span>
