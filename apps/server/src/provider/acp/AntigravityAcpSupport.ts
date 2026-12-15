@@ -35,9 +35,9 @@ import {
 } from "@t3tools/provider-acp/server/clientPolicy";
 import type { AcpSessionModeState } from "@t3tools/provider-acp/server/runtimeModel";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import packageJson from "../../../package.json" with { type: "json" };
-import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
-import { T3_MCP_SERVER_TOOL_NAMES } from "../../mcp/T3McpToolNames.ts";
+import { TOOL_CALL } from "../../mcp/McpToolExposure.ts";
 import {
   ANTIGRAVITY_PLUGIN_MANIFEST_PATHS,
   readAntigravityPluginPreferences,
@@ -252,7 +252,7 @@ const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
 const ANTIGRAVITY_PROXIED_CALL_TITLE = /^Run(?:ning)? call_mcp_tool\??$/i;
 
 // T3's own server checks the tool `tool_call` names, so a malformed call fails fast instead of asking.
-const ANTIGRAVITY_T3_MCP_TOOLS = new Set([...T3_MCP_SERVER_TOOL_NAMES, TOOL_SEARCH, TOOL_CALL]);
+const ANTIGRAVITY_T3_MCP_TOOLS = new Set([...T3_MCP_TOOL_NAMES, TOOL_CALL]);
 
 function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
   const title = request.toolCall.title?.trim() ?? "";
