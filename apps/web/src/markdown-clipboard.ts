@@ -1128,8 +1128,9 @@ function isList(node: Node): node is HTMLOListElement | HTMLUListElement {
   return node instanceof Element && (node.tagName === "OL" || node.tagName === "UL");
 }
 
+// GitHub alert callouts render as a wrapper div and copy as a quote with their marker.
 const isQuote = (node: Node | null): node is Element =>
-  node instanceof Element && node.tagName === "BLOCKQUOTE";
+  node instanceof Element && (node.tagName === "BLOCKQUOTE" || node.hasAttribute(ALERT_ATTRIBUTE));
 
 function enclosingWrappers(node: Node): Element[] {
   const ref = (node instanceof Element ? node : node.parentElement)?.closest("[data-footnote-ref]");
@@ -1137,11 +1138,12 @@ function enclosingWrappers(node: Node): Element[] {
   if (isList(node) && node.parentElement?.hasAttribute("data-footnotes")) {
     return [node, node.parentElement];
   }
-  // Blocks copied within one quote, nested quotes included, keep their `>` markers.
+  // Blocks copied within one quote or callout, nested quotes included, keep their `>` markers.
   if (isList(node) || isQuote(node)) {
     const wrappers: Element[] = [node];
-    for (let parent = node.parentElement; isQuote(parent); parent = parent.parentElement) {
-      wrappers.push(parent);
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      if (parent.tagName !== "LI" && !isList(parent) && !isQuote(parent)) break;
+      if (isQuote(parent)) wrappers.push(parent);
     }
     return wrappers;
   }
@@ -1176,7 +1178,7 @@ function emptyListBoundary(
       if (sibling instanceof Text && !sibling.data.trim()) continue;
       if (
         sibling instanceof Element &&
-        isSkippedElement(sibling) &&
+        isSkippedElement(sibling, Boolean(sibling.parentElement?.closest("td, th"))) &&
         !sibling.hasAttribute("data-markdown-copy") &&
         !sibling.hasAttribute("data-markdown-details")
       ) {
@@ -1227,12 +1229,13 @@ function cloneWithListMarkers(range: Range, container: Element): void {
     container.replaceChildren(copy);
   }
   // The start's ancestors below the cloned top clone as the fragment's first-child chain.
-  const top = wrappers.at(-1)?.parentNode ?? ancestor;
+  const top = wrappers[0]?.parentNode ?? ancestor;
   const chain: Node[] = [];
   for (let node: Node | null = range.startContainer; node && node !== top; node = node.parentNode) {
     chain.unshift(node);
   }
   let clone: Node | null = container;
+  for (let depth = 1; depth < wrappers.length; depth += 1) clone = clone?.firstChild ?? null;
   // A row copied from mid-row lacks its earlier cells; padding waits so the chain walk stays intact.
   const rowPadding: Array<[Element, Element]> = [];
   for (const [depth, source] of chain.entries()) {
@@ -1271,6 +1274,14 @@ function cloneWithListMarkers(range: Range, container: Element): void {
   if (wrappers.at(-1)?.tagName === "TABLE") {
     const cells = container.querySelectorAll("th, td");
     if (cells.length === 1) container.replaceChildren(...cells[0]!.childNodes);
+  }
+  // Copied without its table, a cell's checkbox would be skipped instead of copied as its marker.
+  const ancestorElement = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+  if (!ancestorElement?.closest("table") || container.querySelector(":scope > table")) return;
+  for (const box of container.querySelectorAll(
+    'input[type="checkbox"]:not(li > input, li > p > input)',
+  )) {
+    box.setAttribute("data-markdown-copy", checkboxMarker(box));
   }
 }
 
@@ -1317,13 +1328,6 @@ export function chatMarkdownClipboardPayload(
         htmls.push(sanitizedHtmlFrom(container));
       }
       continue;
-    }
-    // A range spanning exactly one callout's text clones its contents but not the callout.
-    const callout = ancestorElement?.closest(`[${ALERT_ATTRIBUTE}]`);
-    if (callout && range.toString().trim() === (callout.textContent ?? "").trim()) {
-      const wrapper = callout.cloneNode(false) as Element;
-      wrapper.append(...container.childNodes);
-      container.replaceChildren(wrapper);
     }
     const text = serializeRenderedMarkdownFragment(container);
     if (!text) continue;
