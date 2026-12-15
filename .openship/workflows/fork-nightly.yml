@@ -25,8 +25,8 @@ jobs:
     outputs:
       version: ${{ steps.release_meta.outputs.version }}
       tag: ${{ steps.release_meta.outputs.tag }}
-      release_name: ${{ steps.release_meta.outputs.name }}
-      short_sha: ${{ steps.release_meta.outputs.short_sha }}
+      sha: ${{ steps.release_meta.outputs.sha }}
+      started_at: ${{ steps.release_meta.outputs.started_at }}
     steps:
       - name: Configure PATH
         run: |
@@ -49,7 +49,7 @@ jobs:
           git checkout --detach FETCH_HEAD
 
       - id: release_meta
-        name: Resolve version and create draft release
+        name: Resolve version, create draft release, and dispatch Linux + Windows build
         env:
           GH_TOKEN: ${{ secrets.RELEASES_GITHUB_TOKEN }}
         run: |
@@ -57,151 +57,122 @@ jobs:
           : "${GH_TOKEN:?Missing RELEASES_GITHUB_TOKEN}"
           sha="${GITHUB_SHA:-$SHA_REF}"
           repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
+          started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           export RELEASE_SHA="$sha" RELEASE_REPO="$repo"
+          vars_file="$(mktemp)"
+          trap 'rm -f "$vars_file"' EXIT
           node -e '
             const fs = require("node:fs")
             const { execFileSync } = require("node:child_process")
             const repo = process.env.RELEASE_REPO
             const sha = process.env.RELEASE_SHA
-            const rawPkg = JSON.parse(fs.readFileSync("apps/desktop/package.json", "utf8"))
-            const stable = String(rawPkg.version).replace(/[-+].*$/, "")
-            const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(stable)
-            if (!m) throw new Error("Invalid desktop package version: " + rawPkg.version)
-            const base = `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
-            const now = new Date()
-            const pad = (n) => String(n).padStart(2, "0")
-            const date = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}`
-            const releases = JSON.parse(execFileSync("gh", ["api", `repos/${repo}/releases?per_page=50`], { encoding: "utf8" }))
-            const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-            const pattern = new RegExp(`^v${escaped}-nightly\\.${date}\\.([0-9]+)$`)
-            let maxN = 0
-            for (const r of releases) {
-              const hit = pattern.exec(String(r.tag_name || ""))
-              if (hit) maxN = Math.max(maxN, Number(hit[1]))
-            }
-            const runNumber = Math.max(Number(process.env.GITHUB_RUN_NUMBER || "1"), maxN + 1)
-            const version = `${base}-nightly.${date}.${runNumber}`
-            const tag = `v${version}`
             const shortSha = sha.slice(0, 12)
-            const releaseName = `T3 Code Nightly ${version} (${shortSha})`
-            fs.appendFileSync(
-              process.env.GITHUB_OUTPUT,
-              `version=${version}\ntag=${tag}\nname=${releaseName}\nshort_sha=${shortSha}\n`,
+            const releases = JSON.parse(
+              execFileSync("gh", ["api", `repos/${repo}/releases?per_page=50`], {
+                encoding: "utf8",
+              }),
             )
-          '
+            const existingDraft = releases.find(
+              (r) =>
+                r.draft === true &&
+                r.prerelease === true &&
+                r.target_commitish === sha &&
+                /^v(.+-nightly\.\d{8}\.\d+)$/.test(String(r.tag_name || "")),
+            )
 
-          tag="$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT" | tail -n 1)"
-          release_name="$(sed -n 's/^name=//p' "$GITHUB_OUTPUT" | tail -n 1)"
-          gh release create "$tag" \
-            --repo "$repo" \
-            --draft \
-            --prerelease \
-            --target "$sha" \
-            --title "$release_name" \
-            --notes "Nightly build from \`${sha}\`."
+            let version = ""
+            let tag = ""
+            let releaseName = ""
+            if (existingDraft) {
+              tag = String(existingDraft.tag_name)
+              version = tag.replace(/^v/, "")
+              releaseName = String(
+                existingDraft.name || `T3 Code Nightly ${version} (${shortSha})`,
+              )
+            } else {
+              const rawPkg = JSON.parse(fs.readFileSync("apps/desktop/package.json", "utf8"))
+              const stable = String(rawPkg.version).replace(/[-+].*$/, "")
+              const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(stable)
+              if (!m) throw new Error("Invalid desktop package version: " + rawPkg.version)
+              const base = `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
+              const now = new Date()
+              const pad = (n) => String(n).padStart(2, "0")
+              const date = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}`
+              const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+              const pattern = new RegExp(`^v${escaped}-nightly\\.${date}\\.([0-9]+)$`)
+              let maxN = 0
+              for (const r of releases) {
+                const hit = pattern.exec(String(r.tag_name || ""))
+                if (hit) maxN = Math.max(maxN, Number(hit[1]))
+              }
+              const runNumber = Math.max(Number(process.env.GITHUB_RUN_NUMBER || "1"), maxN + 1)
+              version = `${base}-nightly.${date}.${runNumber}`
+              tag = `v${version}`
+              releaseName = `T3 Code Nightly ${version} (${shortSha})`
+            }
 
-  build_linux:
-    name: Build Linux x64 CLI
-    needs: [prepare]
-    runs-on: [self-hosted, openship, linux, x64]
-    container: ubuntu:24.04
-    timeout-minutes: 45
-    env:
-      NODE_OPTIONS: "--max-old-space-size=4096"
-      CARGO_BUILD_JOBS: "4"
-      T3CODE_TELEMETRY_CHANNEL: dev
-    steps:
-      - name: Install Linux build dependencies
-        run: |
-          set -euo pipefail
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential \
-            ca-certificates \
-            curl \
-            gh \
-            git \
-            jq \
-            libatomic1 \
-            libsecret-1-dev \
-            patchelf \
-            pkg-config \
-            python3
-          rm -rf /var/lib/apt/lists/*
+            const quote = (s) => "\x27" + String(s).replace(/\x27/g, "\x27\\\x27\x27") + "\x27"
+            process.stdout.write(
+              [
+                `version=${quote(version)}`,
+                `tag=${quote(tag)}`,
+                `release_name=${quote(releaseName)}`,
+              ].join("\n") + "\n",
+            )
+          ' > "$vars_file"
+          source "$vars_file"
 
-      - name: Checkout source
-        env:
-          GIT_TERMINAL_PROMPT: "0"
-        run: |
-          set -euo pipefail
-          sha="${GITHUB_SHA:-$SHA_REF}"
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
-          server_url="${GITHUB_SERVER_URL:-https://github.com}"
-          git init .
-          git remote add origin "${server_url}/${repo}.git"
-          git fetch --no-tags --depth=1 origin "$sha"
-          git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "sha=$sha"
+            echo "started_at=$started_at"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Setup Vite+ and workspace dependencies
-        run: |
-          set -euo pipefail
-          vp_version="$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)"
-          node_version="$(jq -r '.engines.node' package.json)"
-          export VP_VERSION="$vp_version" VP_NODE_MANAGER=yes VP_HOME="$HOME/.vite-plus"
-          curl -fsSL https://vite.plus | bash
-          echo "VP_HOME=$HOME/.vite-plus" >> "$GITHUB_ENV"
-          echo "$HOME/.vite-plus/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.vite-plus/bin:$PATH"
-          vp env use "$node_version"
-          [[ "$(node -v)" == "v$node_version" ]]
-          vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
-
-      - name: Align package versions and build Linux server bundle
-        run: |
-          set -euo pipefail
-          node scripts/update-release-package-versions.ts "${{ needs.prepare.outputs.version }}"
-          vp run --filter t3 build
-          node scripts/apply-web-brand-assets.ts nightly apps/server/dist/client
-
-      - name: Build Linux x64 resource monitor
-        run: |
-          set -euo pipefail
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target x86_64-unknown-linux-gnu
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-unknown-linux-gnu
-          temp_dir="${RUNNER_TEMP:-/tmp}"
-          mkdir -p "$temp_dir/cli-resource-monitor/linux-x64"
-          cp native/resource-monitor/target/x86_64-unknown-linux-gnu/release/t3-resource-monitor "$temp_dir/cli-resource-monitor/linux-x64/t3-resource-monitor"
-
-      - name: Build and smoke-test Linux x64 CLI archive
-        run: |
-          set -euo pipefail
-          temp_dir="${RUNNER_TEMP:-/tmp}"
-          node apps/server/scripts/cli.ts build-exe --verbose
-          node scripts/build-cli-archive.ts \
-            --platform linux \
-            --arch x64 \
-            --version "${{ needs.prepare.outputs.version }}" \
-            --resource-monitor-dir "$temp_dir/cli-resource-monitor" \
-            --output-dir release-cli
-          node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "${{ needs.prepare.outputs.version }}"
-
-      - name: Upload Linux x64 CLI archive to draft release
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
-          shopt -s nullglob
-          archives=(release-cli/t3-*.tar.gz)
-          if [[ ${#archives[@]} -ne 1 ]]
+          if ! gh release view "$tag" --repo "$repo" --json tagName >/dev/null 2>&1
           then
-            echo "Expected 1 Linux archive" >&2
-            exit 1
+            gh release create "$tag" \
+              --repo "$repo" \
+              --draft \
+              --prerelease \
+              --target "$sha" \
+              --title "$release_name" \
+              --notes "Nightly build from \`${sha}\`."
+          else
+            echo "Reusing draft release $tag"
           fi
-          gh release upload "${{ needs.prepare.outputs.tag }}" "${archives[@]}" --repo "$repo" --clobber
+
+          already_has_assets="$(
+            gh release view "$tag" --repo "$repo" --json assets \
+              --jq "([.assets[].name] | index(\"t3-${version}-linux-x64.tar.gz\") != null and index(\"t3-${version}-win32-x64.zip\") != null and index(\"T3-Code-${version}-x64.exe\") != null and index(\"T3-Code-${version}-x64.exe.blockmap\") != null and index(\"nightly.yml\") != null)" \
+              2>/dev/null || echo false
+          )"
+          active_gh_run="$(
+            gh api "repos/${repo}/actions/workflows/fork-nightly.yml/runs?per_page=10" \
+              --jq "[.workflow_runs[] | select(.head_sha == \"${sha}\" and (.status == \"queued\" or .status == \"in_progress\"))] | length > 0" \
+              2>/dev/null || echo false
+          )"
+
+          if [[ "$already_has_assets" == "true" ]]
+          then
+            echo "Draft release $tag already has Linux and Windows assets"
+          elif [[ "$active_gh_run" == "true" ]]
+          then
+            echo "GitHub Actions fork-nightly.yml is already queued or running for $sha"
+          else
+            if dispatch_out="$(
+              gh api -X POST "repos/${repo}/actions/workflows/fork-nightly.yml/dispatches" \
+                -f "ref=nightly" \
+                -f "inputs[tag]=$tag" \
+                -f "inputs[version]=$version" \
+                -f "inputs[sha]=$sha" 2>&1
+            )"
+            then
+              echo "Dispatched GitHub Actions fork-nightly.yml for $tag"
+            else
+              echo "Warning: RELEASES_GITHUB_TOKEN could not dispatch GitHub Actions, expecting external dispatch: $dispatch_out"
+            fi
+          fi
 
   build_mac_arm64:
     name: Build macOS arm64 Desktop & CLI
@@ -316,45 +287,93 @@ jobs:
 
   publish_release:
     name: Publish Fork Nightly Release
-    needs: [prepare, build_linux, build_mac_arm64]
+    needs: [prepare, build_mac_arm64]
     if: always() && needs.prepare.result == 'success'
     runs-on: [self-hosted, openship, macos, arm64, m5max]
-    timeout-minutes: 15
+    timeout-minutes: 95
     steps:
       - name: Configure PATH
         run: echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
 
-      - name: Finalize checksums and publish release
+      - name: Wait for Linux and Windows assets, write checksums, and publish release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_GITHUB_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          LINUX_RESULT: ${{ needs.build_linux.result }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          STARTED_AT: ${{ needs.prepare.outputs.started_at }}
           MAC_RESULT: ${{ needs.build_mac_arm64.result }}
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
-          if [[ "$LINUX_RESULT" != "success" || "$MAC_RESULT" != "success" ]]
+          if [[ "$MAC_RESULT" != "success" ]]
           then
             gh release delete "$TAG" --repo "$repo" --yes || true
-            echo "Build failed (linux=$LINUX_RESULT, mac=$MAC_RESULT)" >&2
+            echo "macOS build failed ($MAC_RESULT)" >&2
             exit 1
           fi
 
-          mkdir -p release-cli
-          gh release download "$TAG" --repo "$repo" --pattern "t3-*.tar.gz" --dir release-cli --clobber
-          shopt -s nullglob
-          linux_archives=(release-cli/t3-*-linux-x64.tar.gz)
-          mac_archives=(release-cli/t3-*-darwin-arm64.tar.gz)
-          if [[ ${#linux_archives[@]} -ne 1 || ${#mac_archives[@]} -ne 1 ]]
+          ready="false"
+          for attempt in $(seq 1 180)
+          do
+            assets_json="$(gh release view "$TAG" --repo "$repo" --json assets)"
+            missing="$(
+              printf '%s' "$assets_json" | jq -r \
+                --arg linux "t3-${VERSION}-linux-x64.tar.gz" \
+                --arg wincli "t3-${VERSION}-win32-x64.zip" \
+                --arg winexe "T3-Code-${VERSION}-x64.exe" \
+                --arg winmap "T3-Code-${VERSION}-x64.exe.blockmap" \
+                --arg winyml "nightly.yml" \
+                '([.assets[].name]) as $have | [$linux, $wincli, $winexe, $winmap, $winyml] | map(select(. as $x | ($have | index($x)) == null)) | join(",")'
+            )"
+
+            if [[ -z "$missing" ]]
+            then
+              ready="true"
+              break
+            fi
+
+            if runs_json="$(gh api "repos/${repo}/actions/workflows/fork-nightly.yml/runs?per_page=10" 2>/dev/null)"
+            then
+              run_state="$(
+                printf '%s' "$runs_json" | jq -r \
+                  --arg sha "$SHA" \
+                  --arg since "$STARTED_AT" \
+                  '([.workflow_runs[] | select(.head_sha == $sha and .created_at >= $since)]) as $runs | if ($runs | length) == 0 then "missing" elif ($runs | any(.status == "queued" or .status == "in_progress")) then "active" else ($runs | map(select(.status == "completed" and .conclusion != "success")) | first | if . then "failed:\(.conclusion):\(.id)" else "waiting" end) end'
+              )"
+              if [[ "$run_state" == failed:* ]]
+              then
+                echo "GitHub Actions Linux/Windows build failed ($run_state)" >&2
+                gh release delete "$TAG" --repo "$repo" --yes || true
+                exit 1
+              fi
+              if [[ "$run_state" == "missing" && "$attempt" -ge 10 ]]
+              then
+                echo "No GitHub Actions Linux/Windows run found for $SHA since $STARTED_AT" >&2
+                gh release delete "$TAG" --repo "$repo" --yes || true
+                exit 1
+              fi
+            fi
+
+            echo "Poll $attempt/180 waiting for: $missing"
+            sleep 30
+          done
+
+          if [[ "$ready" != "true" ]]
           then
-            echo "Missing expected CLI archives in draft release $TAG" >&2
+            echo "Timed out waiting for Linux and Windows assets on $TAG" >&2
+            gh release delete "$TAG" --repo "$repo" --yes || true
             exit 1
           fi
 
-          (
-            cd release-cli
-            LC_ALL=C shasum -a 256 t3-*.tar.gz > SHA256SUMS
-            cat SHA256SUMS
-          )
+          rm -rf release-cli
+          mkdir -p release-cli
+          gh release view "$TAG" --repo "$repo" --json assets | jq -r \
+            --arg linux "t3-${VERSION}-linux-x64.tar.gz" \
+            --arg mac "t3-${VERSION}-darwin-arm64.tar.gz" \
+            --arg win "t3-${VERSION}-win32-x64.zip" \
+            '.assets | map(select(.name == $linux or .name == $mac or .name == $win)) | sort_by(.name) | if length != 3 then error("Expected 3 CLI archives") else .[] | if (.digest // "" | test("^sha256:[0-9a-f]{64}$")) then "\(.digest | sub("^sha256:"; ""))  \(.name)" else error("Missing sha256 digest for \(.name)") end end' \
+            > release-cli/SHA256SUMS
+          cat release-cli/SHA256SUMS
           gh release upload "$TAG" release-cli/SHA256SUMS --repo "$repo" --clobber
           gh release edit "$TAG" --repo "$repo" --draft=false --prerelease
