@@ -376,7 +376,7 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
           thread: { ...scope.thread!, threadId: id, providerInstanceId },
         };
         expect(yield* byPath(name, caller), `${name} ${id}`).toContain(
-          thread.path ? "not a readable HTML document" : "may pass a path",
+          thread.path ? "does not exist" : "may pass a path",
         );
       }
     }
