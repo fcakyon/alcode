@@ -29,6 +29,7 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 
 ## Codex
 
+- fix: Share Codex SQLite databases through `CODEX_SQLITE_HOME` so local database files no longer block shadow account startup ([PR #29574](https://github.com/pingdotgg/t3code/pull/29574)).
 - fix: Preserve Codex's configured `workspace-write` sandbox in Auto and Auto-accept-edits, and cache the last successful turn settings per session `cwd` against transient config reads ([#13987](https://github.com/pingdotgg/t3code/issues/13987), [PR #35449](https://github.com/pingdotgg/t3code/pull/35449)).
 
 ## GitHub
