@@ -9,6 +9,7 @@ import { CodexSettings } from "@t3tools/contracts";
 import {
   CodexShadowHomeEntryConflictError,
   CodexShadowHomePathConflictError,
+  codexHomeEnvironment,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
 } from "./CodexHomeLayout.ts";
@@ -59,6 +60,55 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
           sharedHomePath: sharedHome,
           effectiveHomePath: shadowHome,
           continuationKey: `codex:home:${sharedHome}`,
+        });
+      }),
+    );
+  });
+
+  describe("codexHomeEnvironment", () => {
+    it.effect("sets CODEX_SQLITE_HOME to the shared home only for shadow homes when unset", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const sharedHome = yield* makeTempDir("t3code-codex-shared-");
+        const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+        const shadowHome = path.join(shadowRoot, "shadow");
+
+        const shadowLayout = yield* resolveCodexHomeLayout(
+          decodeCodexSettings({
+            homePath: sharedHome,
+            shadowHomePath: shadowHome,
+          }),
+        );
+        const directLayout = yield* resolveCodexHomeLayout(
+          decodeCodexSettings({
+            homePath: sharedHome,
+          }),
+        );
+
+        expect(codexHomeEnvironment(shadowLayout, { PATH: "/usr/bin" })).toEqual({
+          PATH: "/usr/bin",
+          CODEX_SQLITE_HOME: sharedHome,
+        });
+        expect(
+          codexHomeEnvironment(shadowLayout, {
+            PATH: "/usr/bin",
+            CODEX_SQLITE_HOME: "/custom/sqlite",
+          }),
+        ).toEqual({
+          PATH: "/usr/bin",
+          CODEX_SQLITE_HOME: "/custom/sqlite",
+        });
+        expect(
+          codexHomeEnvironment(
+            shadowLayout,
+            { PATH: "/usr/bin" },
+            { CODEX_SQLITE_HOME: "/inherited/sqlite" },
+          ),
+        ).toEqual({
+          PATH: "/usr/bin",
+        });
+        expect(codexHomeEnvironment(directLayout, { PATH: "/usr/bin" })).toEqual({
+          PATH: "/usr/bin",
         });
       }),
     );
@@ -123,6 +173,50 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
           expect(authLinkResult._tag).toBe("Failure");
           expect(authContents).toContain("shadow");
           expect(authLockLinkResult._tag).toBe("Failure");
+        }),
+    );
+
+    it.effect.skipIf(!symlinksSupported)(
+      "does not symlink or fail on SQLite databases and sidecar files in the shadow home",
+      () =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
+          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const shadowHome = path.join(shadowRoot, "shadow");
+          const sqliteEntries = [
+            "turn_metadata_1.sqlite",
+            "turn_metadata_1.sqlite-wal",
+            "turn_metadata_1.sqlite-shm",
+            "state_5.sqlite",
+            "state_5.sqlite-journal",
+          ];
+
+          yield* writeTextFile(path.join(sharedHome, "config.toml"), 'model = "gpt-5-codex"\n');
+          for (const entryName of sqliteEntries) {
+            yield* writeTextFile(path.join(sharedHome, entryName), `shared-${entryName}`);
+            yield* writeTextFile(path.join(shadowHome, entryName), `shadow-${entryName}`);
+          }
+
+          const layout = yield* resolveCodexHomeLayout(
+            decodeCodexSettings({
+              homePath: sharedHome,
+              shadowHomePath: shadowHome,
+            }),
+          );
+
+          yield* materializeCodexShadowHome(layout);
+
+          expect(yield* fileSystem.readLink(path.join(shadowHome, "config.toml"))).toBe(
+            path.join(sharedHome, "config.toml"),
+          );
+          for (const entryName of sqliteEntries) {
+            const shadowEntryPath = path.join(shadowHome, entryName);
+            const linkResult = yield* fileSystem.readLink(shadowEntryPath).pipe(Effect.result);
+            expect(linkResult._tag).toBe("Failure");
+            expect(yield* fileSystem.readFileString(shadowEntryPath)).toBe(`shadow-${entryName}`);
+          }
         }),
     );
 

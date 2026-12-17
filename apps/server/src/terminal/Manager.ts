@@ -84,7 +84,11 @@ import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
-import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
+import {
+  codexHomeConfig,
+  codexHomeEnvironment,
+  resolveCodexHomeLayout,
+} from "../provider/Drivers/CodexHomeLayout.ts";
 import { makeClaudeEnvironment } from "../provider/Drivers/ClaudeHome.ts";
 import type { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -2097,17 +2101,25 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
     return yield* new TerminalProviderInstanceNotFoundError({ providerInstanceId });
   }
 
+  const hostEnvironment = yield* HostProcess.Environment;
   let resolved = yield* mergeProviderInstanceEnvironment(instance.environment, input.env ?? {});
   let vendorCli = instance.driver === "antigravity";
   if (instance.driver === "codex") {
     const config = decodeCodexSettings(instance.config ?? {});
     if (Option.isSome(config)) {
       vendorCli = config.value.setupMode !== "managed";
-      const layout = yield* resolveCodexHomeLayout(config.value).pipe(
+      const homeConfig = codexHomeConfig(
+        config.value,
+        config.value.shadowHomePath.trim()
+          ? (resolved.CODEX_HOME ?? hostEnvironment.CODEX_HOME)
+          : undefined,
+      );
+      const layout = yield* resolveCodexHomeLayout(homeConfig).pipe(
         Effect.provideService(Path.Path, input.path),
       );
       if (layout.effectiveHomePath)
         resolved = { ...resolved, CODEX_HOME: layout.effectiveHomePath };
+      resolved = codexHomeEnvironment(layout, resolved, hostEnvironment);
     }
   } else if (instance.driver === "claudeAgent") {
     vendorCli = true;
@@ -2123,7 +2135,6 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
     // alone. The terminal overlays this env on the host's, so start from the host PATH.
     const windows = (yield* HostProcess.Platform) === "win32";
     const isPath = (name: string) => (windows ? name.toUpperCase() === "PATH" : name === "PATH");
-    const hostEnvironment = yield* HostProcess.Environment;
     const hostPath = Object.entries(hostEnvironment).filter(([name]) => isPath(name));
     const hasPath = Object.keys(resolved).some(isPath);
     // Install folders follow the env Set up installed with (host plus instance), not the request's.

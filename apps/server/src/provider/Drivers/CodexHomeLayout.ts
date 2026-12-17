@@ -40,6 +40,10 @@ function isPrivateEntryName(entryName: string): boolean {
 
 // Finder maintains metadata separately for each directory, including shadow homes.
 const SHADOW_LOCAL_ENTRY_NAMES = new Set(["log", "memories", "tmp", ".DS_Store"]);
+// Codex stores versioned SQLite databases (and transient WAL/SHM/journal sidecars) in
+// sqlite_home. Shadow homes set CODEX_SQLITE_HOME to the shared home instead of symlinking them.
+const SQLITE_ENTRY_PATTERN = /\.sqlite(?:-(?:wal|shm|journal))?$/i;
+
 // Shadow homes may create local runtime locks first; replace them with shared links because they guard shared state.
 const REPLACEABLE_SHARED_RUNTIME_ENTRIES = new Set([
   "mcp-oauth-locks",
@@ -92,6 +96,30 @@ export function codexHomeLaunchArgs(path: Path.Path, layout: CodexHomeLayout, la
   const override = `-c ${quoteCliArg(setting)}`;
   // User launch args come last so an explicit source still wins.
   return launchArgs.length > 0 ? `${override} ${launchArgs}` : override;
+}
+
+export function codexHomeConfig(config: CodexSettings, environmentHome: string | undefined) {
+  return !config.homePath.trim() && environmentHome?.trim()
+    ? { ...config, homePath: environmentHome }
+    : config;
+}
+
+export function codexHomeEnvironment(
+  layout: CodexHomeLayout,
+  environment: NodeJS.ProcessEnv,
+  inheritedEnvironment?: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  if (
+    layout.mode !== "authOverlay" ||
+    environment.CODEX_SQLITE_HOME?.trim() ||
+    inheritedEnvironment?.CODEX_SQLITE_HOME?.trim()
+  ) {
+    return environment;
+  }
+  return {
+    ...environment,
+    CODEX_SQLITE_HOME: layout.sharedHomePath,
+  };
 }
 
 const CodexShadowHomeContext = {
@@ -431,7 +459,11 @@ export const materializeCodexShadowHome = Effect.fn("materializeCodexShadowHome"
   );
   const entries = new Set<string>(KNOWN_SHARED_DIRECTORIES);
   for (const entryName of sharedEntryNames) {
-    if (!isPrivateEntryName(entryName) && !SHADOW_LOCAL_ENTRY_NAMES.has(entryName)) {
+    if (
+      !isPrivateEntryName(entryName) &&
+      !SHADOW_LOCAL_ENTRY_NAMES.has(entryName) &&
+      !SQLITE_ENTRY_PATTERN.test(entryName)
+    ) {
       entries.add(entryName);
     }
   }

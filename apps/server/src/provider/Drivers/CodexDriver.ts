@@ -72,6 +72,8 @@ import {
 } from "@t3tools/provider-core/server/snapshotSettings";
 import {
   codexContinuationIdentity,
+  codexHomeConfig,
+  codexHomeEnvironment,
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
@@ -232,12 +234,9 @@ export const CodexDriver: ProviderDriver<
     const processEnv = yield* withVendorCliInstallPath(
       yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
     );
-    const environmentHome = processEnv.CODEX_HOME;
-    const homeConfig =
-      !config.homePath.trim() && environmentHome?.trim()
-        ? { ...config, homePath: environmentHome }
-        : config;
+    const homeConfig = codexHomeConfig(config, processEnv.CODEX_HOME);
     const homeLayout = yield* resolveCodexHomeLayout(homeConfig);
+    const runtimeEnv = codexHomeEnvironment(homeLayout, processEnv);
     let login = { changed: Deferred.makeUnsafe<void>(), account: "" };
     const continuationIdentity = codexContinuationIdentity(homeLayout);
     const stampInstance = withInstanceIdentity({
@@ -327,7 +326,7 @@ export const CodexDriver: ProviderDriver<
     const checkProvider = modelCatalog.refreshInBackground.pipe(
       Effect.andThen(
         Effect.zipWith(
-          checkCodexProviderStatus(effectiveConfig, undefined, processEnv).pipe(
+          checkCodexProviderStatus(effectiveConfig, undefined, runtimeEnv).pipe(
             Effect.provideService(Scope.Scope, providerScope),
           ),
           currentCatalog,
@@ -345,7 +344,7 @@ export const CodexDriver: ProviderDriver<
     const checkUsageLimits = probeCodexUsageLimits({
       helper: codexHelper,
       codexSettings: effectiveConfig,
-      environment: processEnv,
+      environment: runtimeEnv,
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<CodexSettings>>({
@@ -402,8 +401,8 @@ export const CodexDriver: ProviderDriver<
       launch: {
         binaryPath: effectiveConfig.binaryPath,
         homePath: effectiveConfig.homePath,
-        launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
-        environment: processEnv,
+        launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, runtimeEnv),
+        environment: runtimeEnv,
       },
       onChanged: codexHelper.invalidateAll.pipe(
         Effect.andThen(snapshot.refresh),
@@ -412,7 +411,7 @@ export const CodexDriver: ProviderDriver<
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
     const textGeneration = yield* makeCodexTextGeneration(
       effectiveConfig,
-      processEnv,
+      runtimeEnv,
       snapshot.getSnapshot,
     );
     const probeSkills = yield* makeCodexSkillsProbe(codexHelper).pipe(
@@ -426,10 +425,10 @@ export const CodexDriver: ProviderDriver<
             probeSkills({
               binaryPath: effectiveConfig.binaryPath,
               homePath: effectiveConfig.homePath,
-              launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
+              launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, runtimeEnv),
               cwd,
-              environment: processEnv,
-            }).pipe(Effect.timeout(resolveProviderProbeTimeoutMs("codex", 20_000, processEnv))),
+              environment: runtimeEnv,
+            }).pipe(Effect.timeout(resolveProviderProbeTimeoutMs("codex", 20_000, runtimeEnv))),
           ]).pipe(
             Effect.map(([machineSnapshot, skills]) => ({ ...machineSnapshot, skills })),
             Effect.mapError(
@@ -452,9 +451,9 @@ export const CodexDriver: ProviderDriver<
             const { client } = yield* withCodexAppServerClient({
               binaryPath: effectiveConfig.binaryPath,
               homePath: effectiveConfig.homePath,
-              launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
+              launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, runtimeEnv),
               cwd: process.cwd(),
-              environment: processEnv,
+              environment: runtimeEnv,
             });
             const response = yield* client.request("account/rateLimitResetCredit/consume", {
               idempotencyKey,
