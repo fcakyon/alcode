@@ -336,7 +336,9 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     config: { ...AntigravityDriver.defaultConfig(), ...options.config },
     environment: [
       { name: "PATH", value: instancePath },
-      { name: "HOME", value: path.join(root, "home") },
+      ...(options.environment?.some((variable) => variable.name === "HOME")
+        ? []
+        : [{ name: "HOME", value: path.join(root, "home") }]),
       { name: "T3_ACP_ANTIGRAVITY", value: "1" },
       { name: "T3_ACP_REQUEST_LOG_PATH", value: requestLog },
       { name: "GEMINI_API_KEY", value: "must-not-be-used" },
@@ -547,10 +549,34 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             elicitation: { form: {} },
           },
         ]);
+      }),
+  );
 
+  it.effect.skipIf(windowsHost)(
+    "references linked global skills without widening permissions in any runtime mode",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const userHome = yield* fs.makeTempDirectoryScoped();
+        const skillSource = path.join(userHome, "dotfiles", "skills", "review");
+        const configSkills = path.join(userHome, ".gemini", "config", "skills");
+        yield* fs.makeDirectory(skillSource, { recursive: true });
+        yield* fs.writeFileString(path.join(skillSource, "SKILL.md"), "---\nname: review\n---\n");
+        yield* fs.makeDirectory(configSkills, { recursive: true });
+        yield* fs.symlink(skillSource, path.join(configSkills, "review"));
+        const h = yield* makeHarness({ environment: [{ name: "HOME", value: userHome }] });
+        const workspace = yield* fs.makeTempDirectoryScoped();
+        const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
+        const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
         // The agy CLI rejects `yolo` and `auto_edit`; it stays in `default` and T3 answers its requests.
         h.controls.selected = yield* h.makeExecutable("runtime cli", { initialMode: "auto_edit" });
-        for (const runtimeMode of ["full-access", "auto-accept-edits"] as const) {
+        for (const runtimeMode of [
+          "full-access",
+          "auto-accept-edits",
+          "auto",
+          "approval-required",
+        ] as const) {
           const requestsBefore = (yield* h.readRequests).length;
           const cliThreadId = ThreadId.make(`thread-antigravity-cli-${runtimeMode}`);
           const cliPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
@@ -569,6 +595,21 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             modelSelection,
             runtimePolicy: cliPolicy,
           });
+          // agy denies skill reads through profile config links that point outside --gemini-dir.
+          expect(
+            yield* decodeJson(
+              yield* fs.readFileString(path.join(h.profileDirectory, "config", "skills.json")),
+            ),
+          ).toEqual({
+            entries: [{ path: configSkills }],
+          });
+          expect(
+            yield* decodeJson(
+              yield* fs.readFileString(
+                path.join(h.profileDirectory, "antigravity-acp", "settings.json"),
+              ),
+            ),
+          ).not.toHaveProperty("permissions");
           expect(h.launches.at(-1)?.args).toEqual([
             "acp",
             "--gemini-dir",
@@ -587,59 +628,65 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
               .map((request) => request.params?.value),
           ).toEqual(["default"]);
         }
-
-        const worktreeRoot = yield* h.fs.realPath(
-          yield* h.fs.makeTempDirectoryScoped({ prefix: "t3-ag-wt-" }),
-        );
-        const worktree = h.path.join(worktreeRoot, "checkout");
-        const extraWorktree = h.path.join(worktreeRoot, "extra-checkout");
-        const commonDir = h.path.join(worktreeRoot, "repo", ".git");
-        const extraCommonDir = h.path.join(worktreeRoot, "extra-repo", ".git");
-        for (const [checkout, sharedGit] of [
-          [worktree, commonDir],
-          [extraWorktree, extraCommonDir],
-        ] as const) {
-          const gitDir = h.path.join(sharedGit, "worktrees", "linked");
-          const dotGit = h.path.join(checkout, ".git");
-          yield* h.fs.makeDirectory(checkout);
-          yield* h.fs.makeDirectory(gitDir, { recursive: true });
-          yield* h.fs.writeFileString(dotGit, `gitdir: ${gitDir}\n`);
-          yield* h.fs.writeFileString(h.path.join(gitDir, "commondir"), "../..\n");
-          yield* h.fs.writeFileString(h.path.join(gitDir, "gitdir"), `${dotGit}\n`);
-        }
-        const wtThreadId = ThreadId.make("thread-antigravity-worktree-add-dir");
-        const wtPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
-          runtimeMode: "auto",
-          interactionMode: "default",
-          cwd: worktree,
-          workspace: {
-            folders: [{ name: "extra", path: extraWorktree, isGitRepository: true }],
-            extraRoots: [extraWorktree],
-          },
-        });
-        const wtSession = yield* h.instance.orchestrationAdapter.openSession({
-          threadId: wtThreadId,
-          providerSessionId: ProviderSessionId.make("provider-session-worktree-add-dir"),
-          modelSelection,
-          runtimePolicy: wtPolicy,
-        });
-        yield* wtSession.ensureThread({
-          threadId: wtThreadId,
-          modelSelection,
-          runtimePolicy: wtPolicy,
-        });
-        expect(h.launches.at(-1)?.args).toEqual([
-          "acp",
-          "--gemini-dir",
-          h.profileDirectory,
-          "--app-data-dir",
-          "antigravity-acp",
-          "--add-dir",
-          commonDir,
-          "--add-dir",
-          extraCommonDir,
-        ]);
       }),
+  );
+
+  it.effect.skipIf(windowsHost)("passes linked git worktree common directories via --add-dir", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
+      const worktreeRoot = yield* h.fs.realPath(
+        yield* h.fs.makeTempDirectoryScoped({ prefix: "t3-ag-wt-" }),
+      );
+      const worktree = h.path.join(worktreeRoot, "checkout");
+      const extraWorktree = h.path.join(worktreeRoot, "extra-checkout");
+      const commonDir = h.path.join(worktreeRoot, "repo", ".git");
+      const extraCommonDir = h.path.join(worktreeRoot, "extra-repo", ".git");
+      for (const [checkout, sharedGit] of [
+        [worktree, commonDir],
+        [extraWorktree, extraCommonDir],
+      ] as const) {
+        const gitDir = h.path.join(sharedGit, "worktrees", "linked");
+        const dotGit = h.path.join(checkout, ".git");
+        yield* h.fs.makeDirectory(checkout);
+        yield* h.fs.makeDirectory(gitDir, { recursive: true });
+        yield* h.fs.writeFileString(dotGit, `gitdir: ${gitDir}\n`);
+        yield* h.fs.writeFileString(h.path.join(gitDir, "commondir"), "../..\n");
+        yield* h.fs.writeFileString(h.path.join(gitDir, "gitdir"), `${dotGit}\n`);
+      }
+      const wtThreadId = ThreadId.make("thread-antigravity-worktree-add-dir");
+      const wtPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+        runtimeMode: "auto",
+        interactionMode: "default",
+        cwd: worktree,
+        workspace: {
+          folders: [{ name: "extra", path: extraWorktree, isGitRepository: true }],
+          extraRoots: [extraWorktree],
+        },
+      });
+      const wtSession = yield* h.instance.orchestrationAdapter.openSession({
+        threadId: wtThreadId,
+        providerSessionId: ProviderSessionId.make("provider-session-worktree-add-dir"),
+        modelSelection,
+        runtimePolicy: wtPolicy,
+      });
+      yield* wtSession.ensureThread({
+        threadId: wtThreadId,
+        modelSelection,
+        runtimePolicy: wtPolicy,
+      });
+      expect(h.launches.at(-1)?.args).toEqual([
+        "acp",
+        "--gemini-dir",
+        h.profileDirectory,
+        "--app-data-dir",
+        "antigravity-acp",
+        "--add-dir",
+        commonDir,
+        "--add-dir",
+        extraCommonDir,
+      ]);
+    }),
   );
 
   it.effect.skipIf(windowsHost)(
