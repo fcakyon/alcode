@@ -64,6 +64,8 @@ const OFFICE_MATH_ELEMENTS = new Set([
   "m",
   "mr",
   "f",
+  "func",
+  "fName",
   "num",
   "den",
   "fPr",
@@ -400,6 +402,36 @@ function formatOfficeMathDelimiter(node: XmlNode) {
   }
   node.children.push(close);
   if (open || close || (args.length > 1 && separator)) node.hasText = true;
+}
+
+function formatOfficeMathFunction(node: XmlNode) {
+  const parts = children(node).filter((child) => child.officeMath === "element");
+  const name = parts.find((part) => part.name === "fName");
+  const argument = parts.find((part) => part.name === "e");
+  if (!name || !argument || !hasVisibleText(name) || !hasVisibleText(argument)) return;
+  for (const child of node.children) {
+    if (child === name || child === argument) continue;
+    if (typeof child === "string" || child.hasText) return;
+  }
+
+  node.mathExpression = true;
+  const [operator, otherOperator] = children(name).filter((child) => child.hasText);
+  // Display limits are conventionally written with a space before their argument.
+  if (!otherOperator && operator?.mathExpression && ["limLow", "limUpp"].includes(operator.name)) {
+    node.children = [name, " ", ...groupOfficeMathOperand(argument)];
+    return;
+  }
+
+  const [operand, otherOperand] = children(argument).filter((child) => child.hasText);
+  const token = operand?.name === "r" ? childNamed(operand, "t") : undefined;
+  const [value, extraValue] = token?.children ?? [];
+  const literalParentheses =
+    typeof value === "string" && extraValue === undefined && /^\([^()]*\)$/u.test(value.trim());
+  // Retain explicit parentheses instead of adding a second set.
+  node.children =
+    !otherOperand && (operand?.officeMath === "parenthesized" || literalParentheses)
+      ? [name, argument]
+      : [name, "(", argument, ")"];
 }
 
 function formatOfficeMathFraction(node: XmlNode) {
@@ -753,6 +785,10 @@ function formatMathmlExpression(node: XmlNode, thickness: string | undefined) {
       while (token?.name === "mrow" && token.children.length === 1) token = children(token)[0];
       // In (x+1)^2 the base can be just the closing parenthesis.
       if (!fraction && token?.name === "mo") return [operand];
+      // Pandoc follows a function name with an invisible U+2061, as in \sin^2 x.
+      const [name, apply, other] = children(operand);
+      if (operand.name === "mrow" && name?.name === "mi" && apply?.name === "mo" && !other)
+        if (apply.children.join("").trim() === "\u2061") token = name;
       return groupMathOperand(
         operand,
         token && ["mi", "mn", "mtext"].includes(token.name) ? token : undefined,
@@ -1522,6 +1558,7 @@ function xml(
         else if (node.name === "phant") formatOfficeMathPhantom(node);
         else if (node.name === "d") formatOfficeMathDelimiter(node);
         else if (node.name === "f") formatOfficeMathFraction(node);
+        else if (node.name === "func") formatOfficeMathFunction(node);
         else if (node.name === "m") formatOfficeMathMatrix(node);
         else if (node.name === "eqArr") formatOfficeMathEquationArray(node);
         else if (node.name === "rad") formatOfficeMathRadical(node);
@@ -1855,6 +1892,16 @@ function normalizeNumberFormatId(value: string | undefined): string | undefined 
 
 function* xstringText(node: XmlNode): Generator<string, void> {
   if (HIDDEN.has(node.name)) return;
+  const script = node.name === "r" && childNamed(childNamed(node, "rPr"), "vertAlign")?.attrs.val;
+  if (script === "superscript" || script === "subscript") {
+    // Like Word runs, a raised or lowered run keeps its position only when it is a number.
+    const value = [...children(node)].flatMap((child) => [...xstringText(child)]).join("");
+    const number = value.trim();
+    yield /^(?:[+−-]?\d+[+−-]?|[+−-])$/u.test(number)
+      ? value.replace(number, scriptNumber(number, script))
+      : value;
+    return;
+  }
   if (node.name !== "t" && node.name !== "v") {
     for (const child of children(node)) yield* xstringText(child);
     return;
