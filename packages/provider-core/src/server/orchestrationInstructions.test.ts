@@ -156,6 +156,10 @@ describe("T3 device instructions", () => {
       "PR #123 checks failed.\nPlease fix them.",
     );
     assert.equal(stripT3PromptInstructions(runtimeBlock), "");
+    assert.equal(stripT3PromptInstructions(`Run tests.\n${runtimeBlock}`), "Run tests.");
+    assert.equal(stripT3PromptInstructions(`Run tests.${runtimeBlock}`), "Run tests.");
+    const quoted = `Why does ${runtimeBlock.split("\n\n")[0]} show up?`;
+    assert.equal(stripT3PromptInstructions(quoted), quoted);
     const proseExample = `Explain ${wrappedAcp}`;
     assert.equal(stripT3PromptInstructions(proseExample), proseExample);
 

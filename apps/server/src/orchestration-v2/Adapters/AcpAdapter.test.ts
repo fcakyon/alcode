@@ -54,10 +54,12 @@ import {
   registerMistralVibeAcpExtensions,
 } from "@t3tools/provider-acp-registry/testing";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { t3AcpPromptWithInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
@@ -2925,6 +2927,44 @@ describe("AcpAdapter", () => {
       assert.isAtLeast(outputs.length, 2);
       assert.isAtMost(Math.max(...outputs.map((o) => o.length)), 320 * 1024);
       assert.equal(outputs.at(-1), full.slice(-320 * 1024));
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("strips T3 instructions from a replayed long prompt before the display limit", () =>
+    Effect.gen(function* () {
+      const prompt = `Summarize this log.\n${"x".repeat(70_000)}`;
+      const acp = yield* openAcpHarness({
+        initialNativeThreadId: "persisted-session",
+        runtime: {
+          sessionId: "persisted-session",
+          // Antigravity replays each block of T3's prompt as its own chunk.
+          onStart: Effect.fn("longReplay.onStart")(function* (ctrl) {
+            const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
+            const envelope = t3AcpPromptWithInstructions({
+              prompt,
+              state: {
+                interactionMode: "default",
+                hasT3Mcp: false,
+                hasDeviceTools: false,
+                hasBrowserTools: false,
+              },
+            });
+            const runtimeBlock = buildRuntimeInstructions({ harness: "acp", model: "default" });
+            for (const text of [envelope, runtimeBlock]) {
+              yield* ctrl.emitSessionUpdate(u.user(text), target, { isReplay: true });
+            }
+            return acpStartResult(target);
+          }),
+          onResumeSession: (id) => Effect.succeed(acpStartResult(id)),
+        },
+      });
+      const loaded = yield* acp.harness.session.readThreadSnapshot({
+        providerThread: acp.thread.currentProviderThread(),
+      });
+      assert.deepEqual(
+        loaded.messages.map((m) => `${m.role}:${m.text}`),
+        [`user:${prompt.slice(0, 65_536)}`],
+      );
     }).pipe(Effect.provide(layerTest)),
   );
 

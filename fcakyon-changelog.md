@@ -39,5 +39,6 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 
 ## Usage, MCP & other providers
 
+- fix: Hide T3's runtime block and prompt instructions in replayed or echoed ACP user messages when a turn resends the runtime block without the envelope or the prompt is over 65,536 characters ([#59720](https://github.com/pingdotgg/t3code/issues/59720), [#59721](https://github.com/pingdotgg/t3code/issues/59721)).
 - feat: Share native provider usage pace with Stream Deck, expose non-Fable weekly usage windows to agents, refresh stale delegation capability data, and open selected metrics from desktop `/usage` deep links ([`f96aad41f0`](https://github.com/fcakyon/t3code/commit/f96aad41f0), [`84b933553c`](https://github.com/fcakyon/t3code/commit/84b933553c), [`abeb40096f`](https://github.com/fcakyon/t3code/commit/abeb40096f)).
 - fix: Let Auto threads on Auto-capable providers pass HTML paths to `html_preview` and `html_render`, and hide OpenCode Auto while it lacks automatic review ([#37077](https://github.com/pingdotgg/t3code/issues/37077), [#11458](https://github.com/pingdotgg/t3code/issues/11458), [`7beaec6580`](https://github.com/fcakyon/t3code/commit/7beaec6580)).

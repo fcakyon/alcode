@@ -150,17 +150,23 @@ export function t3AcpPromptWithInstructions(input: {
 }
 
 const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
-  /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
-// buildRuntimeInstructions' block always opens with this and is always the prompt's last block.
+  /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>\s*$/;
+// buildRuntimeInstructions' block (runtime sentence, then optional PR linking, feedback line and
+// workspace folders) is the last block of any prompt that carries it, so a replay that joins the
+// prompt's blocks has it after the user's text.
+const T3_RUNTIME_OPENER = "<runtime_info>In case you're asked: you are running in T3 Code";
 const T3_RUNTIME_INSTRUCTIONS =
-  /^\s*<runtime_info>In case you're asked: you are running in T3 Code/;
+  /^<runtime_info>In case you're asked: [\s\S]*?files viewer\.<\/runtime_info>(?:\n\n<pull_request_linking>[\s\S]*?<\/pull_request_linking>)?(?:\n[^\n<]*t3_feedback[^\n<]*)?(?:\n\n<workspace_folders>[\s\S]*<\/workspace_folders>)?\s*$/;
 
 /** Unwraps T3's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
 export function stripT3PromptInstructions(text: string): string {
-  if (T3_RUNTIME_INSTRUCTIONS.test(text)) return "";
-  const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
-  if (match === null) return text;
-  return match[1] ?? match[2] ?? "";
+  const runtimeAt = text.lastIndexOf(T3_RUNTIME_OPENER);
+  const prompt =
+    runtimeAt !== -1 && T3_RUNTIME_INSTRUCTIONS.test(text.slice(runtimeAt))
+      ? text.slice(0, runtimeAt).trimEnd()
+      : text;
+  const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(prompt);
+  return match === null ? prompt : (match[1] ?? match[2] ?? "");
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

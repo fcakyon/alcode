@@ -203,6 +203,13 @@ type AcpAppContextEntry = NonNullable<
   ProviderAdapter.ProviderAdapterTurnInput["appContext"]
 >[number];
 
+// Strip before the display limit, which can cut T3's envelope off a long user prompt.
+function acpMessageBlockDisplayText(content: EffectAcpSchema.ContentBlock, fromUser: boolean) {
+  if (!fromUser || content.type !== "text") return acpContentBlockDisplayText(content);
+  const shown = stripT3PromptInstructions(content.text);
+  return shown.length === 0 ? undefined : acpContentBlockDisplayText({ ...content, text: shown });
+}
+
 function formatAcpAppContextEntry(entry: AcpAppContextEntry): string {
   const updatedAt = entry.updatedAt === undefined ? "" : ` updated_at="${entry.updatedAt}"`;
   return `<external_${entry.key}${updatedAt}>${entry.text}</external_${entry.key}>`;
@@ -8285,7 +8292,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             update.sessionUpdate === "agent_message_chunk" ||
             update.sessionUpdate === "agent_thought_chunk"
           ) {
-            const text = acpContentBlockDisplayText(update.content);
+            const text = acpMessageBlockDisplayText(
+              update.content,
+              update.sessionUpdate === "user_message_chunk",
+            );
             if (text === undefined) return;
             const lateBackgroundMutations =
               update.content.type === "text"
@@ -8315,7 +8325,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             if (update.content === undefined) return;
             const text = (update.content ?? [])
               .flatMap((content) => {
-                const display = acpContentBlockDisplayText(content);
+                const display = acpMessageBlockDisplayText(
+                  content,
+                  update.sessionUpdate === "user_message",
+                );
                 return display === undefined ? [] : [display];
               })
               .join("\n");
@@ -8740,11 +8753,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               if (update.content === undefined) break;
               const text = (update.content ?? [])
                 .flatMap((content) => {
-                  const display = acpContentBlockDisplayText(content);
-                  if (display === undefined) return [];
-                  if (update.sessionUpdate !== "user_message") return [display];
-                  const shown = stripT3PromptInstructions(display);
-                  return shown.length === 0 ? [] : [shown];
+                  const display = acpMessageBlockDisplayText(
+                    content,
+                    update.sessionUpdate === "user_message",
+                  );
+                  return display === undefined ? [] : [display];
                 })
                 .join("\n");
               yield* replaceText(
