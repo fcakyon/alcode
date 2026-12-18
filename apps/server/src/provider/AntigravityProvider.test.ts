@@ -94,7 +94,7 @@ const sessionSetupResult = {
       currentValue: "default",
       options: [
         { value: "default", name: "Default" },
-        { value: "yolo", name: "YOLO" },
+        { value: "accept-edits", name: "Accept edits" },
       ],
     },
   ],

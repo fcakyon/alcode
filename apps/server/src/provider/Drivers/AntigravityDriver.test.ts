@@ -573,13 +573,13 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         const workspace = yield* fs.makeTempDirectoryScoped();
         const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
         const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
-        // The agy CLI rejects `yolo` and `auto_edit`; it stays in `default` and T3 answers its requests.
-        h.controls.selected = yield* h.makeExecutable("runtime cli", { initialMode: "auto_edit" });
-        for (const runtimeMode of [
-          "full-access",
-          "auto-accept-edits",
-          "auto",
-          "approval-required",
+        // agy has no mode that skips approval, so full access runs in `default` and T3 answers.
+        h.controls.selected = yield* h.makeExecutable("runtime cli", { initialMode: "plan" });
+        for (const [runtimeMode, agyMode] of [
+          ["full-access", "default"],
+          ["auto-accept-edits", "accept-edits"],
+          ["auto", "auto"],
+          ["approval-required", "default"],
         ] as const) {
           const requestsBefore = (yield* h.readRequests).length;
           const cliThreadId = ThreadId.make(`thread-antigravity-cli-${runtimeMode}`);
@@ -630,7 +630,7 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
                   request.params?.configId === "mode",
               )
               .map((request) => request.params?.value),
-          ).toEqual(["default"]);
+          ).toEqual([agyMode]);
         }
       }),
   );

@@ -695,13 +695,22 @@ export function makeAntigravityReadRepair() {
 }
 
 const WHOLE_FILE_PATCH_META_KEY = "t3code.wholeFilePatch";
-function readEditFileInput(input: unknown) {
+type EditFileEdit = { readonly Target: string; readonly Replacement: string };
+
+/** `edit_file` sends one edit as `Target` and `Replacement`, or several in `Edits`. */
+function readEditFileInput(input: unknown): ReadonlyArray<EditFileEdit> | undefined {
   if (!Predicate.isObject(input)) return undefined;
-  const Target = input.Target ?? input.target;
-  const Replacement = input.Replacement ?? input.replacement;
-  return typeof Target === "string" && typeof Replacement === "string"
-    ? { Target, Replacement }
-    : undefined;
+  const listed = input.Edits ?? input.edits;
+  const entries: ReadonlyArray<unknown> = Array.isArray(listed) ? listed : [input];
+  const edits = entries.flatMap((entry) => {
+    if (!Predicate.isObject(entry)) return [];
+    const Target = entry.Target ?? entry.target;
+    const Replacement = entry.Replacement ?? entry.replacement;
+    return typeof Target === "string" && typeof Replacement === "string"
+      ? [{ Target, Replacement }]
+      : [];
+  });
+  return edits.length > 0 && edits.length === entries.length ? edits : undefined;
 }
 
 /**
@@ -1028,7 +1037,7 @@ function localImagePath(imagePath: string | undefined): string | undefined {
 
 function hasTruncatedText(value: unknown): boolean {
   if (typeof value === "string") return value.startsWith(TOOL_TEXT_TRUNCATED);
-  return Predicate.isObject(value) && Object.values(value).some(hasTruncatedText);
+  return Predicate.isObjectOrArray(value) && Object.values(value).some(hasTruncatedText);
 }
 
 function memoizePreEditReader(
@@ -1043,6 +1052,13 @@ function memoizePreEditReader(
   };
 }
 
+const diffPatchText = (entry: unknown) =>
+  Predicate.isObject(entry) &&
+  Predicate.isObject(entry.patch) &&
+  typeof entry.patch.text === "string"
+    ? entry.patch.text
+    : undefined;
+
 /** The ACP adapter renders a diff's `patch.text` ahead of its bare old/new snippets. */
 function withAntigravityEditPatches(
   content: ReadonlyArray<unknown>,
@@ -1051,7 +1067,7 @@ function withAntigravityEditPatches(
   wholeFilePatches: unknown,
 ) {
   const cachedReadPreEditFile = readPreEditFile ? memoizePreEditReader(readPreEditFile) : undefined;
-  return content.map((received) => {
+  const patched = content.map((received) => {
     if (
       !Predicate.isObject(received) ||
       received.type !== "diff" ||
@@ -1079,14 +1095,14 @@ function withAntigravityEditPatches(
     // old or new text would render the cut as file content.
     if ([data.rawInput, entry.oldText, entry.newText].some(hasTruncatedText))
       return { ...entry, patch: { format: "omitted" } };
-    const edit = readEditFileInput(data.rawInput);
+    const edits = readEditFileInput(data.rawInput);
     const text = antigravityEditPatch({
       path: received.path,
       rawInput: data.rawInput,
       locations: data.locations,
       readPreEditFile:
-        edit && cachedReadPreEditFile
-          ? (path) => preEditFileOfRunningEdit(cachedReadPreEditFile(path), edit)
+        edits && cachedReadPreEditFile
+          ? (path) => preEditFileOfRunningEdit(cachedReadPreEditFile(path), edits)
           : cachedReadPreEditFile,
     });
     // A truncated patch would no longer parse, and bare snippets would render at line 1.
@@ -1101,6 +1117,13 @@ function withAntigravityEditPatches(
       patch: isAntigravitySnippetPatch(text) ? { format: "snippet", text } : { text },
     };
   });
+  // agy can send one diff per edit, and the patch made from the input already holds every edit.
+  return patched.filter((entry, index) => {
+    const text = diffPatchText(entry);
+    return (
+      text === undefined || patched.findIndex((other) => diffPatchText(other) === text) === index
+    );
+  });
 }
 
 /**
@@ -1110,12 +1133,28 @@ function withAntigravityEditPatches(
  */
 function preEditFileOfRunningEdit(
   file: string | undefined,
-  edit: { readonly Target: string; readonly Replacement: string },
+  edits: ReadonlyArray<EditFileEdit>,
 ): string | undefined {
+  if (file === undefined) return undefined;
+  const text = file.replaceAll("\r\n", "\n");
+  const states = edits.map((edit) => runningEditState(text, edit));
+  // The runtime writes all of one call's edits at once.
+  if (states.every((state) => state === "unwritten")) return text;
+  const written = states.filter((state) => typeof state === "object");
+  if (written.length !== states.length) return undefined;
+  return written
+    .toSorted((left, right) => right.at - left.at)
+    .reduce(
+      (before, edit) =>
+        before.slice(0, edit.at) + edit.target + before.slice(edit.at + edit.replacement.length),
+      text,
+    );
+}
+
+function runningEditState(text: string, edit: EditFileEdit) {
   const target = edit.Target.replaceAll("\r\n", "\n");
   const replacement = edit.Replacement.replaceAll("\r\n", "\n");
-  if (file === undefined || target === "" || replacement === "") return undefined;
-  const text = file.replaceAll("\r\n", "\n");
+  if (target === "" || replacement === "") return undefined;
   const targetAt = text.indexOf(target);
   const replacementAt = text.indexOf(replacement);
   const oneTarget = targetAt !== -1 && targetAt === text.lastIndexOf(target);
@@ -1124,7 +1163,7 @@ function preEditFileOfRunningEdit(
     oneTarget &&
     (replacementAt === -1 ||
       (oneReplacement && replacementAt === targetAt && target.startsWith(replacement)));
-  if (unwritten) return text;
+  if (unwritten) return "unwritten";
   const written =
     oneReplacement &&
     (targetAt === -1
@@ -1135,7 +1174,7 @@ function preEditFileOfRunningEdit(
         (target.endsWith("\n") ||
           targetAt + target.length === text.length ||
           text[targetAt + target.length] === "\n"));
-  return written ? text.replace(replacement, () => target) : undefined;
+  return written ? { at: replacementAt, target, replacement } : undefined;
 }
 
 function extractAntigravityEditPath(data: Record<string, unknown>): string | undefined {
@@ -1202,20 +1241,20 @@ function announcedEditDiff(
 ) {
   const omitted = { type: "diff", patch: { format: "omitted" } };
   const path = extractAntigravityEditPath(data);
-  const edit = readEditFileInput(data.rawInput);
-  if (typeof path !== "string" || edit === undefined || hasTruncatedText(edit)) return omitted;
-  const preEditFile = preEditFileOfRunningEdit(readFile?.(path), edit);
+  const edits = readEditFileInput(data.rawInput);
+  if (typeof path !== "string" || edits === undefined || hasTruncatedText(edits)) return omitted;
+  const preEditFile = preEditFileOfRunningEdit(readFile?.(path), edits);
   const text = antigravityEditPatch({
     path,
-    rawInput: { TargetContent: edit.Target, ReplacementContent: edit.Replacement },
+    rawInput: data.rawInput,
     readPreEditFile: preEditFile === undefined ? undefined : () => preEditFile,
   });
   if (typeof text !== "string" || text.length > TOOL_TEXT_LIMIT) return omitted;
+  const single = edits.length === 1 ? edits[0] : undefined;
   return {
     type: "diff",
     path,
-    oldText: edit.Target,
-    newText: edit.Replacement,
+    ...(single === undefined ? {} : { oldText: single.Target, newText: single.Replacement }),
     patch: isAntigravitySnippetPatch(text) ? { format: "snippet", text } : { text },
   };
 }
@@ -1296,13 +1335,6 @@ function isAntigravityEditLikeInput(rawInput: unknown): boolean {
     hasTargetFileContent ||
     Array.isArray(rawInput.ReplacementChunks ?? rawInput.replacement_chunks)
   );
-}
-
-function normalizeEditRawInput(rawInput: unknown): unknown {
-  const edit = readEditFileInput(rawInput);
-  return edit === undefined
-    ? rawInput
-    : { TargetContent: edit.Target, ReplacementContent: edit.Replacement };
 }
 
 const ANTIGRAVITY_MCP_CALL_TITLE =
@@ -1534,11 +1566,7 @@ function diffPatchFromRawInput(
   rawInput: unknown,
   readFile: (path: string) => string | undefined,
 ): string | undefined {
-  const patch = antigravityEditPatch({
-    path,
-    rawInput: normalizeEditRawInput(rawInput),
-    readPreEditFile: readFile,
-  });
+  const patch = antigravityEditPatch({ path, rawInput, readPreEditFile: readFile });
   if (patch !== undefined && patch !== ANTIGRAVITY_EDIT_DIFF_OMITTED) return patch;
   const write = readWriteFileInput(rawInput);
   if (write === undefined) return undefined;
@@ -1550,8 +1578,9 @@ function extractAntigravityApprovalDiff(
   paths: ReadonlyArray<string>,
 ): string | undefined {
   const patches: string[] = [];
+  // agy sends one diff per edit, and the patch made from the input already holds every edit.
+  const pathsFromInput = new Set<string>();
   const readFile = memoizePreEditReader(readAntigravityPreEditFile);
-  const normalizedInput = normalizeEditRawInput(toolCall.rawInput);
   if (Array.isArray(toolCall.content)) {
     for (const entry of toolCall.content) {
       if (!Predicate.isObject(entry) || entry.type !== "diff" || typeof entry.path !== "string")
@@ -1565,14 +1594,15 @@ function extractAntigravityApprovalDiff(
         patches.push(entry.patch.text);
         continue;
       }
-      if (hasTruncatedText(entry)) continue;
+      if (hasTruncatedText(entry) || pathsFromInput.has(entry.path)) continue;
       const fromInput = antigravityEditPatch({
         path: entry.path,
-        rawInput: normalizedInput,
+        rawInput: toolCall.rawInput,
         locations: toolCall.locations,
         readPreEditFile: readFile,
       });
       if (fromInput !== undefined && fromInput !== ANTIGRAVITY_EDIT_DIFF_OMITTED) {
+        pathsFromInput.add(entry.path);
         patches.push(fromInput);
         continue;
       }

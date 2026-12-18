@@ -31,7 +31,8 @@ const ReplacementChunk = Schema.Struct({
   StartLine: Line,
   EndLine: Line,
 });
-// replace_file_content sends one chunk at the top level; multi_replace_file_content sends a list.
+// replace_file_content sends one chunk at the top level. multi_replace_file_content and edit_file
+// send a list.
 const decodeEditInput = Schema.decodeUnknownOption(
   Schema.Union([
     Schema.Struct({ ReplacementChunks: Schema.NonEmptyArray(ReplacementChunk) }),
@@ -39,9 +40,12 @@ const decodeEditInput = Schema.decodeUnknownOption(
   ]),
 );
 const decodeLocations = Schema.decodeUnknownOption(Schema.Array(Schema.Struct({ line: Line })));
-// The runtime accepts edit arguments in either casing; 1.5+ edit_file uses Target and Replacement.
+// The runtime accepts edit arguments in either casing. 1.5+ edit_file uses Target and Replacement,
+// and lists several edits in Edits.
 const PASCAL_KEYS: Readonly<Record<string, string>> = {
   replacement_chunks: "ReplacementChunks",
+  Edits: "ReplacementChunks",
+  edits: "ReplacementChunks",
   target_content: "TargetContent",
   Target: "TargetContent",
   target: "TargetContent",

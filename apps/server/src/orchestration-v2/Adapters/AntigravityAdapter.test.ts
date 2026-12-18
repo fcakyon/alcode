@@ -107,8 +107,9 @@ const agyModes = () => ({
   currentModeId: "default",
   availableModes: [
     { id: "default", name: "Default" },
-    { id: "auto_edit", name: "Auto edit" },
-    { id: "yolo", name: "YOLO" },
+    { id: "accept-edits", name: "Accept edits" },
+    { id: "auto", name: "Auto" },
+    { id: "plan", name: "Plan" },
   ],
 });
 
@@ -3211,18 +3212,18 @@ describe("AntigravityAdapter runtime mode ceiling", () => {
 
   it.effect("does not apply a picked session mode above the thread's runtime mode", () =>
     Effect.gen(function* () {
-      assert.deepEqual(yield* modesSetFor("yolo", { runtimeMode: "approval-required" }), [
+      assert.deepEqual(yield* modesSetFor("auto", { runtimeMode: "approval-required" }), [
         "default",
       ]);
       assert.deepEqual(
-        yield* modesSetFor("auto_edit", {
+        yield* modesSetFor("accept-edits", {
           runtimeMode: "approval-required",
           maxRuntimeMode: "auto-accept-edits",
         }),
         ["default"],
       );
       assert.deepEqual(yield* modesSetFor("default", { runtimeMode: "auto-accept-edits" }), [
-        "auto_edit",
+        "accept-edits",
         "default",
       ]);
     }).pipe(Effect.provide(layerSession)),
@@ -3230,7 +3231,10 @@ describe("AntigravityAdapter runtime mode ceiling", () => {
 
   it.effect("leaving Plan keeps the permission mode the thread has now", () =>
     Effect.gen(function* () {
-      const agy = yield* openAgyHarness({ runtimeMode: "full-access", interactionMode: "plan" });
+      const agy = yield* openAgyHarness({
+        runtimeMode: "auto-accept-edits",
+        interactionMode: "plan",
+      });
       yield* agy.thread.turn("proceed", {
         runtimePolicy: { runtimeMode: "approval-required", interactionMode: "default" },
       });

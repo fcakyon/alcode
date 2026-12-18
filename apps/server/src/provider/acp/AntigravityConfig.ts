@@ -33,16 +33,16 @@ export const antigravityServesT3Code = (version: string) => {
   return parsed === undefined || compareAntigravityVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
 };
 
+/**
+ * Accounts without Auto are not offered `auto`. A mode the session does not offer runs in
+ * `default`, where agy asks before acting and T3 answers from the live runtime policy, so
+ * permission changes apply on the next turn without a restart.
+ */
 export function antigravitySessionMode(
   modeId: string,
   modeState: AcpSessionModeState | undefined,
 ): string {
-  if (modeId === "auto") {
-    return modeState?.availableModes.some((mode) => mode.id === "auto") === true
-      ? "auto"
-      : "default";
-  }
-  return modeId === "yolo" || modeId === "auto_edit" ? "default" : modeId;
+  return modeState?.availableModes.some((mode) => mode.id === modeId) === true ? modeId : "default";
 }
 
 export function antigravityModelOptions(

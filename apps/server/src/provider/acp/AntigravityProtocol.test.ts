@@ -863,6 +863,102 @@ describe("Antigravity tool results", () => {
     }
   });
 
+  it("places every edit of a 1.6 multi-edit edit_file call", () => {
+    const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ag-multi-edit-"));
+    try {
+      const path = NodePath.join(tempDir, "big.txt");
+      // Over 8 KB, so the completion's whole-file texts are cut to their tails.
+      const fileOf = (first: string, last: string) =>
+        Array.from({ length: 400 }, (_, i) =>
+          i === 99 ? first : i === 349 ? last : `row ${i + 1} padding text for a large file`,
+        ).join("\n") + "\n";
+      const before = fileOf("row 100 first", "row 350 last");
+      const after = fileOf("row 100 FIRST", "row 350 LAST");
+      const rawInput = {
+        Path: path,
+        Edits: [
+          { Target: "row 100 first", Replacement: "row 100 FIRST" },
+          { Target: "row 350 last", Replacement: "row 350 LAST" },
+        ],
+      };
+      const placed = `--- ${path}\n+++ ${path}\n@@ -100,1 +100,1 @@\n-row 100 first\n+row 100 FIRST\n@@ -350,1 +350,1 @@\n-row 350 last\n+row 350 LAST\n`;
+      // agy asks with one diff per edit.
+      const perEdit = rawInput.Edits.map((edit) => ({
+        type: "diff" as const,
+        path,
+        oldText: edit.Target,
+        newText: edit.Replacement,
+      }));
+      NodeFS.writeFileSync(path, before);
+      expect(
+        presentAntigravityApproval({
+          sessionId: "session-1",
+          options: [],
+          toolCall: {
+            toolCallId: "multi-edit",
+            kind: "edit",
+            locations: [{ path }],
+            rawInput,
+            content: perEdit,
+          },
+        })?.prompt,
+      ).toBe(placed);
+      const frame = (
+        status: "pending" | "completed",
+        content?: ReadonlyArray<EffectAcpSchema.ToolCallContent>,
+      ) =>
+        ({
+          sessionId: "session-1",
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "multi-edit",
+            kind: "edit",
+            status,
+            title: "File big.txt",
+            locations: [{ path }],
+            rawInput,
+            ...(content === undefined ? {} : { content }),
+          },
+        }) satisfies EffectAcpSchema.SessionNotification;
+      // The runtime does not wait for T3, so the file may already hold every edit.
+      for (const file of [before, after]) {
+        for (const content of [undefined, perEdit]) {
+          const running = normalizeAntigravityToolCall(
+            parseToolUpdate(frame("pending", content)).toolCall,
+            () => file,
+          );
+          expect(acpToolCallDiffPatch(running.data.content)).toBe(placed);
+        }
+      }
+      const completed = acpToolCallDiffPatch(
+        normalizeAntigravityToolCall(
+          parseToolUpdate(
+            frame("completed", [{ type: "diff", path, oldText: before, newText: after }]),
+          ).toolCall,
+        ).data.content,
+      );
+      expect(completed).toContain("@@ -97,7 +97,7 @@\n");
+      expect(completed).toContain("@@ -347,7 +347,7 @@\n");
+      // Bounding keeps only the tail of a long edit, so its hunk would land on the wrong line.
+      const long = (tail: string) =>
+        `${Array.from({ length: 1_000 }, (_, i) => `kept line ${i}`).join("\n")}\n${tail}`;
+      const cut = frame("pending");
+      const cutEdit = normalizeAntigravityToolCall(
+        parseToolUpdate({
+          ...cut,
+          update: {
+            ...cut.update,
+            rawInput: { Path: path, Edits: [{ Target: long("old"), Replacement: long("new") }] },
+          },
+        }).toolCall,
+        () => before,
+      );
+      expect(cutEdit.data.content).toMatchObject([{ patch: { format: "omitted" } }]);
+    } finally {
+      NodeFS.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it.each([{ command: "pwd", cwd: "/one" }])(
     "handles native command input aliases: %j",
     (rawInput) => {

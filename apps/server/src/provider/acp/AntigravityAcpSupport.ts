@@ -223,22 +223,17 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
 
 export function antigravityPermissionMode(runtimeMode: RuntimeMode): string {
   switch (runtimeMode) {
-    case "full-access":
-      return "yolo";
     case "auto-accept-edits":
-      return "auto_edit";
+      return "accept-edits";
     case "auto":
       return "auto";
+    // agy has no mode that skips approval, so T3 answers each request it asks about.
+    case "full-access":
     case "approval-required":
       return "default";
   }
 }
 
-/**
- * The agy CLI rejects `yolo` and `auto_edit`, and sessions without native Auto reject `auto`.
- * Those stay in `default`, where it asks before acting and T3 answers from the live runtime
- * policy, so permission changes apply on the next turn without a restart.
- */
 // Only calls that name T3's server: before agy 1.5.8 "Running <tool>" names no server, so another
 // MCP server's tool of the same name would pass.
 const ANTIGRAVITY_T3_MCP_TITLE = /^Run mcp_t3-code_(?<tool>[A-Za-z0-9_]+)\??$/;
@@ -294,9 +289,7 @@ export function antigravityPermissionDisposition(
 /** The runtime mode an Antigravity session mode grants; the inverse of `antigravityPermissionMode`. */
 export function antigravityRuntimeModeForSessionMode(modeId: string): RuntimeMode | undefined {
   switch (modeId) {
-    case "yolo":
-      return "full-access";
-    case "auto_edit":
+    case "accept-edits":
       return "auto-accept-edits";
     case "auto":
       return "auto";
