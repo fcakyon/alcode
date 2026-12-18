@@ -12,6 +12,7 @@ Fork notes live here so the root `AGENTS.md` stays identical to upstream and mer
 - Before fixing a bug or adding a workaround on `nightly`, search open issues and pull requests in `upstream` (`pingdotgg/t3code`). If a matching upstream issue or PR already exists, adopt or build on that upstream fix (and link it in `fcakyon-changelog.md`) instead of introducing a divergent workaround, so future upstream syncs merge cleanly. When you have live reproduction evidence for an open upstream issue or PR, add it there rather than opening duplicates.
 - Before every push to `nightly`, run `/code-review --fix` on what the fork adds or changes: a merged fork branch, upstream PR, conflict resolutions, or fork-patch cleanup edits made during a `main` sync (upstream already reviewed `main`).
 - `.github/workflows/fork-nightly.yml` builds Linux x64 CLI, Windows x64 CLI, and Windows x64 Desktop on public GitHub Actions `ubuntu-latest` runners, while `.openship/workflows/fork-nightly.yml` builds macOS arm64 Desktop and CLI on OpenShip (`m5max`) and publishes the combined release. The sync runs locally with the user's `gh` token because workflow tokens cannot push upstream changes to `.github/workflows/`.
+- Run `agy acp` probes from a workspace under `$HOME`, never `/tmp`, where agy 1.6.0 skips edit prompts and its Auto commands fail DNS.
 
 ## Sync and release
 
