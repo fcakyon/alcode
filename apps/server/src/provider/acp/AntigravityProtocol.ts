@@ -1052,13 +1052,6 @@ function memoizePreEditReader(
   };
 }
 
-const diffPatchText = (entry: unknown) =>
-  Predicate.isObject(entry) &&
-  Predicate.isObject(entry.patch) &&
-  typeof entry.patch.text === "string"
-    ? entry.patch.text
-    : undefined;
-
 /** The ACP adapter renders a diff's `patch.text` ahead of its bare old/new snippets. */
 function withAntigravityEditPatches(
   content: ReadonlyArray<unknown>,
@@ -1067,7 +1060,7 @@ function withAntigravityEditPatches(
   wholeFilePatches: unknown,
 ) {
   const cachedReadPreEditFile = readPreEditFile ? memoizePreEditReader(readPreEditFile) : undefined;
-  const patched = content.map((received) => {
+  return content.map((received) => {
     if (
       !Predicate.isObject(received) ||
       received.type !== "diff" ||
@@ -1116,13 +1109,6 @@ function withAntigravityEditPatches(
       ...entry,
       patch: isAntigravitySnippetPatch(text) ? { format: "snippet", text } : { text },
     };
-  });
-  // agy can send one diff per edit, and the patch made from the input already holds every edit.
-  return patched.filter((entry, index) => {
-    const text = diffPatchText(entry);
-    return (
-      text === undefined || patched.findIndex((other) => diffPatchText(other) === text) === index
-    );
   });
 }
 

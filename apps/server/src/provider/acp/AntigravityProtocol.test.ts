@@ -922,13 +922,11 @@ describe("Antigravity tool results", () => {
         }) satisfies EffectAcpSchema.SessionNotification;
       // The runtime does not wait for T3, so the file may already hold every edit.
       for (const file of [before, after]) {
-        for (const content of [undefined, perEdit]) {
-          const running = normalizeAntigravityToolCall(
-            parseToolUpdate(frame("pending", content)).toolCall,
-            () => file,
-          );
-          expect(acpToolCallDiffPatch(running.data.content)).toBe(placed);
-        }
+        const running = normalizeAntigravityToolCall(
+          parseToolUpdate(frame("pending")).toolCall,
+          () => file,
+        );
+        expect(acpToolCallDiffPatch(running.data.content)).toBe(placed);
       }
       const completed = acpToolCallDiffPatch(
         normalizeAntigravityToolCall(
