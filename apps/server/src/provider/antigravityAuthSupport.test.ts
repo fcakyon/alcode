@@ -942,13 +942,17 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
         allowNonWorkspaceAccess: true,
+        permissions: {
+          allow: ["command(gh repo view)", "mcp(alim/meetings_list)", ""],
+          ask: ["command(git push)"],
+          deny: ["command(rm -rf)"],
+        },
       });
       expect(decodeJson(yield* fs.readFileString(profileConfigPath))).toEqual({
         userSettings: {
           globalPermissionGrants: {
-            allow: ["command(gh repo view)", "mcp(alim/meetings_list)", "mcp(slack/channels_list)"],
-            ask: ["command(git push)"],
-            deny: ["command(rm -rf)", "command(sudo)"],
+            allow: ["mcp(alim/meetings_list)", "mcp(slack/channels_list)"],
+            deny: ["command(sudo)"],
           },
         },
       });
@@ -961,7 +965,6 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           enableTerminalSandbox: true,
           toolPermission: "proceed-in-sandbox",
           permissions: { allow: ["command(stale)"] },
-          sandboxProxy: { allow: ["stale.example"] },
         }),
       );
       yield* fs.writeFileString(
@@ -985,15 +988,13 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
         localPreference: true,
+        permissions: { deny: ["command(gh)"] },
       });
       expect(decodeJson(yield* fs.readFileString(profileConfigPath))).toEqual({
         theme: "dark",
         plugins: { "kept-off": { enabled: false } },
         userSettings: {
           browserJsExecutionPolicy: "allow",
-          globalPermissionGrants: {
-            deny: ["command(gh)"],
-          },
         },
       });
       expect(yield* fs.exists(tokenPath)).toBe(false);
@@ -1052,20 +1053,17 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         const userHome = path.join(directory, "home");
         const profileDirectory = path.join(directory, "profile");
         const userPlugins = path.join(userHome, ".gemini", "config", "plugins");
-        const machineSettings = path.join(userHome, ".gemini", "antigravity-cli", "settings.json");
         yield* fs.makeDirectory(path.join(userPlugins, "opted-in"), { recursive: true });
-        yield* fs.makeDirectory(path.dirname(machineSettings), { recursive: true });
         yield* fs.writeFileString(
           path.join(userPlugins, "opted-in", "plugin.json"),
           JSON.stringify({ disabled: true }),
         );
         yield* fs.writeFileString(
           path.join(userHome, ".gemini", "config", "config.json"),
-          JSON.stringify({ plugins: { "opted-in": { enabled: true } } }),
-        );
-        yield* fs.writeFileString(
-          machineSettings,
-          JSON.stringify({ permissions: { allow: ["mcp(alim/meetings_list)"] } }),
+          JSON.stringify({
+            plugins: { "opted-in": { enabled: true } },
+            userSettings: { globalPermissionGrants: { allow: ["mcp(alim/meetings_list)"] } },
+          }),
         );
 
         yield* prepareAntigravityProfile({
