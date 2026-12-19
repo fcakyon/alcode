@@ -156,16 +156,26 @@ describe("T3 device instructions", () => {
       "PR #123 checks failed.\nPlease fix them.",
     );
     assert.equal(stripT3PromptInstructions(runtimeBlock), "");
-    assert.equal(stripT3PromptInstructions(`Run tests.\n${runtimeBlock}`), "Run tests.");
-    assert.equal(stripT3PromptInstructions(`Run tests.${runtimeBlock}`), "Run tests.");
-    const quoted = `Why does ${runtimeBlock.split("\n\n")[0]} show up?`;
-    assert.equal(stripT3PromptInstructions(quoted), quoted);
-    const feedback = buildRuntimeInstructions({ harness: "acp", agentFeedback: "auto" });
-    const quotedFeedback = `Explain ${feedback} please.`;
-    assert.equal(stripT3PromptInstructions(quotedFeedback), quotedFeedback);
-    assert.equal(stripT3PromptInstructions(`Run tests.\n${feedback}`), "Run tests.");
-    const withImage = `${wrappedAcp}\n[ACP image (image/png)]`;
-    assert.notInclude(stripT3PromptInstructions(`${withImage}\n${runtimeBlock}`), "<runtime_info>");
+    const fullRuntimeBlock = buildRuntimeInstructions({
+      harness: "acpRegistry",
+      agentFeedback: "auto",
+      runtimePolicy: {
+        cwd: "/repo/a",
+        workspace: {
+          folders: [{ name: "a", path: "/repo/a", isGitRepository: true }],
+          extraRoots: [],
+        },
+      },
+    });
+    assert.equal(stripT3PromptInstructions(`Continue.${fullRuntimeBlock}`), "Continue.");
+    assert.equal(stripT3PromptInstructions(`Continue.\n${fullRuntimeBlock}`), "Continue.");
+    const quotedRuntimeBlock = `${fullRuntimeBlock}\nWhy is this in my prompt?`;
+    assert.equal(stripT3PromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
+    const quotedWithFeedback = `Please explain this output: ${buildRuntimeInstructions({
+      harness: "acpRegistry",
+      agentFeedback: "on-request",
+    })} Why does it say that?`;
+    assert.equal(stripT3PromptInstructions(quotedWithFeedback), quotedWithFeedback);
     const proseExample = `Explain ${wrappedAcp}`;
     assert.equal(stripT3PromptInstructions(proseExample), proseExample);
 

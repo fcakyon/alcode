@@ -256,6 +256,7 @@ interface XmlNode {
   imageDescription?: string;
   pptxHidden?: boolean;
   pptxScript?: "superscript" | "subscript" | undefined;
+  pptxSymbol?: boolean;
   docxHidden?: boolean;
   officeHiddenContent?: boolean;
   wordPictureDescription?: string;
@@ -392,6 +393,7 @@ function groupMathOperand(operand: XmlNode, token: XmlNode | undefined) {
     /^(?:[\p{L}\p{M}]+|\p{Nd}+(?:\.\p{Nd}+)?)$/u.test(value)
   )
     return [operand];
+  if (hasOuterMathFence(operand)) return [operand];
   return ["(", operand, ")"];
 }
 
@@ -605,29 +607,32 @@ function isPrimeScript(node: XmlNode) {
 }
 
 // Only skip extra parentheses when one pair encloses the whole operand: (a)+(b) is not fenced.
+// Round and square brackets nest as one family, so [0,1)∪(2,3] is two intervals, not one group.
 function hasOuterMathFence(base: XmlNode) {
-  let open: string | undefined;
   let close: string | undefined;
+  let opens = "";
+  let closes = "";
   let depth = 0;
   for (const part of text(base)) {
     if (typeof part !== "string") continue;
     for (const char of part.trim()) {
-      if (open === undefined) {
+      if (close === undefined) {
         const index = "([{|‖".indexOf(char);
         if (index === -1) return false;
-        open = char;
-        close = ")]}|‖"[index];
+        close = ")]}|‖"[index]!;
+        [opens, closes] = index < 2 ? ["([", ")]"] : [char, close];
         depth = 1;
       } else if (!depth) return false;
-      else if (char === close) depth--;
-      else if (char === open) depth++;
+      else if (closes.includes(char)) {
+        if (!--depth && char !== close) return false;
+      } else if (opens.includes(char)) depth++;
     }
   }
-  return open !== undefined && depth === 0;
+  return close !== undefined && depth === 0;
 }
 
-function formatPrime(node: XmlNode, base: XmlNode, script: XmlNode, grouped: (XmlNode | string)[]) {
-  if (grouped.length === 1 || hasOuterMathFence(base)) return;
+function formatPrime(node: XmlNode, script: XmlNode, grouped: (XmlNode | string)[]) {
+  if (grouped.length === 1) return;
   node.mathExpression = true;
   node.children = [...grouped, script];
 }
@@ -725,8 +730,7 @@ function formatOfficeMathScript(node: XmlNode) {
   if (!showSub && !showSup) return;
   const leading = node.name === "sPre";
   const prime = !leading && showSup && isPrimeScript(sup);
-  if (prime && !showSub)
-    return formatPrime(node, base, sup, groupOfficeMathOperand(base, "scriptBase"));
+  if (prime && !showSub) return formatPrime(node, sup, groupOfficeMathOperand(base, "scriptBase"));
   node.mathExpression = true;
   // An empty base before the scripts marks them as belonging to the following operand.
   node.children = leading ? ["{}"] : groupOfficeMathOperand(base, "scriptBase");
@@ -989,7 +993,7 @@ function formatMathmlExpression(
       );
     };
     if (superscript && isPrimeScript(right)) {
-      if (!limitOperator) formatPrime(node, left, right, group(left));
+      if (!limitOperator) formatPrime(node, right, group(left));
       return;
     }
     node.mathExpression = true;
@@ -1600,6 +1604,13 @@ function xml(
         node.children = [value.replace(number, scriptNumber(number, parent.wordScript))];
     }
     if (extension === ".pptx" && parent.name === "r") {
+      // Symbol-font runs store their glyphs as F000-offset private-use characters.
+      if (node.name === "rPr") {
+        const fonts = children(node);
+        const font =
+          fonts.find(({ name }) => name === "sym") ?? fonts.find(({ name }) => name === "latin");
+        parent.pptxSymbol = font?.attrs.typeface?.trim().toLowerCase() === "symbol";
+      }
       if (node.name === "rPr" && tag.attributes.baseline) {
         const baseline = tag.attributes.baseline.trim();
         // DrawingML stores percentages in thousandths or with an explicit % sign.
@@ -1614,6 +1625,19 @@ function xml(
               : "subscript"
             : undefined;
       }
+      if (
+        parent.pptxSymbol &&
+        node.name === "t" &&
+        DRAWINGML_NAMESPACES.has(namespaceOf(tag.name, [...stack, node]) ?? "")
+      )
+        node.children = node.children.map((text) =>
+          typeof text === "string"
+            ? text.replace(
+                /[\uf020-\uf0ff]/gu,
+                (char) => wordSymbolText("Symbol", char.codePointAt(0)!.toString(16)) ?? char,
+              )
+            : text,
+        );
       if (
         parent.pptxScript &&
         node.name === "t" &&
