@@ -16,6 +16,19 @@ function createBufferLine(text: string, isWrapped = false): TerminalBufferLineLi
 }
 
 describe("extractTerminalLinks", () => {
+  it("links Bash script errors from script names with spaces", () => {
+    expect(
+      extractTerminalLinks("deploy job.sh: line 3: missing_tool: command not found").map(
+        (link) => link.text,
+      ),
+    ).toEqual(["deploy job.sh:3"]);
+    expect(
+      extractTerminalLinks(
+        "/tmp/release tools/build.sh: line 9: repo/bin: No such file or directory",
+      ).map((link) => link.text),
+    ).toEqual(["/tmp/release tools/build.sh:9", "repo/bin"]);
+  });
+
   it.each([
     ["cat ", "/tmp/hello\\ world.ts", "/tmp/hello world.ts"],
     ["", "/tmp/hello\\ world.ts:2:3", "/tmp/hello world.ts:2:3"],
@@ -120,6 +133,15 @@ describe("extractTerminalLinks", () => {
       { kind: "path", text: path, start: 1, end: 1 + path.length },
       { kind: "url", text: url, start: path.length + 3, end: path.length + 3 + url.length },
       { kind: "path", text: "src/index.ts", start: line.length - 12, end: line.length },
+    ]);
+  });
+
+  // The gdb frame is offered before the bare paths found earlier on the row, so an overlap check
+  // against only the last accepted link would also keep `/tmp/https://h/p` over the URL.
+  it("drops a path that overlaps a stack frame offered before it", () => {
+    expect(extractTerminalLinks("/tmp/https://h/p #0  main (argc=1) at src/main.c:3")).toEqual([
+      { kind: "url", text: "https://h/p", start: 5, end: 16 },
+      { kind: "path", text: "src/main.c:3", start: 38, end: 50 },
     ]);
   });
 

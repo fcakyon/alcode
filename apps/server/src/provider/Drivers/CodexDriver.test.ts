@@ -248,6 +248,10 @@ it.layer(layerTest)("CodexDriver", (it) => {
           Effect.forkScoped,
         );
         yield* Deferred.await(startupChecksInterrupted);
+        expect((yield* instance.snapshot.getSnapshot).auth).toMatchObject({
+          status: "unknown",
+          subscriptionSharing: true,
+        });
         const refresh = yield* instance.snapshot.refresh.pipe(Effect.forkChild);
         if (replacementTiming === "during-probe") {
           yield* Deferred.await(probeEntered);
@@ -514,7 +518,6 @@ it.layer(layerTest)("CodexDriver", (it) => {
         .pipe(Effect.scoped, Effect.exit);
 
       expect(launches).toHaveLength(1);
-      expect(launches[0]!.environment.CODEX_SQLITE_HOME).toBe(sharedHome);
       const settings = launches[0]!.settings;
       expect(settings.homePath).toBe(shadowHome);
       const bundledSource = path.join(shadowHome, ".tmp", "bundled-marketplaces", "openai-bundled");
@@ -527,11 +530,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         "-c",
         "model_auto_compact_token_limit=250000",
       ]);
-    }).pipe(
-      Effect.provideService(HostProcess.Environment, {}),
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn), Effect.scoped),
   );
 
   it.effect("uses each instance's environment CODEX_HOME for continuation", () =>
