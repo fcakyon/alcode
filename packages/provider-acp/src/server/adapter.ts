@@ -99,6 +99,7 @@ import {
   applyAcpAgentTerminalUpdate,
   MAX_AGENT_TERMINAL_OUTPUT_CHARS,
   acpContentBlockDisplayText,
+  boundedContentText,
   embeddedTerminalIdsFromSessionUpdate,
   extractMcpToolCallIdentity,
   findModelConfigOption,
@@ -148,6 +149,7 @@ import {
 } from "./sessionConfig.ts";
 import * as AcpSessionRuntime from "./AcpSessionRuntime.ts";
 import {
+  hasT3PromptInstructions,
   stripT3PromptInstructions,
   t3AcpPromptWithInstructions,
   type T3AcpInstructionState,
@@ -202,13 +204,6 @@ function isAgentBusyPromptError(error: EffectAcpErrors.AcpError): boolean {
 type AcpAppContextEntry = NonNullable<
   ProviderAdapter.ProviderAdapterTurnInput["appContext"]
 >[number];
-
-// Strip before the display limit, which can cut T3's envelope off a long user prompt.
-function acpMessageBlockDisplayText(content: EffectAcpSchema.ContentBlock, fromUser: boolean) {
-  if (!fromUser || content.type !== "text") return acpContentBlockDisplayText(content);
-  const shown = stripT3PromptInstructions(content.text);
-  return shown.length === 0 ? undefined : acpContentBlockDisplayText({ ...content, text: shown });
-}
 
 function formatAcpAppContextEntry(entry: AcpAppContextEntry): string {
   const updatedAt = entry.updatedAt === undefined ? "" : ` updated_at="${entry.updatedAt}"`;
@@ -2723,15 +2718,26 @@ interface SnapshotMessageState {
   readonly messages: Map<string, OrchestrationV2ConversationMessage>;
   /** Messages loaded from thought chunks; `messages` stores them as assistant text. */
   readonly reasoningIds: ReadonlySet<OrchestrationV2ConversationMessage["id"]>;
+  /** Uncut user text when the display limit may split T3's envelope or runtime block. */
+  readonly uncutUserText: Map<string, string>;
   loadingRole: "user" | "assistant" | "thought" | null;
   loadingMessageId: string | null;
   loadingIndex: number;
 }
 
+/** Use the uncut text only when the display limit interrupted T3's instructions. */
+const unwrapLoadedUserText = (text: string, uncut: string | undefined): string => {
+  const shown = stripT3PromptInstructions(text);
+  if (uncut === undefined || (shown !== text && !hasT3PromptInstructions(shown))) return shown;
+  const recovered = stripT3PromptInstructions(uncut);
+  return recovered === uncut ? shown : boundedContentText(recovered);
+};
+
 const emptySnapshotState = (): SnapshotMessageState => ({
   order: [],
   messages: new Map(),
   reasoningIds: new Set(),
+  uncutUserText: new Map(),
   loadingRole: null,
   loadingMessageId: null,
   loadingIndex: 0,
@@ -7679,6 +7685,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             role: "user" | "assistant" | "thought",
             text: string,
             replace = false,
+            uncutText = text,
           ) {
             if (text.length === 0 && !replace) return;
             const now = yield* DateTime.now;
@@ -7706,6 +7713,18 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               const key = String(messageId);
               const previous = current.messages.get(key);
               if (previous === undefined) current.order.push(key);
+              if (role === "user") {
+                const uncutBefore = replace ? undefined : current.uncutUserText.get(key);
+                const uncut =
+                  uncutBefore !== undefined || uncutText.length > text.length
+                    ? `${uncutBefore ?? (replace ? "" : (previous?.text ?? ""))}${uncutText}`
+                    : undefined;
+                if (uncut !== undefined && hasT3PromptInstructions(uncut)) {
+                  current.uncutUserText.set(key, uncut);
+                } else {
+                  current.uncutUserText.delete(key);
+                }
+              }
               current.messages.set(key, {
                 createdBy: previous?.createdBy ?? (role === "user" ? "user" : "agent"),
                 creationSource: previous?.creationSource ?? "provider",
@@ -8292,10 +8311,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             update.sessionUpdate === "agent_message_chunk" ||
             update.sessionUpdate === "agent_thought_chunk"
           ) {
-            const text = acpMessageBlockDisplayText(
-              update.content,
-              update.sessionUpdate === "user_message_chunk",
-            );
+            const text = acpContentBlockDisplayText(update.content);
             if (text === undefined) return;
             const lateBackgroundMutations =
               update.content.type === "text"
@@ -8315,6 +8331,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     ? "thought"
                     : "assistant",
                 text,
+                false,
+                update.content.type === "text" ? update.content.text : text,
               );
             }
           } else if (
@@ -8323,15 +8341,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             update.sessionUpdate === "agent_thought"
           ) {
             if (update.content === undefined) return;
-            const text = (update.content ?? [])
-              .flatMap((content) => {
-                const display = acpMessageBlockDisplayText(
-                  content,
-                  update.sessionUpdate === "user_message",
-                );
-                return display === undefined ? [] : [display];
-              })
-              .join("\n");
+            const blocks = (update.content ?? []).flatMap((content) => {
+              const display = acpContentBlockDisplayText(content);
+              return display === undefined
+                ? []
+                : [{ display, uncut: content.type === "text" ? content.text : display }];
+            });
             yield* appendLoadedHistory(
               notification,
               update.sessionUpdate === "user_message"
@@ -8339,8 +8354,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 : update.sessionUpdate === "agent_thought"
                   ? "thought"
                   : "assistant",
-              text,
+              blocks.map((block) => block.display).join("\n"),
               true,
+              blocks.map((block) => block.uncut).join("\n"),
             );
           } else if (
             update.sessionUpdate === "tool_call" ||
@@ -8753,11 +8769,15 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               if (update.content === undefined) break;
               const text = (update.content ?? [])
                 .flatMap((content) => {
-                  const display = acpMessageBlockDisplayText(
-                    content,
-                    update.sessionUpdate === "user_message",
-                  );
-                  return display === undefined ? [] : [display];
+                  const display = acpContentBlockDisplayText(content);
+                  if (display === undefined) return [];
+                  if (update.sessionUpdate !== "user_message") return [display];
+                  // Unwrap before the display cut: the cut can drop the envelope's closing tag.
+                  const shown =
+                    content.type === "text"
+                      ? boundedContentText(stripT3PromptInstructions(content.text))
+                      : stripT3PromptInstructions(display);
+                  return shown.length === 0 ? [] : [shown];
                 })
                 .join("\n");
               yield* replaceText(
@@ -14537,7 +14557,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     if (message === undefined) return [];
                     const normalized =
                       message.role === "user"
-                        ? { ...message, text: stripT3PromptInstructions(message.text) }
+                        ? {
+                            ...message,
+                            text: unwrapLoadedUserText(message.text, state.uncutUserText.get(key)),
+                          }
                         : message;
                     return normalized.text.trim().length === 0 &&
                       normalized.attachments.length === 0

@@ -160,6 +160,12 @@ describe("T3 device instructions", () => {
     assert.equal(stripT3PromptInstructions(`Run tests.${runtimeBlock}`), "Run tests.");
     const quoted = `Why does ${runtimeBlock.split("\n\n")[0]} show up?`;
     assert.equal(stripT3PromptInstructions(quoted), quoted);
+    const feedback = buildRuntimeInstructions({ harness: "acp", agentFeedback: "auto" });
+    const quotedFeedback = `Explain ${feedback} please.`;
+    assert.equal(stripT3PromptInstructions(quotedFeedback), quotedFeedback);
+    assert.equal(stripT3PromptInstructions(`Run tests.\n${feedback}`), "Run tests.");
+    const withImage = `${wrappedAcp}\n[ACP image (image/png)]`;
+    assert.notInclude(stripT3PromptInstructions(`${withImage}\n${runtimeBlock}`), "<runtime_info>");
     const proseExample = `Explain ${wrappedAcp}`;
     assert.equal(stripT3PromptInstructions(proseExample), proseExample);
 

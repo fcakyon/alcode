@@ -1,5 +1,6 @@
 import type { ProviderInteractionMode } from "@t3tools/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
+import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
 
 // In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
 // only Codex carries this line.
@@ -150,23 +151,30 @@ export function t3AcpPromptWithInstructions(input: {
 }
 
 const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
-  /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>\s*$/;
+  /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
 // buildRuntimeInstructions' block (runtime sentence, then optional PR linking, feedback line and
 // workspace folders) is the last block of any prompt that carries it, so a replay that joins the
 // prompt's blocks has it after the user's text.
 const T3_RUNTIME_OPENER = "<runtime_info>In case you're asked: you are running in T3 Code";
 const T3_RUNTIME_INSTRUCTIONS =
-  /^<runtime_info>In case you're asked: [\s\S]*?files viewer\.<\/runtime_info>(?:\n\n<pull_request_linking>[\s\S]*?<\/pull_request_linking>)?(?:\n[^\n<]*t3_feedback[^\n<]*)?(?:\n\n<workspace_folders>[\s\S]*<\/workspace_folders>)?\s*$/;
+  /^<runtime_info>In case you're asked: [\s\S]*?files viewer\.<\/runtime_info>(?:\n\n<pull_request_linking>[\s\S]*?<\/pull_request_linking>)?(?:\n([^\n<]+))?(?:\n\n<workspace_folders>[\s\S]*<\/workspace_folders>)?$/;
+
+const T3_PROMPT_START = /^<t3_code(?:_orchestration)?_instructions>/;
+
+export function hasT3PromptInstructions(text: string): boolean {
+  return T3_PROMPT_START.test(text) || text.includes(T3_RUNTIME_OPENER);
+}
 
 /** Unwraps T3's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
 export function stripT3PromptInstructions(text: string): string {
+  const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
+  if (match !== null) return match[1] ?? match[2] ?? "";
   const runtimeAt = text.lastIndexOf(T3_RUNTIME_OPENER);
-  const prompt =
-    runtimeAt !== -1 && T3_RUNTIME_INSTRUCTIONS.test(text.slice(runtimeAt))
-      ? text.slice(0, runtimeAt).trimEnd()
-      : text;
-  const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(prompt);
-  return match === null ? prompt : (match[1] ?? match[2] ?? "");
+  if (runtimeAt === -1) return text;
+  const runtime = T3_RUNTIME_INSTRUCTIONS.exec(text.slice(runtimeAt).trimEnd());
+  return runtime && (!runtime[1] || Object.values(AGENT_FEEDBACK_INSTRUCTIONS).includes(runtime[1]))
+    ? text.slice(0, runtimeAt).trimEnd()
+    : text;
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>
