@@ -16,6 +16,29 @@ function createBufferLine(text: string, isWrapped = false): TerminalBufferLineLi
 }
 
 describe("extractTerminalLinks", () => {
+  it.each([
+    ["cat ", "/tmp/hello\\ world.ts", "/tmp/hello world.ts"],
+    ["", "/tmp/hello\\ world.ts:2:3", "/tmp/hello world.ts:2:3"],
+    ["", "src/one\\ two\\ three.ts", "src/one two three.ts"],
+    ["", "C:\\Users\\Jane\\file.ts:12:3", "C:\\Users\\Jane\\file.ts:12:3"],
+  ])("links %s%s across its full terminal range", (prefix, raw, text) => {
+    expect(extractTerminalLinks(prefix + raw)).toEqual([
+      { kind: "path", text, start: prefix.length, end: prefix.length + raw.length },
+    ]);
+  });
+
+  it("decodes escaped spaces in the fallback and keeps its printed range", () => {
+    expect(extractTerminalLinks("/tmp/hello\\ world.ts:2:function f() {")).toEqual([
+      {
+        kind: "path",
+        text: "/tmp/hello world.ts:2:function",
+        start: 0,
+        end: 31,
+        fallback: { text: "/tmp/hello world.ts:2", end: 22 },
+      },
+    ]);
+  });
+
   it.each([String.raw`src\index.ts:12`, String.raw`C:\Users\Jane\project\index.ts:12`])(
     "finds Windows path %s",
     (text) => {
@@ -262,6 +285,8 @@ describe("extractTerminalLinks", () => {
   it.each([
     ["app: main.c:12: main: Assertion `x > 0' failed.", "main.c:12"],
     ["app: vec.cpp:40: int Vec::at(int): Assertion `i < size' failed.", "vec.cpp:40"],
+    ["app: my app/main.c:3: main: Assertion `1 + 1 == 3' failed.", "my app/main.c:3"],
+    ["app: /tmp/my app/main.c:3: main: Assertion `1 + 1 == 3' failed.", "/tmp/my app/main.c:3"],
   ])("opens the source file of the failed assert %j at its line", (line, text) => {
     expect(extractTerminalLinks(line)).toEqual([
       { kind: "path", text, start: 5, end: 5 + text.length },
@@ -346,6 +371,18 @@ describe("extractTerminalLinks", () => {
     expect(extractTerminalLinks('psql:bad.sql:2: ERROR:  syntax error at or near "selec"')).toEqual(
       [{ kind: "path", text: "bad.sql:2", start: 5, end: 14 }],
     );
+  });
+
+  it.each([
+    ['psql:my app/setup.sql:2: ERROR:  syntax error at or near "selec"', "my app/setup.sql:2"],
+    [
+      'psql:/tmp/my app/setup.sql:2: ERROR:  syntax error at or near "selec"',
+      "/tmp/my app/setup.sql:2",
+    ],
+  ])("opens the spaced script path of the psql error %j at its line", (line, text) => {
+    expect(extractTerminalLinks(line, "/tmp")).toEqual([
+      { kind: "path", text, start: 5, end: 5 + text.length },
+    ]);
   });
 
   it("leaves a psql location unlinked on a row the viewport cuts off", () => {

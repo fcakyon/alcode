@@ -620,6 +620,8 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             h.profileDirectory,
             "--app-data-dir",
             "antigravity-acp",
+            "--log-file",
+            expect.stringMatching(/[/\\]antigravity-acp[/\\]log[/\\]acp-server-t3-[^/\\]+\.log$/),
           ]);
           expect(
             (yield* h.readRequests)
@@ -679,17 +681,11 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         modelSelection,
         runtimePolicy: wtPolicy,
       });
-      expect(h.launches.at(-1)?.args).toEqual([
-        "acp",
-        "--gemini-dir",
-        h.profileDirectory,
-        "--app-data-dir",
-        "antigravity-acp",
-        "--add-dir",
-        commonDir,
-        "--add-dir",
-        extraCommonDir,
-      ]);
+      expect(
+        h.launches
+          .at(-1)
+          ?.args.flatMap((arg, i, args) => (arg === "--add-dir" ? [args[i + 1]] : [])),
+      ).toEqual([commonDir, extraCommonDir]);
     }),
   );
 
