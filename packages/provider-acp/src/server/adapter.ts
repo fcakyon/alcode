@@ -2754,7 +2754,7 @@ const unwrapLoadedUserText = (text: string, uncut: UncutUserText | undefined): s
     return end === -1 ? text : text.slice(0, shownOffset(uncut.parts, end));
   }
   const shown = stripT3PromptInstructions(text);
-  if (shown !== text) return shown;
+  if (shown !== text && !startsWithT3PromptInstructions(shown)) return shown;
   const recovered = stripT3PromptInstructions(uncut.text);
   return recovered === uncut.text ? shown : boundedContentText(recovered);
 };

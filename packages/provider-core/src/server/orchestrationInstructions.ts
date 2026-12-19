@@ -202,7 +202,7 @@ export function t3RuntimeSuffixStart(text: string): number {
 export function stripT3PromptInstructions(text: string): string {
   if (T3_PROMPT_START.test(text)) {
     const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
-    return match?.[1] ?? match?.[2] ?? text;
+    if (match !== null) return match[1] ?? match[2] ?? text;
   }
   // ACP can append changed runtime instructions to a plain follow-up without a separator.
   const end = t3RuntimeSuffixStart(text);

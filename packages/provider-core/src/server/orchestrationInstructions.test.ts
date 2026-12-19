@@ -156,6 +156,8 @@ describe("T3 device instructions", () => {
       "PR #123 checks failed.\nPlease fix them.",
     );
     assert.equal(stripT3PromptInstructions(runtimeBlock), "");
+    const withImage = `${wrappedAcp}\n[ACP image (image/png)]`;
+    assert.notInclude(stripT3PromptInstructions(`${withImage}\n${runtimeBlock}`), "<runtime_info>");
     const fullRuntimeBlock = buildRuntimeInstructions({
       harness: "acpRegistry",
       agentFeedback: "auto",
