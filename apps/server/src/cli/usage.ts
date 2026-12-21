@@ -16,10 +16,10 @@ import {
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
+  collectLimitNotices,
   collectUsagePools,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
-import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
 import { CacheSavings } from "@t3tools/shared/usageMerge";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";

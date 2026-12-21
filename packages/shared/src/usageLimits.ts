@@ -233,9 +233,7 @@ function cursorUsageWindowRank(id: string): number {
   return rank < 0 ? CURSOR_USAGE_WINDOWS.length : rank;
 }
 
-export function providersWithLimits(
-  providers: readonly ServerProvider[],
-): readonly ServerProvider[] {
+function providersWithLimits(providers: readonly ServerProvider[]): readonly ServerProvider[] {
   return providers.filter(
     (provider) =>
       provider.enabled &&
@@ -255,6 +253,58 @@ export type LimitPresentations = ReadonlyMap<
     } | null;
   }
 >;
+
+export function collectLimitNotices(
+  presentations: LimitPresentations,
+  accountNotice = limitsNotice,
+  emptySource = (source: string, providers?: string) =>
+    providers
+      ? `${source}: No Codex, Claude, or Grok accounts. Skipped ${providers}.`
+      : `${source}: No accounts reported.`,
+): readonly string[] {
+  const label = (environmentLabel: string, subject: string) =>
+    presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
+  const notices = new Set<string>();
+  // A failed hub read needs no notice when another report already shows the account's row.
+  const failedAccounts = unshownFailedHubAccounts(presentations);
+  for (const presentation of presentations.values()) {
+    const environmentLabel = presentation.entry.target.label;
+    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+      const limits = provider.usageLimits;
+      // An external usage link already shows the unsupported message.
+      if (
+        limits?.unavailable?.reason === "unsupported" &&
+        (!limits.unavailable.message || limits.externalUsage)
+      ) {
+        continue;
+      }
+      const notice = limits ? accountNotice(limits) : null;
+      const name = provider.displayName?.trim() || String(provider.driver);
+      if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
+    }
+    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.kind === "kalan") continue;
+      const sourceLabel = label(environmentLabel, source.label);
+      if (source.error) {
+        notices.add(`${sourceLabel}: ${source.error}`);
+      } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
+        notices.add(emptySource(sourceLabel, source.unreadProviders.join(", ")));
+      } else if (
+        (source.kind === "http" ? (source.quotaAccounts?.length ?? 0) : source.accounts.length) ===
+        0
+      ) {
+        notices.add(emptySource(sourceLabel));
+      }
+      for (const account of source.accounts) {
+        const name = failedAccounts.get(account);
+        if (name === undefined) continue;
+        const notice = accountNotice(account.usageLimits);
+        notices.add(`${sourceLabel} · ${name}: ${notice}`);
+      }
+    }
+  }
+  return [...notices];
+}
 
 export function collectExternalUsageLinks(
   presentations: LimitPresentations,
@@ -1111,6 +1161,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
 }
 
 function limitsNotice(limits: ServerProviderUsageLimits): string | null {
+  if (limits.needsUsageAccess) return "Allow usage access to show this agent's limits.";
   if (limits.unavailable?.reason === "unsupported") {
     return limits.unavailable.message ?? "This account has no subscription limits.";
   }

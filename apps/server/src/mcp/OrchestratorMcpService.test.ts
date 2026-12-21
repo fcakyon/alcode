@@ -2169,11 +2169,14 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             driver: ProviderDriverKind.make("acpRegistry"),
             model: "acp-model",
           }),
-          providerSnapshot({
-            instanceId: antigravityInstanceId,
-            driver: ProviderDriverKind.make("antigravity"),
-            model: "ant-model",
-          }),
+          {
+            ...providerSnapshot({
+              instanceId: antigravityInstanceId,
+              driver: ProviderDriverKind.make("antigravity"),
+              model: "ant-model",
+            }),
+            usageLimits: { checkedAt, windows: [] },
+          },
           providerSnapshot({
             instanceId: disabledAntigravityInstanceId,
             driver: ProviderDriverKind.make("antigravity"),
@@ -2197,6 +2200,9 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         yield* Effect.gen(function* () {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           const capabilities = yield* service.capabilities(scope);
+          assert.deepEqual(capabilities.usageLimitsSummary?.notices, [
+            "antigravity: No limits reported.",
+          ]);
           assert.include(capabilities.usageLimitsSummary?.pools[0]?.windows[0], {
             remainingPercent: 70,
             paceMarginPoints: 20,

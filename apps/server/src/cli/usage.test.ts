@@ -151,6 +151,13 @@ const config: ServerConfig = {
 };
 const sources = [
   {
+    id: UsageLimitSourceId.make("empty"),
+    kind: "cliproxy",
+    label: "Empty hub",
+    checkedAt: summary.readAt,
+    accounts: [],
+  },
+  {
     id: UsageLimitSourceId.make("budget"),
     kind: "http",
     label: "Budget",
@@ -456,6 +463,7 @@ describe("t3 usage", () => {
             renews: "2026-10-02",
           },
         ]);
+        assert.deepEqual(output.notices, ["Empty hub: No accounts reported."]);
         assert.equal(output.accounts.length, 2);
         assert.equal(output.accounts[0]?.limits.windows[0]?.remainingPercent, 20);
         assert.equal(output.accounts[0]?.limits.resetCredits.availableCount, 2);

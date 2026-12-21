@@ -49,6 +49,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 ## Usage, MCP & other providers
 
+- fix: Keep usage notices in English on the server so missing provider limits cannot interrupt orchestration, config subscriptions or `t3 usage limits`. Clients still translate their own notices.
 - feat: Show [Kalan](https://github.com/fcakyon/kalan) browser-session API balances below the existing limits on desktop and both mobile clients, report active `apiCredits` in `t3 usage limits`, pace annual Antigravity benefits on their monthly grant cycle, forward `--refresh` on unscoped limits-only manual refreshes, and expose them in `UsageLimitSources.current`. Show a renewal countdown only when Kalan reports one.
 - fix: Strip the trailing runtime block when an attachment follows the wrapped ACP prompt during replay. [Upstream #60470](https://github.com/pingdotgg/t3code/pull/60470) handles plain follow-ups.
 - feat: Share native provider usage pace with clients, expose non-Fable weekly usage windows to agents, refresh stale delegation capability data, and open selected metrics from desktop `/usage` deep links ([`f96aad41f0`](https://github.com/fcakyon/alcode/commit/f96aad41f0), [`84b933553c`](https://github.com/fcakyon/alcode/commit/84b933553c), [`abeb40096f`](https://github.com/fcakyon/alcode/commit/abeb40096f)).

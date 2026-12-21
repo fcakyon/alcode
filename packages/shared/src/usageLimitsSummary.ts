@@ -8,11 +8,11 @@ import * as DateTime from "effect/DateTime";
 
 import {
   collectLimitAccounts,
+  collectLimitNotices,
   collectLimitPools,
   displayLimitWindows,
   type LimitPresentations,
 } from "./usageLimits.ts";
-import { collectLimitNotices } from "./usageLimitsCopy.ts";
 
 export function collectUsageLimitsSummary(
   environmentId: EnvironmentId,
