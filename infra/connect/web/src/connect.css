@@ -1,30 +1,56 @@
-/* Akyon Connect skin over pbauth. Brand teal replaces the kit's neutral primary, so the pages read as Connect
-   rather than as the stock pbauth demo or T3 Code. Every pbauth root re-declares its tokens, so the overrides
-   target those roots inside the shell too. */
+/* AlCode Connect skin over pbauth, matching upstream Connect's standalone auth page (standalone-page.tsx and
+   clerkAppearance.ts): a borderline-flat card on the app canvas, left-aligned header, blue primary actions and
+   neutral zinc surfaces. Every pbauth root re-declares its tokens, so the overrides target those roots too. */
 .connect,
 .connect [data-pbauth-theme] {
-  --connect-brand: #0d6b5e;
-  --connect-brand-hover: #0a5a4f;
-  --connect-brand-ink: #ffffff;
-  --connect-brand-soft: #e6f4f1;
-  --pbauth-primary: var(--connect-brand);
-  --pbauth-primary-hover: var(--connect-brand-hover);
-  --pbauth-primary-ink: var(--connect-brand-ink);
-  --pbauth-link: #0b6b5e;
-  --pbauth-focus: #0d8a79;
-  --pbauth-surface: #f6f8f7;
+  --connect-input: oklch(87.1% 0.006 286.286);
+  --connect-card-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.65);
+  --pbauth-font:
+    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --pbauth-radius: 8px;
+  --pbauth-card-radius: 16px;
+  --pbauth-surface: oklch(99.2% 0 0);
+  --pbauth-card: #fff;
+  --pbauth-field: oklch(98.5% 0 0);
+  --pbauth-subtle: oklch(98.5% 0 0);
+  --pbauth-hover: oklch(96.7% 0.001 286.375);
+  --pbauth-ink: oklch(21% 0.006 285.885);
+  --pbauth-muted: oklch(55.2% 0.016 285.938);
+  --pbauth-border: oklch(92% 0.004 286.32);
+  --pbauth-border-strong: oklch(70.5% 0.015 286.067);
+  --pbauth-primary: oklch(0.488 0.217 264);
+  --pbauth-primary-hover: color-mix(in srgb, var(--pbauth-primary) 90%, var(--pbauth-card));
+  --pbauth-primary-ink: var(--pbauth-card);
+  --pbauth-link: var(--pbauth-primary);
+  --pbauth-focus: var(--pbauth-primary);
+  --pbauth-error: oklch(50.5% 0.213 27.518);
+  --pbauth-error-bg: color-mix(in srgb, oklch(63.7% 0.237 25.331) 8%, transparent);
+  --pbauth-success: oklch(50.8% 0.118 165.612);
+  --pbauth-success-bg: color-mix(in srgb, oklch(69.6% 0.17 162.48) 8%, transparent);
+  --pbauth-badge: var(--pbauth-hover);
+  --pbauth-shadow: var(--connect-card-shadow);
 }
 
 @media (prefers-color-scheme: dark) {
   .connect,
   .connect [data-pbauth-theme] {
-    --connect-brand: #34d3b4;
-    --connect-brand-hover: #5eead4;
-    --connect-brand-ink: #04201b;
-    --connect-brand-soft: #0f2a26;
-    --pbauth-link: #5eead4;
-    --pbauth-focus: #5eead4;
-    --pbauth-surface: #0b0e12;
+    --pbauth-surface: #000;
+    --connect-input: rgb(255 255 255 / 0.11);
+    --connect-card-shadow: inset 0 1px rgb(255 255 255 / 0.04), 0 24px 72px -20px rgb(0 0 0 / 0.9);
+    --pbauth-card: color-mix(in srgb, oklch(14.5% 0 0) 97%, #fff);
+    --pbauth-field: rgb(255 255 255 / 0.03);
+    --pbauth-subtle: rgb(255 255 255 / 0.03);
+    --pbauth-hover: color-mix(in srgb, var(--pbauth-card) 94%, #fff);
+    --pbauth-ink: oklch(97% 0 0);
+    --pbauth-muted: oklch(70.8% 0 0);
+    --pbauth-border: rgb(255 255 255 / 0.08);
+    --pbauth-border-strong: rgb(255 255 255 / 0.18);
+    --pbauth-primary: oklch(70.7% 0.165 254.624);
+    --pbauth-focus: oklch(0.571 0.21 264);
+    --pbauth-error: oklch(70.4% 0.191 22.216);
+    --pbauth-error-bg: color-mix(in srgb, oklch(63.7% 0.237 25.331) 16%, transparent);
+    --pbauth-success: oklch(76.5% 0.177 163.223);
+    --pbauth-success-bg: color-mix(in srgb, oklch(69.6% 0.17 162.48) 16%, transparent);
   }
 }
 
@@ -42,62 +68,21 @@ body {
   min-block-size: 100dvh;
   background: var(--pbauth-surface);
   color: var(--pbauth-ink);
-  font-family: var(
-    --pbauth-font,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif
-  );
+  font-family: var(--pbauth-font);
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
 
-.connect__bar,
-.connect__footer {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 24px;
-}
-
-.connect__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-block-size: 44px;
-  color: inherit;
-  font-size: 16px;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  border-radius: 8px;
-}
-
-.connect__brand strong {
-  font-weight: 650;
-}
-
-.connect__brand:focus-visible,
-.connect__footer a:focus-visible {
-  outline: 2px solid var(--pbauth-focus);
-  outline-offset: 2px;
-}
-
-.connect-mark {
-  flex: none;
-  display: block;
-}
-
+/* Safe centering keeps a tall card top-aligned on short screens instead of clipping its header. */
 .connect__main {
   flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: safe center;
   align-items: center;
   gap: 16px;
-  padding: 24px 16px 48px;
+  padding: 40px 24px;
 }
 
 .connect__main > * {
@@ -107,7 +92,11 @@ body {
 }
 
 .connect__footer {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 16px;
+  padding: 16px 24px 24px;
   color: var(--pbauth-muted);
   font-size: 13px;
 }
@@ -118,7 +107,79 @@ body {
   border-radius: 4px;
 }
 
-/* Account page: identity row, then sign-in methods and grants as their own cards. */
+.connect__footer a:focus-visible {
+  outline: 2px solid var(--pbauth-focus);
+  outline-offset: 2px;
+}
+
+/* The card keeps pbauth's --pbauth-card fill (upstream --card), so it lifts off the canvas in both themes. */
+.connect .pbauth-card {
+  padding: 24px;
+}
+
+.connect .pbauth-card > .pbauth-card__footer {
+  background: transparent;
+}
+
+.connect .pbauth-card__header {
+  justify-items: start;
+  gap: 6px;
+  text-align: start;
+}
+
+.connect .pbauth-card__brand {
+  margin-block-end: 14px;
+}
+
+.connect .pbauth-card__title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.connect .pbauth-card__subtitle {
+  justify-self: stretch;
+  text-wrap: pretty;
+}
+
+.connect .pbauth-oauth-pair {
+  justify-content: flex-start;
+}
+
+.connect :is(.pbauth-input, .pbauth-otp__slot) {
+  border-color: var(--connect-input);
+}
+
+.connect :is(.pbauth-input, .pbauth-otp__slot):hover {
+  border-color: var(--pbauth-border-strong);
+}
+
+.connect :is(.pbauth-input, .pbauth-otp__slot)[aria-invalid="true"] {
+  border-color: var(--pbauth-error);
+}
+
+.connect :is(.pbauth-button--primary, .pbauth-remembered) {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--pbauth-primary) 24%, transparent);
+}
+
+.connect-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pbauth-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.connect-mark {
+  flex: none;
+  display: block;
+}
+
+/* Account page: wordmark and identity row, then sign-in methods and grants as their own cards. */
 .connect-account {
   display: flex;
   flex-direction: column;
@@ -132,6 +193,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
+  margin-block-start: 8px;
 }
 
 .connect-identity__text {
@@ -140,33 +202,57 @@ body {
 
 .connect-identity h1 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
   text-wrap: balance;
 }
 
 .connect-identity p {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   color: var(--pbauth-muted);
   overflow-wrap: anywhere;
+}
+
+.connect-identity .pbauth-button {
+  inline-size: auto;
 }
 
 .connect-account > .pbauth {
   max-inline-size: none;
 }
 
-/* Device activation. */
-.connect-code {
-  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+/* Device activation: the code always sits in its own inset block, never inside a sentence. */
+.connect .connect-code {
+  color: var(--pbauth-ink);
+  font-family:
+    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
+.connect-code-block,
+.connect-code-panel {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--pbauth-border);
+  border-radius: var(--pbauth-radius);
+  background: var(--pbauth-subtle);
+  text-align: center;
+}
+
+.connect-code-block {
+  margin-block-start: 12px;
+  font-size: 20px;
+}
+
 .connect-code-input {
-  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-family:
+    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   font-size: 18px;
   letter-spacing: 0.12em;
   text-align: center;
@@ -177,31 +263,17 @@ body {
 .connect-checking {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 10px;
-  margin: 8px 0;
+  margin: 4px 0;
   font-size: 18px;
 }
 
 .connect-code-panel {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
   margin-block-end: 16px;
-  padding: 14px 12px;
-  border: 1px solid var(--pbauth-border);
-  border-radius: var(--pbauth-radius, 8px);
-  background: var(--connect-brand-soft);
-  text-align: center;
 }
 
 .connect-code-panel .connect-code {
-  font-size: 22px;
-}
-
-.connect-code-panel__label {
-  color: var(--pbauth-muted);
-  font-size: 12px;
+  font-size: 20px;
 }
 
 .connect-code-panel__hint {
@@ -217,7 +289,7 @@ body {
   margin-block: 16px 12px;
   padding: 10px 12px;
   border: 1px solid var(--pbauth-border);
-  border-radius: var(--pbauth-radius, 8px);
+  border-radius: var(--pbauth-radius);
   cursor: pointer;
   transition: border-color 0.15s;
 }
@@ -232,7 +304,7 @@ body {
   inline-size: 18px;
   block-size: 18px;
   margin: 1px 0 0;
-  accent-color: var(--connect-brand);
+  accent-color: var(--pbauth-primary);
   cursor: inherit;
 }
 
@@ -253,13 +325,18 @@ body {
   }
 }
 
+/* Phones: the card meets the screen edges with less padding, like upstream's px-4 page gutter. */
 @media (max-width: 420px) {
-  .connect__bar,
-  .connect__footer {
-    padding-inline: 16px;
+  .connect__main {
+    padding: 24px 16px;
   }
 
-  .connect__main {
-    padding-inline: 12px;
+  .connect .pbauth-card {
+    padding: 20px 16px;
+  }
+
+  .connect .pbauth-card > .pbauth-card__footer {
+    margin-inline: -16px;
+    padding-inline: 16px;
   }
 }

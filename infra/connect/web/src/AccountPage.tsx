@@ -1,6 +1,6 @@
 import { AuthCard, LinkedAccounts } from "pocketbase-auth";
 import { ConnectedApps } from "pocketbase-auth/oauth";
-import { BrandMark } from "./Brand";
+import { BrandLockup } from "./Brand";
 import { auth, oauth, pb, useUser } from "./pb";
 
 export function AccountPage() {
@@ -11,7 +11,7 @@ export function AccountPage() {
     return (
       <AuthCard
         client={auth}
-        brand={<BrandMark />}
+        brand={<BrandLockup />}
         title="Sign in to AlCode Connect"
         returnTo="/"
         verifyToken={query.get("verify") ?? undefined}
@@ -22,6 +22,7 @@ export function AccountPage() {
   }
   return (
     <div className="connect-account">
+      <BrandLockup />
       <section className="connect-identity" aria-labelledby="account-title">
         <div className="connect-identity__text">
           <h1 id="account-title">Account</h1>

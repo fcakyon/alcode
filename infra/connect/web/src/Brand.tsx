@@ -13,17 +13,19 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   );
 }
 
+/** BrandLockup is the AlCode Connect wordmark that opens each card, as the product mark does on upstream Connect. */
+export function BrandLockup() {
+  return (
+    <span className="connect-lockup" translate="no">
+      <BrandMark size={20} />
+      AlCode Connect
+    </span>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="connect" data-pbauth-theme="auto">
-      <header className="connect__bar">
-        <a className="connect__brand" href="/" translate="no">
-          <BrandMark />
-          <span>
-            AlCode <strong>Connect</strong>
-          </span>
-        </a>
-      </header>
       <main className="connect__main">{children}</main>
       <footer className="connect__footer">
         <span translate="no">Akyon Labs</span>

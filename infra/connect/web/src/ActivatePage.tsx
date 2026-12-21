@@ -6,7 +6,7 @@ import {
   type DeviceConsentClient,
 } from "pocketbase-auth/oauth";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BrandMark } from "./Brand";
+import { BrandLockup } from "./Brand";
 import { auth, oauth, pb, useUser } from "./pb";
 
 const USER_CODE_LENGTH = 10;
@@ -56,12 +56,15 @@ export function ActivatePage() {
     return (
       <AuthCard
         client={auth}
-        brand={<BrandMark />}
+        brand={<BrandLockup />}
         title="Sign in to connect a device"
         description={
           code ? (
             <>
-              Then confirm the code <CodeText code={code} /> from your device.
+              Your device should show this code.
+              <span className="connect-code-block">
+                <CodeText code={code} />
+              </span>
             </>
           ) : (
             "Then enter the code shown on your device."
@@ -260,10 +263,9 @@ export function DeviceApproval({
           subtitle="A device is asking to sign in to your AlCode Connect account."
         >
           <div className="connect-code-panel">
-            <span className="connect-code-panel__label">Code</span>
             <CodeText code={code} />
             <span className="connect-code-panel__hint">
-              Check that it matches the code on your device.
+              It should match the code on your device.
             </span>
           </div>
 
@@ -384,7 +386,7 @@ function Card({
     >
       <header className="pbauth-card__header">
         <div className="pbauth-card__brand">
-          <BrandMark />
+          <BrandLockup />
         </div>
         <h1 id="activate-title" className="pbauth-card__title">
           {title}
