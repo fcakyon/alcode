@@ -25,10 +25,13 @@ const devElectronCommand =
 const clerkPublishableKey = repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
 const clerkJwtTemplate = repoEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim();
 const relayUrl = repoEnv.T3CODE_RELAY_URL?.trim();
-const connectConfig: DesktopBridge["connectConfig"] =
-  clerkPublishableKey && clerkJwtTemplate && relayUrl
-    ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }
-    : null;
+const connectConfig: DesktopBridge["connectConfig"] = relayUrl
+  ? {
+      clerkPublishableKey: clerkPublishableKey || null,
+      clerkJwtTemplate: clerkJwtTemplate || null,
+      relayUrl,
+    }
+  : null;
 const publicConfigDefine = {
   __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(clerkPublishableKey ?? ""),
   __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),

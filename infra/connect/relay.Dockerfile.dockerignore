@@ -1,0 +1,13 @@
+*
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!.pnpmfile.cjs
+!patches
+!packages
+!infra/relay
+**/.env*
+**/node_modules
+**/dist
+**/.turbo
+**/.cache

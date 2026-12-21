@@ -3104,6 +3104,12 @@
   "531e92cd18322177": "Wird abgemeldet…",
   "ccea560ea29dcb76": "Registrierte Server",
   "42ab8bd084473b95": "Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
+  "3d66f1248f10fb50": [
+    "Dieses Gerät erreicht Server nicht mehr über ",
+    ["product"],
+    " und erhält keine Benachrichtigungen mehr davon. Lokale Verbindungen bleiben bestehen."
+  ],
+  "1938bd55c89b26c4": "Abmelden fehlgeschlagen",
   "a7a73f7a39f6790a": "One line",
   "68a4c492229c25be": "Wrap to two lines",
   "410063bc7b926619": "Symbol und Name",
@@ -10614,6 +10620,13 @@
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
   "fc4d22d805be5987": "Konto",
+  "7358fc924eb75c35": "Konto verwalten",
+  "197cea22cd1da496": "Wird abgemeldet…",
+  "5c0bb05e28929f67": "Die Anmeldung wurde nicht abgeschlossen.",
+  "d4e22ebceb626ed8": "Erreiche deine Server von überall und werde benachrichtigt, wenn Agenten dich brauchen.",
+  "fcc057cf30e1fbc2": "Prüfe, ob dein Browser diesen Code anzeigt",
+  "48a7c8a6d425be03": "Browser erneut öffnen",
+  "dec2737db6ff338b": "Im Browser fortfahren",
   "62a91d7d9601d676": "UI-Komponenten",
   "2fbd421139ce3c29": "Zurück",
   "515074fe681f38bb": "Zur Startseite",
@@ -11317,6 +11330,8 @@
       "t": "s"
     }
   },
+  "09f5a8ebd4e3e7a3": "Erreiche deine Server von überall und werde benachrichtigt, wenn Agenten dich brauchen.",
+  "a78c745bd3f85c75": "Prüfe, ob dein Browser diesen Code anzeigt",
   "bb42e5259b4a0da4": "Hilft dem T3 Code-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeiten, Fehlertypen, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über T3 Code > Diagnose ändern.",
   "303f9e0e53a6ce33": ["Aktionen für ", ["environment"]],
   "380ac33a4ff9f22e": "Umgebungen werden geladen",

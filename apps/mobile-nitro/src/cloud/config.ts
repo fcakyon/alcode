@@ -1,4 +1,7 @@
-// Production T3 Connect public configuration, the same values the store builds embed.
-export const CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsudDMuY29kZXMk";
-export const CLERK_RELAY_JWT_TEMPLATE = "t3-relay";
-export const RELAY_URL = "https://relay.t3.codes";
+declare const __AKYON_RELAY_URL__: string;
+
+/** The Akyon Connect issuer and relay. Its root page manages the account. */
+export const RELAY_URL =
+  typeof __AKYON_RELAY_URL__ === "undefined"
+    ? "https://connect.akyonlabs.com"
+    : __AKYON_RELAY_URL__;

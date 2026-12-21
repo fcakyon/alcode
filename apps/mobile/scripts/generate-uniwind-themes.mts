@@ -23,7 +23,6 @@ const GENERATED_DEFAULT_VARIABLES_PATH = NodePath.resolve(
   import.meta.dirname,
   "../generated-uniwind-default-theme-variables.json",
 );
-const GENERATED_CLERK_THEME_PATH = NodePath.resolve(import.meta.dirname, "../clerk-theme.json");
 
 type TailwindColorFamily = keyof typeof tailwindColors;
 type TailwindColorShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
@@ -175,7 +174,7 @@ const variablesFor = (themeId: BuiltInThemeId, appearance: MobileThemeAppearance
   ...clerkVariablesFor(appearance),
 });
 
-// Profile pages must match Clerk's build-time palette even with a named app theme.
+// The account sheet keeps the default theme's palette even with a named app theme.
 const clerkColorsFor = (appearance: MobileThemeAppearance) => {
   const variables = createMobileThemeVariables(
     getMobileThemeColors(DEFAULT_MOBILE_THEME_ID, appearance),
@@ -262,10 +261,6 @@ export const getGeneratedUniwindThemeOutputs = (): ReadonlyArray<
   [GENERATED_CSS_PATH, renderUniwindThemesCSS()],
   [GENERATED_NAMES_PATH, `${JSON.stringify(customThemeNames, null, 2)}\n`],
   [GENERATED_DEFAULT_VARIABLES_PATH, renderDefaultThemeVariablesJSON()],
-  [
-    GENERATED_CLERK_THEME_PATH,
-    `${JSON.stringify({ colors: clerkColorsFor("light"), darkColors: clerkColorsFor("dark"), design: { borderRadius: 18 } }, null, 2)}\n`,
-  ],
 ];
 
 const writeFileAtomically = (filename: string, contents: string) => {

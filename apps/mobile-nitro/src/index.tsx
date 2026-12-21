@@ -122,7 +122,7 @@ const appLoad = import("./platform/intlPolyfills.ts")
           environmentCatalog.catalogValueAtom,
           (catalog) => {
             const entries = [...catalog.entries.values()];
-            // Before Clerk loads, so a saved relay token connects without waiting for it.
+            // Before the account restores, so a saved relay token connects without waiting for it.
             restoreRelaySession(entries);
             const enabled = entries.filter((entry) => entry.enabled);
             for (const entry of enabled) {
@@ -146,9 +146,9 @@ const appLoad = import("./platform/intlPolyfills.ts")
                 if (cloudFallbackTimer !== undefined) {
                   clearTimeout(cloudFallbackTimer);
                 }
-                // Direct targets with a relay fallback still need Clerk if LAN fails; waiting on
-                // live-shell would stall them behind the 500 ms timer, so start right after the
-                // first cached home rows draw.
+                // Direct targets with a relay fallback still need the account if LAN fails.
+                // Waiting on live-shell would stall them behind the 500 ms timer, so start right
+                // after the first cached home rows draw.
                 stopLiveListener = hasEnabledRelayRoute
                   ? onFirstThreadRowsLoaded(triggerCloudStart)
                   : onLiveThreadShellDrawn(triggerCloudStart);

@@ -4,10 +4,11 @@ import { useAuth, useClerk } from "@clerk/react";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import { FingerprintPatternIcon, MailIcon } from "lucide-react";
+import { FingerprintPatternIcon, LogInIcon, MailIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
-import { hasCloudPublicConfig } from "../../cloud/publicConfig";
+import { useCloudAuth } from "../../cloud/cloudAuth";
+import { resolveCloudAuthProvider } from "../../cloud/publicConfig";
 import { isElectron } from "../../env";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, useClientSettingsHydrationStatus } from "../../hooks/useSettings";
@@ -91,10 +92,11 @@ export function DesktopSignInStep({
   const [skipped, setSkipped] = useLocalStorage(SKIPPED_STORAGE_KEY, false, Schema.Boolean);
   // Skip works even when storage refuses the write; storing it only spares the next launch.
   const [skippedNow, setSkippedNow] = useState(false);
+  const provider = resolveCloudAuthProvider();
   if (
     !enabled ||
     !isElectron ||
-    !hasCloudPublicConfig() ||
+    provider === null ||
     !hydrated ||
     onboardingDone ||
     connectDenied ||
@@ -103,15 +105,32 @@ export function DesktopSignInStep({
   ) {
     return children;
   }
+  const onSkip = () => {
+    setSkippedNow(true);
+    setSkipped(true);
+  };
+  const Gate = provider === "akyon" ? AkyonSignedOutGate : SignedOutGate;
+  return <Gate onSkip={onSkip}>{children}</Gate>;
+}
+
+function AkyonSignedOutGate({
+  onSkip,
+  children,
+}: {
+  readonly onSkip: () => void;
+  readonly children: ReactNode;
+}) {
+  const { isLoaded, isSignedIn, loadFailed, openSignIn } = useCloudAuth();
+  const gt = useGT();
+  // An offline launch cannot sign in, so local setup goes on.
+  if (loadFailed || (isLoaded && isSignedIn)) return children;
   return (
-    <SignedOutGate
-      onSkip={() => {
-        setSkippedNow(true);
-        setSkipped(true);
-      }}
-    >
-      {children}
-    </SignedOutGate>
+    <SignInLayout busy={!isLoaded} onSkip={onSkip}>
+      <Button variant="outline" size="lg" disabled={!isLoaded} onClick={openSignIn}>
+        <LogInIcon aria-hidden className="mr-1" />
+        <span className="flex-1 text-start">{gt`Sign in with Akyon Connect`}</span>
+      </Button>
+    </SignInLayout>
   );
 }
 
@@ -257,6 +276,43 @@ function SignInPage({
   } satisfies Record<SignInMethod, unknown>;
 
   return (
+    <SignInLayout
+      busy={methods === undefined || busy}
+      onSkip={() => {
+        attemptRef.current += 1;
+        onSkip();
+      }}
+    >
+      {(methods ?? likelyMethods()).map((method) => {
+        const { label, icon: Icon } = buttons[method];
+        return (
+          <Button
+            key={method}
+            variant="outline"
+            size="lg"
+            disabled={methods === undefined || busy}
+            onClick={() => signInWith(method)}
+          >
+            <Icon aria-hidden className="mr-1" />
+            <span className="flex-1 text-start">{label}</span>
+          </Button>
+        );
+      })}
+    </SignInLayout>
+  );
+}
+
+function SignInLayout({
+  busy,
+  onSkip,
+  children,
+}: {
+  readonly busy: boolean;
+  readonly onSkip: () => void;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  return (
     <SidebarInset
       {...workspaceAreaProps("home", 1, gt`Welcome`)}
       role="main"
@@ -276,32 +332,12 @@ function SignInPage({
             </p>
             <div
               className="mt-6 grid gap-2 [@media(max-height:30rem)]:mt-3 [@media(max-height:30rem)]:gap-1.5"
-              aria-busy={methods === undefined || busy}
+              aria-busy={busy}
             >
-              {(methods ?? likelyMethods()).map((method) => {
-                const { label, icon: Icon } = buttons[method];
-                return (
-                  <Button
-                    key={method}
-                    variant="outline"
-                    size="lg"
-                    disabled={methods === undefined || busy}
-                    onClick={() => signInWith(method)}
-                  >
-                    <Icon aria-hidden className="mr-1" />
-                    <span className="flex-1 text-start">{label}</span>
-                  </Button>
-                );
-              })}
+              {children}
             </div>
             <div className="mt-2 flex justify-center text-sm [@media(max-height:30rem)]:mt-0.5">
-              <InlineButton
-                tone="muted"
-                onClick={() => {
-                  attemptRef.current += 1;
-                  onSkip();
-                }}
-              >
+              <InlineButton tone="muted" onClick={onSkip}>
                 {/* Always underlined; the span also gives Skip its 44px target. */}
                 <span className="flex min-h-11 items-center px-3 underline decoration-current/50 underline-offset-2 [@media(max-height:30rem)]:min-h-9">
                   {gt`Skip for now`}

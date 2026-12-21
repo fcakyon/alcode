@@ -3235,6 +3235,12 @@
   "531e92cd18322177": "Wyrejestrowywanie…",
   "ccea560ea29dcb76": "Zarejestrowane serwery",
   "42ab8bd084473b95": "Połączenia na tym urządzeniu są zarządzane w Ustawieniach.",
+  "3d66f1248f10fb50": [
+    "To urządzenie przestanie łączyć się z serwerami przez ",
+    ["product"],
+    " i otrzymywać jego powiadomienia. Połączenia lokalne pozostaną."
+  ],
+  "1938bd55c89b26c4": "Nie udało się wylogować",
   "a7a73f7a39f6790a": "One line",
   "68a4c492229c25be": "Wrap to two lines",
   "410063bc7b926619": "Ikona i nazwa",
@@ -11364,6 +11370,13 @@
   "16da8b4d8924a6a2": "Czat",
   "e16a5f04ad34bea6": "Edytuj zaplanowane zadanie",
   "fc4d22d805be5987": "Konto",
+  "7358fc924eb75c35": "Zarządzaj kontem",
+  "197cea22cd1da496": "Wylogowywanie…",
+  "5c0bb05e28929f67": "Logowanie nie zostało ukończone.",
+  "d4e22ebceb626ed8": "Łącz się ze swoimi serwerami z dowolnego miejsca i otrzymuj powiadomienia, gdy agenci cię potrzebują.",
+  "fcc057cf30e1fbc2": "Sprawdź, czy przeglądarka pokazuje ten kod",
+  "48a7c8a6d425be03": "Otwórz przeglądarkę ponownie",
+  "dec2737db6ff338b": "Kontynuuj w przeglądarce",
   "62a91d7d9601d676": "Komponenty UI",
   "2fbd421139ce3c29": "Wróć",
   "515074fe681f38bb": "Wróć na stronę główną",
@@ -12267,6 +12280,8 @@
       "t": "s"
     }
   },
+  "09f5a8ebd4e3e7a3": "Łącz się ze swoimi serwerami z dowolnego miejsca i otrzymuj powiadomienia, gdy agenci cię potrzebują.",
+  "a78c745bd3f85c75": "Sprawdź, czy przeglądarka pokazuje ten kod",
   "bb42e5259b4a0da4": "Pomaga zespołowi T3 Code naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O T3 Code > Diagnostyka.",
   "303f9e0e53a6ce33": ["Akcje dla ", ["environment"]],
   "380ac33a4ff9f22e": "Wczytywanie środowisk",

@@ -1,79 +1,40 @@
 # T3 Connect setup
 
-Deployment and client configuration for T3 Connect. See [T3 Connect](../internals/06_t3-connect.md) for trust boundaries and [infra/relay/README.md](../../infra/relay/README.md#deployment) for relay provisioning.
+The nightly fork uses https://t3.akyonlabs.com for web links and https://connect.akyonlabs.com for sign-in, discovery, push registration and webhook delivery. The build defaults come from [public-config.ts](../../scripts/lib/public-config.ts). Set T3CODE_RELAY_URL and T3CODE_HOSTED_APP_URL before building if those origins change. Leave Clerk variables unset.
 
-## Public application configuration
+## Akyon nightly deployment
 
-T3 Connect is disabled in a fresh clone. Copy `.env.example` to `.env` for production, or set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
+- Run **Akyon hosted web** manually on `nightly`. In the `akyon-web` GitHub environment set the `CLOUDFLARE_ACCOUNT_ID` variable and a scoped `CLOUDFLARE_API_TOKEN` secret for Worker deployment and the custom domain. The workflow checks the web route and the Apple association file. Android verification requires the fork's signing certificate fingerprint in `assetlinks.json`.
+- Import [openship.json](../../openship.json) from the nightly branch as one OpenShip project on Netcup. Disable automatic deployment on push so only **Akyon Connect** triggers production builds. Review service changes in OpenShip before dispatching this workflow. In the protected `akyon-connect` GitHub environment set `OPENSHIP_ORGANIZATION_ID`, `OPENSHIP_PROJECT_ID` and a project-scoped `OPENSHIP_TOKEN` secret with deployment read and write access. The workflow submits the selected commit and checks that it becomes active. Only the gateway receives public traffic. Keep the upstream Alchemy deployment disabled. It provisions PlanetScale and other services outside this stack.
 
-```dotenv
-T3CODE_CLERK_PUBLISHABLE_KEY=<publishable key>
-T3CODE_CLERK_JWT_TEMPLATE=<JWT template name>
-T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=<public OAuth application client ID>
-T3CODE_RELAY_URL=https://relay.example.com
-```
+### Connect on Netcup
 
-`CLERK_SECRET_KEY` belongs only in relay secrets, never in client config. Client and bundled-server builds embed these values at build time; EAS preview/production environments need the publishable key, JWT template, and relay URL.
+- Keep one relay process and one PocketBase instance. PostgreSQL holds relay data and delivery jobs. PocketBase manages accounts, authorization and grants in SQLite. Each managed endpoint has an offline webhook inbox on the relay volume. Back up all three volumes off host. Preserve pending and completed account deletions when restoring backups.
+- Supply the per-service variables in OpenShip from the references in [the deployment template](../../infra/connect/.env.template). Use the same database password for POSTGRES_PASSWORD and PGPASSWORD. Set CONNECT_INTERNAL_KEY on both auth and relay. Provide a 32-character PB_ENCRYPTION_KEY, separate APNS_JOB_SECRET and an Ed25519 key pair in PKCS#8 and SPKI PEM format for CLOUD_MINT_PRIVATE_KEY and CLOUD_MINT_PUBLIC_KEY. Keep the private keys out of client builds.
+- Use a Cloudflare API token scoped to tunnel management and DNS edits in the specified account and zone. TUNNEL_DOMAIN must match the zone and support HTTPS for generated hostnames. Each server gets its own tunnel. Existing Tailscale routes stay independent. Do not send the relay through a caching proxy.
+- Sign in on each server and enable Connect. All linked servers appear on clients signed into the same account. Each linked server must be running to handle connections, guest links and tasks.
+- Threads and repositories stay on the user's server. The relay stores device tokens, project and thread titles, activity summaries and delivery results. It handles webhook bodies and can retain them for up to 24 hours when offline holding is enabled. Send only sanitized incident fields.
+- A private Redalert receiver can launch an investigation on an always-on T3 server without Connect. The managed webhook route and mobile notifications require Connect. Apple delivers iOS notifications through APNs.
 
-## Clerk setup
+## Nitro iOS beta
 
-### CLI OAuth application
+1. Register `com.akyonlabs.nitrotrial`, its `.widget` and `.share` extensions, and the shared App Group `group.com.akyonlabs.nitrotrial` on team `UW39F529H5`. Enable Push Notifications, Sign in with Apple and Associated Domains for the app. Create its App Store Connect record with distinct fork branding per [the trademark policy](../../TRADEMARK.md).
+2. Put the App Store Connect API credentials in the protected `akyon-testflight` environment as `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Limit deployment to `nightly`. Set `APNS_ENABLED=true` only after provisioning the signing key. The relay separately needs `APNS_ENVIRONMENT=production`, `APNS_BUNDLE_ID=com.akyonlabs.nitrotrial`, `APNS_TEAM_ID=UW39F529H5`, `APNS_KEY_ID` and the secret `APNS_PRIVATE_KEY`. Keep the APNs key out of client builds.
+3. Run **Mobile Nitro CD** on `nightly` with iOS selected. The default only checks the archive. Select **upload** to send a signed build to TestFlight. After processing, submit the first external build for beta review in App Store Connect and invite testers. Replace builds before their [90-day expiry](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/).
 
-Create a public OAuth application in Clerk (authorization code + PKCE):
+## Akyon account setup
 
-1. Redirect URI: `http://127.0.0.1:34338/callback`
-2. Scopes: `openid`, `profile`, `email`, `offline_access`
-3. Enable **Device authorization grant** (required for headless/SSH login; Clerk enables it per account on request).
-4. Set `T3CODE_CLERK_CLI_OAUTH_CLIENT_ID` to its public client ID.
+The Go service and web application both use pbauth 0.9.0. Set Google, GitHub and Apple login credentials on auth only. Register https://connect.akyonlabs.com/api/oauth2-redirect as their callback. Use the Akyon Labs SES SMTP credentials for verification, sign-in codes and deletion notices. The auth service uses STARTTLS in eu-north-1 on port 2587.
 
-### JWT template
+Desktop, browser and mobile clients show an activation code. Approve only a matching code from a device you are connecting. Headless CLI sign-in uses the same page at /activate. Browser-capable CLIs use PKCE with a loopback callback. Manage linked identities and revoke grants at https://connect.akyonlabs.com/. Account deletion enters the relay cleanup queue on its next five-minute sweep.
 
-Create a Clerk JWT template named `t3-relay` with `{ "aud": "t3-code-relay" }`. Set `T3CODE_CLERK_JWT_TEMPLATE=t3-relay` on clients and `CLERK_JWT_AUDIENCE=t3-code-relay` on the relay.
-
-### Desktop OAuth redirects
-
-Enable Clerk's Native API, add `t3code-dev://app/` and `t3code://app/` to the SSO redirect allowlist, and add `t3code-dev://app` and `t3code://app` to `allowed_origins` via `PATCH https://api.clerk.com/v1/instance` (preserving existing entries).
-
-### Android native sign-in redirects
-
-In Clerk **Native applications > Allowlist for mobile SSO redirect**, allow each variant's callback:
-
-| Variant     | Callback                                      |
-| ----------- | --------------------------------------------- |
-| Development | `clerk://com.t3tools.t3code.dev.callback`     |
-| Preview     | `clerk://com.t3tools.t3code.preview.callback` |
-| Production  | `clerk://com.t3tools.t3code.callback`         |
-
-### Restricting sign-ups
-
-Use Clerk's allowlist or Restricted mode for new sign-ups (an enabled empty allowlist blocks all sign-ups). Ban the account in Clerk to revoke existing sessions.
-
-### Account deletion webhook
-
-Under Clerk **Webhooks**, add an endpoint at `https://<relay domain>/v1/webhooks/clerk` subscribed to `user.deleted`, and set its signing secret as `CLERK_WEBHOOK_SIGNING_SECRET` on the relay. Deleting a user in Clerk then records the deletion, and the relay's five-minute cron tears down their managed tunnels and deletes their relay rows, retrying until a pass succeeds after the user's relay tokens have expired. Each deletion is a row in `relay_account_deletions`: pending while `completed_at` is null (`attempts` climbing means it keeps failing), then kept as the record of which account was deleted and when. Before restoring the relay database from a backup, export `relay_account_deletions`: the backup may predate some requests. After the restore, insert the exported rows that are missing, then set `completed_at` back to null on every row so the restored data is deleted again. Without the secret the route answers 404.
-
-Each deletion whose `user.deleted` event carries the user's primary email address gets a notice once it completes, saying the account's data will be gone within 30 days. The address is kept in `notify_email` only until then. The relay sends through Cloudflare Email Sending from `noreply@mail.<RELAY_API_ZONE_NAME>`. The `prod` stage creates that sending subdomain, and every other stage sends from it, so those stages can send only after `prod` has deployed it. A notice that keeps failing is retried on each sweep and given up after a day; `notify_email` is cleared either way.
+Check /api/health and /health separately after deployment. Verify /internal/deletions returns 404 at the public origin. With a test account, link two servers, confirm both appear on mobile, revoke one device and check it loses access on refresh. Test a guest link, one webhook while offline, and delivery to a signed device before inviting users.
 
 ## Android FCM push setup
 
 The relay sends Android push notifications directly via FCM HTTP v1 (no Expo Push account required):
 
-1. Register each Android package (`com.t3tools.t3code.{dev,preview}` / `com.t3tools.t3code`) in Firebase and download `google-services.json`.
+1. Register each Android package (`com.akyonlabs.t3code.{dev,preview}` / `com.akyonlabs.t3code`) in Firebase and download `google-services.json`.
 2. Pass `T3CODE_ANDROID_GOOGLE_SERVICES_FILE=/abs/path/google-services.json` when prebuilding/building locally or as an EAS file variable (available to fingerprint generation as well).
 3. Enable the FCM API and store the Firebase service-account JSON only in the relay's `FCM_SERVICE_ACCOUNT` secret (never in EAS app env or the repo). Set `APNS_ENABLED=false` for an Android-only relay stage.
 4. For local smoke/watch verification without deploying a relay, use `vp run push:android:smoke` and `vp run push:android:watch` from `infra/relay`.
-
-## Desktop passkeys
-
-For a signed macOS build (`com.t3tools.t3code`):
-
-1. Create an explicit macOS App ID with **Associated Domains** and a matching distribution provisioning profile.
-2. In Clerk Native API settings, add an iOS app with the same Apple Team ID and bundle ID, and verify `https://<frontend-api>/.well-known/apple-app-site-association` includes `<TEAM_ID>.com.t3tools.t3code`.
-3. Configure signing per [Apple signing and notarization](./03_release.md#apple-signing-and-notarization-macos). Local signed builds use `T3CODE_APPLE_TEAM_ID`, `T3CODE_MACOS_PROVISIONING_PROFILE`, and optionally `T3CODE_CLERK_PASSKEY_RP_DOMAINS`. Bump the build version after changing Associated Domains so macOS refreshes cached Shared Web Credentials.
-
-Unsigned `dev:desktop` cannot exercise passkeys. For renderer HMR with passkeys, launch an installed signed build against `vp run dev:web`:
-
-```sh
-VITE_DEV_SERVER_URL=http://127.0.0.1:5733 T3CODE_PORT=13773 \
-  "/Applications/T3 Code (Alpha).app/Contents/MacOS/T3 Code (Alpha)"
-```

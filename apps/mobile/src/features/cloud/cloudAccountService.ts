@@ -1,5 +1,5 @@
-import type { getClerkInstance } from "@clerk/expo";
 import {
+  type CloudAccountSource,
   createCloudAccountService,
   ManagedRelay,
   setManagedRelaySession,
@@ -25,9 +25,8 @@ import {
 } from "../agent-awareness/remoteRegistration";
 import { removeCloudEnvironments } from "./cloud-drafts";
 import { clearConnectOnboardingRequest, requestConnectOnboarding } from "./connectOnboarding";
-import { resolveRelayClerkTokenOptions } from "./publicConfig";
 
-type ClerkInstance = ReturnType<typeof getClerkInstance>;
+type AkyonAccountSource = CloudAccountSource & { readonly token: () => Promise<string | null> };
 
 export function deactivateCloudRelayAccount(): void {
   setAgentAwarenessRelayTokenProvider(null);
@@ -45,13 +44,8 @@ export function activateCloudRelayAccount(
   });
 }
 
-function clerkTokenReader(clerk: ClerkInstance): () => Promise<string | null> {
-  return async () =>
-    clerk.session ? await clerk.session.getToken(resolveRelayClerkTokenOptions()) : null;
-}
-
 const cleanUpCloudAccount = async (
-  clerk: ClerkInstance,
+  source: AkyonAccountSource,
   accountId: string | null,
   wasActive: boolean,
 ) => {
@@ -69,9 +63,7 @@ const cleanUpCloudAccount = async (
     ...(wasActive
       ? [
           settleAsyncResult(() =>
-            runtime.runPromiseExit(
-              unregisterAgentAwarenessDeviceForCurrentUser(clerkTokenReader(clerk)),
-            ),
+            runtime.runPromiseExit(unregisterAgentAwarenessDeviceForCurrentUser(source.token)),
           ),
         ]
       : []),
@@ -81,7 +73,7 @@ const cleanUpCloudAccount = async (
   }
 };
 
-export const cloudAccountService = createCloudAccountService<ClerkInstance>({
+export const cloudAccountService = createCloudAccountService<AkyonAccountSource>({
   deactivate: deactivateCloudRelayAccount,
   // Detaching is not a sign-out: the user is usually still signed in, so keep
   // lock-screen activities and the persisted registration for the next attach.
@@ -101,7 +93,7 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     await restoreCloudComposerDrafts(accountId);
   },
   activate: ({ source, accountId, isAccountTransition }) => {
-    activateCloudRelayAccount(accountId, clerkTokenReader(source));
+    activateCloudRelayAccount(accountId, source.token);
     // Issued after cleanup so the sheet never lists the previous account's environments.
     if (isAccountTransition) requestConnectOnboarding(accountId);
   },

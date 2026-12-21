@@ -1,0 +1,265 @@
+/* Akyon Connect skin over pbauth. Brand teal replaces the kit's neutral primary, so the pages read as Connect
+   rather than as the stock pbauth demo or T3 Code. Every pbauth root re-declares its tokens, so the overrides
+   target those roots inside the shell too. */
+.connect,
+.connect [data-pbauth-theme] {
+  --connect-brand: #0d6b5e;
+  --connect-brand-hover: #0a5a4f;
+  --connect-brand-ink: #ffffff;
+  --connect-brand-soft: #e6f4f1;
+  --pbauth-primary: var(--connect-brand);
+  --pbauth-primary-hover: var(--connect-brand-hover);
+  --pbauth-primary-ink: var(--connect-brand-ink);
+  --pbauth-link: #0b6b5e;
+  --pbauth-focus: #0d8a79;
+  --pbauth-surface: #f6f8f7;
+}
+
+@media (prefers-color-scheme: dark) {
+  .connect,
+  .connect [data-pbauth-theme] {
+    --connect-brand: #34d3b4;
+    --connect-brand-hover: #5eead4;
+    --connect-brand-ink: #04201b;
+    --connect-brand-soft: #0f2a26;
+    --pbauth-link: #5eead4;
+    --pbauth-focus: #5eead4;
+    --pbauth-surface: #0b0e12;
+  }
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}
+
+.connect {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  background: var(--pbauth-surface);
+  color: var(--pbauth-ink);
+  font-family: var(
+    --pbauth-font,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif
+  );
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.connect__bar,
+.connect__footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.connect__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  color: inherit;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.connect__brand strong {
+  font-weight: 650;
+}
+
+.connect__brand:focus-visible,
+.connect__footer a:focus-visible {
+  outline: 2px solid var(--pbauth-focus);
+  outline-offset: 2px;
+}
+
+.connect-mark {
+  flex: none;
+  display: block;
+}
+
+.connect__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 16px 48px;
+}
+
+.connect__main > * {
+  inline-size: 100%;
+  max-inline-size: 400px;
+  margin-inline: auto;
+}
+
+.connect__footer {
+  justify-content: center;
+  color: var(--pbauth-muted);
+  font-size: 13px;
+}
+
+.connect__footer a {
+  color: inherit;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Account page: identity row, then sign-in methods and grants as their own cards. */
+.connect-account {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-inline-size: 560px;
+}
+
+.connect-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.connect-identity__text {
+  min-inline-size: 0;
+}
+
+.connect-identity h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.connect-identity p {
+  margin: 2px 0 0;
+  color: var(--pbauth-muted);
+  overflow-wrap: anywhere;
+}
+
+.connect-account > .pbauth {
+  max-inline-size: none;
+}
+
+/* Device activation. */
+.connect-code {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.connect-code-input {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  padding-inline: 12px;
+}
+
+.connect-checking {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 18px;
+}
+
+.connect-code-panel {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-block-end: 16px;
+  padding: 14px 12px;
+  border: 1px solid var(--pbauth-border);
+  border-radius: var(--pbauth-radius, 8px);
+  background: var(--connect-brand-soft);
+  text-align: center;
+}
+
+.connect-code-panel .connect-code {
+  font-size: 22px;
+}
+
+.connect-code-panel__label {
+  color: var(--pbauth-muted);
+  font-size: 12px;
+}
+
+.connect-code-panel__hint {
+  color: var(--pbauth-muted);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
+.connect-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block: 16px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--pbauth-border);
+  border-radius: var(--pbauth-radius, 8px);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.connect-confirm:hover,
+.connect-confirm:has(input:checked) {
+  border-color: var(--pbauth-border-strong);
+}
+
+.connect-confirm input {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--connect-brand);
+  cursor: inherit;
+}
+
+.connect-confirm input:focus-visible {
+  outline: 2px solid var(--pbauth-focus);
+  outline-offset: 2px;
+}
+
+.connect-confirm:has(input:disabled) {
+  cursor: default;
+  opacity: 0.7;
+}
+
+@media (pointer: coarse) {
+  .connect-confirm {
+    min-block-size: 44px;
+    align-items: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .connect__bar,
+  .connect__footer {
+    padding-inline: 16px;
+  }
+
+  .connect__main {
+    padding-inline: 12px;
+  }
+}

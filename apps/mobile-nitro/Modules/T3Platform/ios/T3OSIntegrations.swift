@@ -30,13 +30,13 @@ public struct LiveActivityAttributes: ActivityAttributes {
 }
 #endif
 
-/// Shared App Group container (`group.com.t3tools.nitrotrial`) for WidgetKit snapshots and Share Extension handoffs.
+/// Shared App Group container (`group.com.akyonlabs.nitrotrial`) for WidgetKit snapshots and Share Extension handoffs.
 enum T3AppGroupStore {
-  static let suiteName = "group.com.t3tools.nitrotrial"
+  static let suiteName = "group.com.akyonlabs.nitrotrial"
   static let incomingShareKey = "t3.incomingShare.payloads"
 
   private static let widgetQueue = DispatchQueue(
-    label: "com.t3tools.nitrotrial.widget-snapshots",
+    label: "com.akyonlabs.nitrotrial.widget-snapshots",
     qos: .utility
   )
   private static let lock = NSLock()

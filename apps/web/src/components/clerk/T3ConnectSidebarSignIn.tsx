@@ -1,12 +1,11 @@
 import { UserButton, useAuth } from "@clerk/react";
-import { T, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { LogInIcon, RotateCwIcon } from "lucide-react";
 
-import { hasCloudPublicConfig } from "../../cloud/publicConfig";
+import { useCloudAuth } from "../../cloud/cloudAuth";
+import { hasCloudPublicConfig, resolveCloudAuthProvider } from "../../cloud/publicConfig";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
-import { retryClerkLoad, useClerkLoadFailed } from "./clerkLoadFailure";
-import { T3_CONNECT_ACCOUNT_PAGES } from "./T3ConnectAccountPages";
-import { useT3ConnectAuthPrompt } from "./useT3ConnectAuthPrompt";
+import { T3_CONNECT_ACCOUNT_PAGES, useT3ConnectAccountPage } from "./T3ConnectAccountPages";
 
 export function T3ConnectSidebarSignIn() {
   if (!hasCloudPublicConfig()) return null;
@@ -15,9 +14,32 @@ export function T3ConnectSidebarSignIn() {
 }
 
 export function T3ConnectSidebarAvatar() {
-  if (!hasCloudPublicConfig()) return null;
+  const provider = resolveCloudAuthProvider();
+  if (provider === null) return null;
 
-  return <ConfiguredT3ConnectSidebarAvatar />;
+  return provider === "akyon" ? <AkyonSidebarAvatar /> : <ConfiguredT3ConnectSidebarAvatar />;
+}
+
+function AkyonSidebarAvatar() {
+  const { user } = useCloudAuth();
+  const { open } = useT3ConnectAccountPage();
+  const gt = useGT();
+
+  if (!user || !open) return null;
+  const initial = (user.name ?? user.email ?? "?").trim().charAt(0).toUpperCase();
+
+  return (
+    <button
+      type="button"
+      aria-label={gt`Account`}
+      className="mb-1 rounded-lg p-1 hover:bg-sidebar-row-hover"
+      onClick={() => open()}
+    >
+      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+        {initial}
+      </span>
+    </button>
+  );
 }
 
 function ConfiguredT3ConnectSidebarAvatar() {
@@ -51,15 +73,13 @@ function ConfiguredT3ConnectSidebarAvatar() {
 }
 
 function ConfiguredT3ConnectSidebarSignIn() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const loadFailed = useClerkLoadFailed();
-  const { openAuthPrompt } = useT3ConnectAuthPrompt();
+  const { isLoaded, isSignedIn, loadFailed, openSignIn } = useCloudAuth();
 
   if (loadFailed) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton onClick={retryClerkLoad}>
+          <SidebarMenuButton onClick={openSignIn}>
             <RotateCwIcon />
             <span>
               <T>Retry T3 Connect</T>
@@ -74,7 +94,7 @@ function ConfiguredT3ConnectSidebarSignIn() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton onClick={openAuthPrompt}>
+        <SidebarMenuButton onClick={openSignIn}>
           <LogInIcon />
           <span>
             <T>Sign in to T3 Connect</T>

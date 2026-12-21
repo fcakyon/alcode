@@ -79,7 +79,7 @@ class MainActivity : NitroActivity() {
         url.startsWith("t3code://") ||
         url.startsWith("t3code-dev://") ||
         url.startsWith("t3code-preview://") ||
-        url.startsWith("https://app.t3.codes")
+        url.startsWith("https://t3.akyonlabs.com/")
       ) {
         HybridT3Platform.handleOpenURL(url)
         consumed = true

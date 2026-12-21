@@ -16,7 +16,7 @@ import * as ServerSecretStore from "./ServerSecretStore.ts";
 const REAL_SECRET_NAMES = [
   "server-signing-key",
   "asset-access-signing-key",
-  "cloud-cli-oauth-token",
+  "akyon-cli-oauth-token",
   "cloud-cli-desired-link",
   "cloud-link-ed25519-key-pair",
   "cloud-link-ed25519-private-key",

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./publicConfig.ts";
+import {
+  hasCloudPublicConfig,
+  resolveCloudAuthProvider,
+  resolveCloudPublicConfig,
+} from "./publicConfig.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -25,7 +29,7 @@ describe("hasCloudPublicConfig", () => {
     expect(hasCloudPublicConfig()).toBe(true);
 
     vi.stubEnv("VITE_T3CODE_RELAY_URL", "https://self-hosted.example.test");
-    expect(hasCloudPublicConfig()).toBe(false);
+    expect(resolveCloudAuthProvider()).toBe("akyon");
     expect(resolveCloudPublicConfig().clerkPublishableKey).toBeNull();
 
     vi.stubEnv("VITE_CLERK_PUBLISHABLE_KEY", "pk_test_self_hosted");

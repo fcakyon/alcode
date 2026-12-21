@@ -102,7 +102,11 @@ const recordTwentyEvents = Effect.gen(function* () {
 const analyticsLayerWith = (
   client: HttpClient.HttpClient,
   policy?: ManagedPolicyDocument,
-  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {
+  telemetryEnv: {
+    readonly T3CODE_TELEMETRY_ENABLED?: boolean;
+    readonly T3CODE_TELEMETRY_HOST?: string;
+    readonly T3CODE_TELEMETRY_KEY?: string;
+  } = {
     T3CODE_TELEMETRY_ENABLED: true,
   },
 ) =>
@@ -113,9 +117,9 @@ const analyticsLayerWith = (
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
-          ...telemetryEnv,
           T3CODE_TELEMETRY_KEY: "phc_test_key",
           T3CODE_TELEMETRY_HOST: "http://localhost",
+          ...telemetryEnv,
         }),
       ),
     ),
@@ -170,6 +174,18 @@ const sendFor = (
   });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService test", (it) => {
+  it.effect.each(["T3CODE_TELEMETRY_HOST", "T3CODE_TELEMETRY_KEY"])(
+    "sends nothing without %s",
+    (key) =>
+      Effect.gen(function* () {
+        const batches = yield* sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {
+          T3CODE_TELEMETRY_ENABLED: true,
+          [key]: "",
+        });
+        assert.deepEqual(batches, []);
+      }),
+  );
+
   it.effect.each([true, false])("refreshes the cached desktop telemetry setting %s", (cached) =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {

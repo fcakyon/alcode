@@ -8,6 +8,8 @@ import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-all
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
+  // The Connect workflow runs this standalone npm app with its own jsdom and React.
+  "infra/connect/web/**",
   "**/.t3/**",
   "**/node_modules/**",
   "**/dist/**",

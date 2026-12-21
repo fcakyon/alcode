@@ -104,8 +104,26 @@ export function resolveRelayTracingConfig() {
     : null;
 }
 
+/**
+ * Who signs people in to T3 Connect. A relay without a Clerk key is an Akyon relay, whose issuer
+ * (the relay origin) signs people in with a device code.
+ */
+export type CloudAuthProvider = "clerk" | "akyon";
+
+export function resolveCloudAuthProvider(
+  config = resolveCloudPublicConfig(),
+): CloudAuthProvider | null {
+  if (!config.relayUrl) return null;
+  if (!config.clerkPublishableKey) return "akyon";
+  return hasClerkConfig(config) ? "clerk" : null;
+}
+
 export function hasCloudPublicConfig(config = resolveCloudPublicConfig()): boolean {
-  if (!config.clerkPublishableKey || !config.clerkJwtTemplate || !config.relayUrl) {
+  return resolveCloudAuthProvider(config) !== null;
+}
+
+function hasClerkConfig(config: CloudPublicConfig): boolean {
+  if (!config.clerkPublishableKey || !config.clerkJwtTemplate) {
     return false;
   }
 

@@ -21,9 +21,7 @@ import * as ExternalLauncher from "../process/externalLauncher.ts";
 import * as CliTokenManager from "./CliTokenManager.ts";
 
 const TEST_ENV = {
-  T3CODE_CLERK_PUBLISHABLE_KEY: "pk_test_Y2xlcmsuZXhhbXBsZS50ZXN0JA==",
-  T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "oauth_client_test",
-  T3CODE_HOSTED_APP_URL: "https://hosted.example.test",
+  T3CODE_RELAY_URL: "https://connect.example.test",
 };
 
 interface RecordedTokenRequest {
@@ -118,7 +116,7 @@ const expiredStoredToken = new TextEncoder().encode(
 const layerSeededSecretStore = ServerSecretStore.layer.pipe(
   Layer.tap((context) =>
     Context.get(context, ServerSecretStore.ServerSecretStore).set(
-      "cloud-cli-oauth-token",
+      "akyon-cli-oauth-token",
       expiredStoredToken,
     ),
   ),
@@ -312,20 +310,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.equal(identity, "theo@example.test");
 
         const authorization = server.requests[0]!;
-        assert.equal(authorization.url, "https://clerk.example.test/oauth/device_authorization");
-        assert.equal(authorization.params.get("client_id"), "oauth_client_test");
+        assert.equal(authorization.url, "https://connect.example.test/oauth/device_authorization");
+        assert.equal(authorization.params.get("client_id"), "akyon-cli");
         assert.equal(authorization.params.get("scope"), "openid profile email offline_access");
 
         const polls = tokenRequests(server.requests);
         assert.lengthOf(polls, 2);
         for (const poll of polls) {
-          assert.equal(poll.url, "https://clerk.example.test/oauth/token");
+          assert.equal(poll.url, "https://connect.example.test/oauth/token");
           assert.equal(
             poll.params.get("grant_type"),
             "urn:ietf:params:oauth:grant-type:device_code",
           );
           assert.equal(poll.params.get("device_code"), "device-code-1");
-          assert.equal(poll.params.get("client_id"), "oauth_client_test");
+          assert.equal(poll.params.get("client_id"), "akyon-cli");
         }
       }),
     );

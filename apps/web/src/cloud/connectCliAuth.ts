@@ -1,5 +1,5 @@
 import {
-  buildConnectClerkAuthorizeUrl,
+  buildConnectOAuthAuthorizeUrl,
   connectLoopbackRedirectUri,
   CONNECT_OAUTH_SCOPES,
   type ConnectAuthorizeRequest,
@@ -29,7 +29,7 @@ export function buildConnectCliClerkAuthorizeUrl(request: ConnectAuthorizeReques
   if (!clerkPublishableKey || !clientId) {
     return null;
   }
-  return buildConnectClerkAuthorizeUrl({
+  return buildConnectOAuthAuthorizeUrl({
     authorizationEndpoint: `${clerkFrontendApiUrlFromPublishableKey(clerkPublishableKey)}/oauth/authorize`,
     clientId,
     redirectUri: connectLoopbackRedirectUri(request.loopbackPort),

@@ -13,7 +13,7 @@ import { sendUpstream, TUNNEL_OFFLINE_STATUS } from "./upstream.ts";
 const UNREACHABLE_STATUSES = new Set([502, 503, 504, TUNNEL_OFFLINE_STATUS]);
 /** Retry queue-full (429) and handling failures (500); the environment deduplicates delivery ids. */
 const BUSY_STATUSES = new Set([429, 500]);
-const RUN_FAILURE_RETRY_MS = 60_000;
+export const RUN_FAILURE_RETRY_MS = 60_000;
 
 type Call<A> = Effect.Effect<A, never, Alchemy.RuntimeContext>;
 
@@ -34,11 +34,11 @@ const withInboxSpan =
       Effect.withSpan(name, { root: true, attributes: { "relay.hook.endpoint_key": inboxId } }),
     );
 
-const deliver = (baseUrl: string, hook: HookInboxStore.HeldHook) =>
+export const deliverHeldHook = (baseUrl: string, hook: HookInboxStore.HeldHook) =>
   sendUpstream(baseUrl, hook).pipe(
     Effect.result,
     Effect.map((result) => {
-      // Timeouts may have executed; retries reuse delivery IDs for environment deduplication.
+      // Timeouts may have executed. Retries reuse delivery IDs for environment deduplication.
       if (Result.isFailure(result)) {
         return { outcome: "unreachable" as const, reason: result.failure._tag };
       }
@@ -68,8 +68,10 @@ const deliver = (baseUrl: string, hook: HookInboxStore.HeldHook) =>
           }),
     ),
     Effect.map(({ outcome }) => outcome),
-    Effect.provide(FetchHttpClient.layer),
   );
+
+const deliver = (baseUrl: string, hook: HookInboxStore.HeldHook) =>
+  deliverHeldHook(baseUrl, hook).pipe(Effect.provide(FetchHttpClient.layer));
 
 export const layer = HookInboxObject.make(
   Effect.gen(function* () {

@@ -1,0 +1,143 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  PBOAuthError,
+  type DeviceAuthorization,
+  type DeviceConsentClient,
+} from "pocketbase-auth/oauth";
+import { StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DeviceApproval, normalizeUserCode } from "./ActivatePage";
+
+const REQUEST: DeviceAuthorization = {
+  request_id: "req_1",
+  expected_user_id: "user_1",
+  client_id: "akyon-cli",
+  client_name: "Akyon Connect Command line",
+  resource: "https://connect.akyonlabs.com/connect",
+  scopes: ["openid", "email"],
+  scope_details: [{ name: "openid", title: "Identify your account" }],
+};
+
+const fakeClient = (overrides: Partial<DeviceConsentClient> = {}): DeviceConsentClient => ({
+  previewDevice: vi.fn().mockResolvedValue(REQUEST),
+  decideDevice: vi.fn().mockResolvedValue(undefined),
+  ...overrides,
+});
+
+const renderApproval = (client: DeviceConsentClient, code: string) =>
+  render(
+    <DeviceApproval
+      client={client}
+      account="ada@example.com"
+      code={code}
+      onCodeChange={() => {}}
+      onSwitchAccount={() => {}}
+    />,
+  );
+
+afterEach(cleanup);
+
+describe("normalizeUserCode", () => {
+  it("keeps ten uppercase letters and digits from pasted or linked codes", () => {
+    expect(normalizeUserCode(" abcde-fghij ")).toBe("ABCDEFGHIJ");
+    expect(normalizeUserCode("ABCDE-FGHIJ-XYZ")).toBe("ABCDEFGHIJ");
+  });
+});
+
+describe("DeviceApproval", () => {
+  it("previews a linked code but approves only after explicit confirmation", async () => {
+    const client = fakeClient();
+    renderApproval(client, "ABCDEFGHIJ");
+
+    expect(await screen.findByText("Akyon Connect Command line")).toBeTruthy();
+    expect(client.previewDevice).toHaveBeenCalledWith("ABCDEFGHIJ");
+    expect(screen.getByText("Identify your account")).toBeTruthy();
+
+    const approve = screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    fireEvent.click(approve);
+    expect(client.decideDevice).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(approve);
+    expect(await screen.findByText("Device connected")).toBeTruthy();
+    expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", REQUEST, "approve");
+  });
+
+  it("lets a person deny without confirming", async () => {
+    const client = fakeClient();
+    renderApproval(client, "ABCDEFGHIJ");
+    fireEvent.click(await screen.findByRole("button", { name: "Deny" }));
+    expect(await screen.findByText("Request denied")).toBeTruthy();
+    expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", REQUEST, "deny");
+  });
+
+  it("returns to code entry with the reason when the code is unknown or expired", async () => {
+    const client = fakeClient({
+      previewDevice: vi
+        .fn()
+        .mockRejectedValue(new PBOAuthError("unknown", { code: "invalid_request" })),
+    });
+    renderApproval(client, "ABCDEFGHIJ");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/invalid or has expired/);
+    expect(screen.getByLabelText("Device code")).toBeTruthy();
+
+    vi.mocked(client.previewDevice).mockResolvedValue(REQUEST);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Akyon Connect Command line")).toBeTruthy();
+    expect(client.previewDevice).toHaveBeenCalledTimes(2);
+  });
+
+  it("looks a linked code up once under StrictMode", async () => {
+    const client = fakeClient();
+    render(
+      <StrictMode>
+        <DeviceApproval
+          client={client}
+          account="ada@example.com"
+          code="ABCDEFGHIJ"
+          onCodeChange={() => {}}
+          onSwitchAccount={() => {}}
+        />
+      </StrictMode>,
+    );
+    expect(await screen.findByText("Akyon Connect Command line")).toBeTruthy();
+    expect(client.previewDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a lookup that finishes after the account changed", async () => {
+    let resolveFirst = (_: DeviceAuthorization) => {};
+    const first = fakeClient({
+      previewDevice: vi.fn(
+        () => new Promise<DeviceAuthorization>((resolve) => (resolveFirst = resolve)),
+      ),
+    });
+    const second = fakeClient({
+      previewDevice: vi.fn().mockResolvedValue({ ...REQUEST, client_name: "Second device" }),
+    });
+    const approval = (client: DeviceConsentClient, account: string) => (
+      <DeviceApproval
+        key={account}
+        client={client}
+        account={account}
+        code="ABCDEFGHIJ"
+        onCodeChange={() => {}}
+        onSwitchAccount={() => {}}
+      />
+    );
+    const { rerender } = render(approval(first, "ada@example.com"));
+    rerender(approval(second, "grace@example.com"));
+    expect(await screen.findByText("Second device")).toBeTruthy();
+    await act(async () => resolveFirst(REQUEST));
+    expect(screen.queryByText("Akyon Connect Command line")).toBeNull();
+  });
+
+  it("asks for the code without looking anything up when none was linked", () => {
+    const client = fakeClient();
+    renderApproval(client, "");
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(client.previewDevice).not.toHaveBeenCalled();
+  });
+});

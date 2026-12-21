@@ -4,6 +4,11 @@ import { msg, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { akyonAccountPageAtom } from "../../cloud/akyonAuth";
+import { useCloudAuth } from "../../cloud/cloudAuth";
+import { resolveCloudAuthProvider } from "../../cloud/publicConfig";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+
 import { MobileClientsUserProfilePage } from "./MobileClientsUserProfilePage";
 import { T3ChatUserProfilePage } from "./T3ChatUserProfilePage";
 import { T3ConnectUserProfilePage } from "./T3ConnectUserProfilePage";
@@ -33,11 +38,21 @@ export type T3ConnectAccountPageUrl = (typeof T3_CONNECT_ACCOUNT_PAGES)[number][
 
 type PortalTargets = Readonly<Record<string, HTMLDivElement | undefined>>;
 
-/** Keep portals rendered while the modal can open; Clerk owns the custom-page DOM nodes. */
-export function useT3ConnectAccountPage(): {
+interface T3ConnectAccountPage {
   readonly open: ((page?: T3ConnectAccountPageUrl) => void) | null;
   readonly portals: ReactNode;
-} {
+}
+
+/** The Akyon shell renders these pages in its own account dialog. */
+function useAkyonAccountPage(): T3ConnectAccountPage {
+  const { isSignedIn } = useCloudAuth();
+  const open = (page: T3ConnectAccountPageUrl = "t3-connect") =>
+    appAtomRegistry.set(akyonAccountPageAtom, page);
+  return { open: isSignedIn ? open : null, portals: null };
+}
+
+/** Keep portals rendered while the modal can open; Clerk owns the custom-page DOM nodes. */
+function useClerkAccountPage(): T3ConnectAccountPage {
   const clerk = useClerk();
   const { isSignedIn } = useAuth();
   const m = useMessages();
@@ -70,3 +85,7 @@ export function useT3ConnectAccountPage(): {
 
   return { open: isSignedIn ? open : null, portals };
 }
+
+// The sign-in provider is fixed for the life of the page, so every render calls the same hook.
+export const useT3ConnectAccountPage =
+  resolveCloudAuthProvider() === "akyon" ? useAkyonAccountPage : useClerkAccountPage;

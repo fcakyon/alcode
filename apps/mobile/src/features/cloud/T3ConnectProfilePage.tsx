@@ -20,6 +20,8 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { relayEnvironmentDiscovery } from "../../state/relay";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { akyonIssuer, signOutOfAkyon, useAkyonAccount } from "./akyonAccount";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { HostRequestsSection } from "./HostRequestsSection";
 import {
@@ -176,6 +178,7 @@ Trace ID: ${{ traceId }}`
         />
       }
     >
+      <AccountSection />
       <HostRequestsSection />
       <ClerkSectionHeader>{gt`Registered servers`}</ClerkSectionHeader>
 
@@ -257,6 +260,55 @@ Trace ID: ${{ traceId }}`
   );
 }
 
+/** Who is signed in, where the account is managed, and the way out. */
+function AccountSection() {
+  const gt = useGT();
+  const { user } = useAkyonAccount();
+  const [signingOut, setSigningOut] = useState(false);
+  const issuer = akyonIssuer;
+  if (user === null) return null;
+
+  const signOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOutOfAkyon();
+    } catch (error) {
+      setSigningOut(false);
+      Dialog.alert(
+        gt`Could not sign out`,
+        error instanceof Error ? error.message : gt`Try again in a moment.`,
+      );
+    }
+  };
+
+  return (
+    <>
+      <ClerkSectionHeader>{gt`Account`}</ClerkSectionHeader>
+      <ClerkRow title={user.name || user.email} subtitle={user.email} />
+      {issuer ? (
+        <ClerkButtonRow
+          label={gt`Manage account`}
+          onPress={() => void tryOpenExternalUrl(issuer, "external-link")}
+        />
+      ) : null}
+      <ClerkButtonRow
+        label={signingOut ? gt`Signing out…` : gt`Sign out`}
+        destructive
+        disabled={signingOut}
+        onPress={() =>
+          Dialog.confirm({
+            title: gt`Sign out?`,
+            message: gt`This device stops reaching servers through ${{ product: "Akyon Connect" }} and stops getting its notifications. Local connections stay.`,
+            confirmText: gt`Sign out`,
+            destructive: true,
+            onConfirm: () => void signOut(),
+          })
+        }
+      />
+    </>
+  );
+}
+
 function ClerkSectionHeader(props: { readonly children: string }) {
   return (
     <Text className="min-h-4 border-b border-clerk-border px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted uppercase">
@@ -288,14 +340,28 @@ function ClerkRow(props: {
   );
 }
 
-function ClerkButtonRow(props: { readonly label: string; readonly onPress: () => void }) {
+function ClerkButtonRow(props: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly destructive?: boolean;
+  readonly disabled?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={props.disabled}
       onPress={props.onPress}
-      className="border-b border-clerk-border px-6 py-4 active:opacity-60"
+      className="border-b border-clerk-border px-6 py-4 active:opacity-60 disabled:opacity-50"
     >
-      <Text className="text-base font-semibold text-clerk-foreground">{props.label}</Text>
+      <Text
+        className={
+          props.destructive
+            ? "text-base font-semibold text-danger-foreground"
+            : "text-base font-semibold text-clerk-foreground"
+        }
+      >
+        {props.label}
+      </Text>
     </Pressable>
   );
 }

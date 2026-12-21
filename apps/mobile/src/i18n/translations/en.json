@@ -3088,6 +3088,12 @@
   "531e92cd18322177": "Deregistering…",
   "ccea560ea29dcb76": "Registered servers",
   "42ab8bd084473b95": "Connections on this device are managed in Settings.",
+  "3d66f1248f10fb50": [
+    "This device stops reaching servers through ",
+    ["product"],
+    " and stops getting its notifications. Local connections stay."
+  ],
+  "1938bd55c89b26c4": "Could not sign out",
   "a7a73f7a39f6790a": "One line",
   "68a4c492229c25be": "Wrap to two lines",
   "410063bc7b926619": "Icon and name",
@@ -10395,6 +10401,13 @@
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Edit scheduled task",
   "fc4d22d805be5987": "Account",
+  "7358fc924eb75c35": "Manage account",
+  "197cea22cd1da496": "Signing out…",
+  "5c0bb05e28929f67": "Sign-in did not finish.",
+  "d4e22ebceb626ed8": "Reach your servers from anywhere and get notified when agents need you.",
+  "fcc057cf30e1fbc2": "Check that your browser shows this code",
+  "48a7c8a6d425be03": "Open browser again",
+  "dec2737db6ff338b": "Continue in browser",
   "62a91d7d9601d676": "UI components",
   "2fbd421139ce3c29": "Go back",
   "515074fe681f38bb": "Return home",
@@ -11085,6 +11098,8 @@
       "t": "s"
     }
   },
+  "09f5a8ebd4e3e7a3": "Reach your servers from anywhere and get notified when agents need you.",
+  "a78c745bd3f85c75": "Check that your browser shows this code",
   "bb42e5259b4a0da4": "Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.",
   "303f9e0e53a6ce33": ["Actions for ", ["environment"]],
   "380ac33a4ff9f22e": "Loading environments",

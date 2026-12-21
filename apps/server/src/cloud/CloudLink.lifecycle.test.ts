@@ -152,7 +152,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
       const layerSecrets = Layer.effect(
         ServerSecretStore.ServerSecretStore,
         harness.store
-          .set("cloud-cli-oauth-token", new TextEncoder().encode(JSON.stringify(cliToken)))
+          .set("akyon-cli-oauth-token", new TextEncoder().encode(JSON.stringify(cliToken)))
           .pipe(Effect.as(harness.store)),
       );
       const layerManagedPolicy = ManagedPolicy.layerTest();

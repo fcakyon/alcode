@@ -14,31 +14,36 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { RelayClientEnvironmentRecord, RelayHostRequest } from "@t3tools/contracts/relay";
+import { T3UIKit } from "app-t3uikit";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { type ReactNode, useRef, useState } from "react";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
-import { copyText } from "../../platform/native.ts";
+import { RELAY_URL } from "../../cloud/config.ts";
+import { copyText, openUrl, t3Platform } from "../../platform/native.ts";
 import { relativeTime } from "../home/threadRowStatus.ts";
 import { useNowMinuteMs } from "../usage/UsageLimits.tsx";
 import {
+  cloudAccountAtom,
   decideManagedRelayHostRequestCommand,
   deregisterRelayEnvironment,
   useManagedRelayHostRequests,
   managedRelayQueries,
-  presentCloudAccount,
   relayEnvironmentDiscovery,
+  signInToConnect,
+  signOutOfConnect,
 } from "../../state/cloud.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { requestConnectOnboarding } from "./connectOnboarding.ts";
-import { chooseOption, confirmAlert, showAlert } from "../../ui/uikit.ts";
+import { chooseOption, confirmAlert, impactHaptic, showAlert } from "../../ui/uikit.ts";
 
 const linkedAtFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -76,10 +81,11 @@ function useManagedRelayEnvironments() {
   };
 }
 
-export const accountSheetOpenAtom = Atom.make(false).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("nitro:t3-connect:account-sheet-open"),
-);
+/** The open account sheet: whether it opened signed in, fixed so signing in or out closes it. */
+export const accountSheetOpenAtom = Atom.make<{
+  readonly session: number;
+  readonly signedIn: boolean;
+} | null>(null).pipe(Atom.keepAlive, Atom.withLabel("nitro:t3-connect:account-sheet-open"));
 
 /** apps/mobile's HostRequestsSection. Mounted only while the sheet is open, since it polls. */
 function HostRequestRows() {
@@ -139,15 +145,7 @@ function HostRequestRows() {
 
   return (
     <View key="host-requests">
-      <Text
-        fontSize={12}
-        fontWeight="medium"
-        color={theme.clerkForegroundMuted}
-        layout={{ paddingLeft: 24, paddingRight: 24, paddingTop: 32, paddingBottom: 16 }}
-      >
-        {m(msg("Machines waiting to join")).toLocaleUpperCase()}
-      </Text>
-      <View layout={{ height: 1 }} style={{ background: theme.clerkBorder }} />
+      <ClerkSectionHeader>{m(msg("Machines waiting to join"))}</ClerkSectionHeader>
       {requests.error !== null ? (
         <ClerkCell key="host-requests-error">
           <View layout={{ flex: 1 }}>{muted("error", requests.error, theme.danger)}</View>
@@ -226,12 +224,11 @@ function HostRequestRows() {
   );
 }
 
-/** apps/mobile's T3ConnectProfilePage: the account's registered servers, inside Clerk's profile. */
+/** apps/mobile's T3ConnectProfilePage: the account, its machine requests and registered servers. */
 function T3ConnectProfilePage() {
   const theme = useTheme();
   const m = useMessages();
   const environmentsState = useManagedRelayEnvironments();
-  const sheetOpen = useAtomValue(accountSheetOpenAtom);
   const [deregisteringId, setDeregisteringId] = useState<EnvironmentId | null>(null);
   const pending = useRef(false);
   // Hide cached rows by linkedAt until refresh; re-linking changes linkedAt and restores them.
@@ -325,13 +322,11 @@ Trace ID: ${{ traceId }}`)
     );
     if (errorTraceId !== null) {
       rows.push(
-        <Pressable key="trace" onPress={() => copyText(errorTraceId)}>
-          <ClerkCell>
-            <Text fontSize={16} fontWeight="semibold" color={theme.clerkForeground}>
-              {m(msg("Copy trace ID"))}
-            </Text>
-          </ClerkCell>
-        </Pressable>,
+        <ClerkButtonRow
+          key="trace"
+          label={m(msg("Copy trace ID"))}
+          onPress={() => copyText(errorTraceId)}
+        />,
       );
     }
   } else if (initialLoad) {
@@ -394,18 +389,9 @@ Trace ID: ${{ traceId }}`)
         },
       }}
     >
-      {sheetOpen ? <HostRequestRows key="host-requests" /> : null}
-      <View key="header">
-        <Text
-          fontSize={12}
-          fontWeight="medium"
-          color={theme.clerkForegroundMuted}
-          layout={{ paddingLeft: 24, paddingRight: 24, paddingTop: 32, paddingBottom: 16 }}
-        >
-          {m(msg("Registered servers")).toLocaleUpperCase()}
-        </Text>
-        <View layout={{ height: 1 }} style={{ background: theme.clerkBorder }} />
-      </View>
+      <AccountRows key="account" />
+      <HostRequestRows key="host-requests" />
+      <ClerkSectionHeader key="header">{m(msg("Registered servers"))}</ClerkSectionHeader>
       {rows}
       <Text
         key="footer"
@@ -418,6 +404,208 @@ Trace ID: ${{ traceId }}`)
         {m(msg("Connections on this device are managed in Settings."))}
       </Text>
     </ScrollPage>
+  );
+}
+
+/** Who is signed in, where the account is managed, and the way out. */
+function AccountRows() {
+  const m = useMessages();
+  const account = useAtomValue(cloudAccountAtom);
+  const [signingOut, setSigningOut] = useState(false);
+  if (account === null) return null;
+
+  const signOut = async () => {
+    const confirmed = await confirmAlert({
+      title: mNow(msg("Sign out?")),
+      message: mNow(
+        msg`This device stops reaching servers through ${{ product: "Akyon Connect" }} and stops getting its notifications. Local connections stay.`,
+      ),
+      confirmTitle: mNow(msg("Sign out")),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setSigningOut(true);
+    try {
+      await signOutOfConnect();
+      uikit().dismissSheet();
+    } catch (cause) {
+      await showAlert(
+        mNow(msg("Could not sign out")),
+        cause instanceof Error ? cause.message : mNow(msg("Try again in a moment.")),
+        [{ title: mNow(msg("OK")), style: "cancel" }],
+      );
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  return (
+    <View>
+      <ClerkSectionHeader>{m(msg("Account"))}</ClerkSectionHeader>
+      <ClerkRow title={account.name || (account.email ?? "")} subtitle={account.email ?? ""} />
+      <ClerkButtonRow label={m(msg("Manage account"))} onPress={() => openUrl(RELAY_URL)} />
+      <ClerkButtonRow
+        label={signingOut ? m(msg("Signing out…")) : m(msg("Sign out"))}
+        destructive
+        disabled={signingOut}
+        onPress={() => void signOut()}
+      />
+    </View>
+  );
+}
+
+type SignInState =
+  | { readonly _tag: "Idle" }
+  | { readonly _tag: "Starting" }
+  | { readonly _tag: "Waiting"; readonly url: string; readonly code: string }
+  | { readonly _tag: "Failed"; readonly message: string };
+
+let signInAttempt: AbortController | undefined;
+
+/** apps/mobile's device sign-in: the system browser approves the code shown here. */
+function SignIn() {
+  const theme = useTheme();
+  const typography = useAppearanceTypography();
+  const m = useMessages();
+  const [state, setState] = useState<SignInState>({ _tag: "Idle" });
+
+  const start = async () => {
+    signInAttempt?.abort();
+    const controller = new AbortController();
+    signInAttempt = controller;
+    setState({ _tag: "Starting" });
+    try {
+      await signInToConnect(async (url, code) => {
+        setState({ _tag: "Waiting", url, code });
+        await t3Platform().openURL(url);
+      }, controller.signal);
+      impactHaptic();
+      uikit().dismissSheet();
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setState({
+        _tag: "Failed",
+        message: cause instanceof Error ? cause.message : mNow(msg("Sign-in did not finish.")),
+      });
+    }
+  };
+  const cancel = () => {
+    signInAttempt?.abort();
+    setState({ _tag: "Idle" });
+  };
+
+  return (
+    <ScrollPage
+      gap={20}
+      paddingTop={32}
+      paddingBottom={32}
+      paddingHorizontal={24}
+      background={theme.clerkPage}
+    >
+      <View key="intro" layout={{ gap: 8 }}>
+        <Text fontSize={24} fontWeight="semibold" color={theme.clerkForeground} numberOfLines={0}>
+          {m(msg`Sign in to ${{ product: "Akyon Connect" }}`)}
+        </Text>
+        <Text fontSize={16} lineHeight={22} color={theme.clerkForegroundMuted} numberOfLines={0}>
+          {m(msg("Reach your servers from anywhere and get notified when agents need you."))}
+        </Text>
+      </View>
+      {state._tag === "Waiting" ? (
+        <>
+          <View
+            key="code"
+            layout={{
+              alignItems: "center",
+              gap: 8,
+              paddingTop: 20,
+              paddingBottom: 20,
+              paddingLeft: 16,
+              paddingRight: 16,
+            }}
+            style={{ cornerRadius: 16, borderColor: theme.clerkBorder }}
+          >
+            <Text fontSize={14} color={theme.clerkForegroundMuted}>
+              {m(msg("Check that your browser shows this code"))}
+            </Text>
+            <Text
+              fontSize={30}
+              fontWeight="semibold"
+              color={theme.clerkForeground}
+              {...(typography.monoFont === undefined ? {} : { font: typography.monoFont })}
+            >
+              {state.code}
+            </Text>
+          </View>
+          <Button
+            key="reopen"
+            label={m(msg("Open browser again"))}
+            icon="globe"
+            fullWidth
+            onPress={() => openUrl(state.url)}
+          />
+          <Button key="cancel" label={m(msg("Cancel"))} tone="text" fullWidth onPress={cancel} />
+        </>
+      ) : (
+        <>
+          {state._tag === "Failed" ? (
+            <Text key="error" fontSize={14} color={theme.danger} numberOfLines={0}>
+              {state.message}
+            </Text>
+          ) : null}
+          <Button
+            key="start"
+            label={state._tag === "Failed" ? m(msg("Try again")) : m(msg("Continue in browser"))}
+            tone="primary"
+            fullWidth
+            disabled={state._tag === "Starting"}
+            onPress={() => void start()}
+          />
+        </>
+      )}
+    </ScrollPage>
+  );
+}
+
+function ClerkSectionHeader(props: { readonly children: string }) {
+  const theme = useTheme();
+  return (
+    <View>
+      <Text
+        fontSize={12}
+        fontWeight="medium"
+        color={theme.clerkForegroundMuted}
+        layout={{ paddingLeft: 24, paddingRight: 24, paddingTop: 32, paddingBottom: 16 }}
+      >
+        {props.children.toLocaleUpperCase()}
+      </Text>
+      <View layout={{ height: 1 }} style={{ background: theme.clerkBorder }} />
+    </View>
+  );
+}
+
+function ClerkButtonRow(props: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly destructive?: boolean;
+  readonly disabled?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={props.onPress}
+      disabled={props.disabled === true}
+      style={{ opacity: props.disabled === true ? 0.5 : 1 }}
+    >
+      <ClerkCell>
+        <Text
+          fontSize={16}
+          fontWeight="semibold"
+          color={props.destructive === true ? theme.danger : theme.clerkForeground}
+        >
+          {props.label}
+        </Text>
+      </ClerkCell>
+    </Pressable>
   );
 }
 
@@ -464,17 +652,33 @@ function ClerkRow(props: {
   );
 }
 
-let connectPage: ViewController | undefined;
+let sheet: ViewController | undefined;
+let native: T3UIKit | undefined;
+let sessions = 0;
+const uikit = () => (native ??= new T3UIKit());
 
-/** Opens apps/mobile's T3 Account sheet. The T3 Connect page's React root is made once and reused. */
+function AccountSheet() {
+  const open = useAtomValue(accountSheetOpenAtom);
+  if (open === null) return null;
+  return open.signedIn ? (
+    <T3ConnectProfilePage key={open.session} />
+  ) : (
+    <SignIn key={open.session} />
+  );
+}
+
+/**
+ * apps/mobile's T3 Account sheet: device sign-in while signed out, else the account and its
+ * servers. Its React root is made once and reused. Signing in or out closes it.
+ */
 export function openAccount(): void {
-  if (connectPage === undefined) {
-    connectPage = new ViewController();
+  if (sheet === undefined) {
+    sheet = new ViewController();
     renderRoot(
       <RegistryContext.Provider value={appAtomRegistry}>
-        <T3ConnectProfilePage />
+        <AccountSheet />
       </RegistryContext.Provider>,
-      connectPage,
+      sheet,
     );
   }
   const accountId = appAtomRegistry.get(managedRelaySessionAtom)?.accountId ?? null;
@@ -482,16 +686,20 @@ export function openAccount(): void {
     managedRelayQueries.refreshHostRequests(appAtomRegistry, accountId);
     managedRelayQueries.refreshEnvironments(appAtomRegistry, accountId);
   }
-  appAtomRegistry.set(accountSheetOpenAtom, true);
-  void presentCloudAccount(
-    connectPage,
-    (signedInAccountId) => {
-      void requestConnectOnboarding(signedInAccountId).catch(() => undefined);
-    },
+  const before = appAtomRegistry.get(cloudAccountAtom)?.userId ?? null;
+  appAtomRegistry.set(accountSheetOpenAtom, { session: ++sessions, signedIn: before !== null });
+  uikit().presentSheet(
+    sheet,
+    mNow(msg("T3 Account")),
+    "",
+    () => {},
     () => {
-      appAtomRegistry.set(accountSheetOpenAtom, false);
+      signInAttempt?.abort();
+      appAtomRegistry.set(accountSheetOpenAtom, null);
+      const after = appAtomRegistry.get(cloudAccountAtom)?.userId ?? null;
+      if (after !== null && after !== before) {
+        void requestConnectOnboarding(after).catch(() => undefined);
+      }
     },
-  ).catch(() => {
-    appAtomRegistry.set(accountSheetOpenAtom, false);
-  });
+  );
 }

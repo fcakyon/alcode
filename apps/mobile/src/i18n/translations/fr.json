@@ -3151,6 +3151,12 @@
   "531e92cd18322177": "Désinscription…",
   "ccea560ea29dcb76": "Serveurs inscrits",
   "42ab8bd084473b95": "Les connexions de cet appareil sont gérées dans les Paramètres.",
+  "3d66f1248f10fb50": [
+    "Cet appareil n'accède plus aux serveurs via ",
+    ["product"],
+    " et ne reçoit plus ses notifications. Les connexions locales restent."
+  ],
+  "1938bd55c89b26c4": "Impossible de se déconnecter",
   "a7a73f7a39f6790a": "One line",
   "68a4c492229c25be": "Wrap to two lines",
   "410063bc7b926619": "Icône et nom",
@@ -10626,6 +10632,13 @@
   "16da8b4d8924a6a2": "Discussion",
   "e16a5f04ad34bea6": "Modifier la tâche planifiée",
   "fc4d22d805be5987": "Compte",
+  "7358fc924eb75c35": "Gérer le compte",
+  "197cea22cd1da496": "Déconnexion…",
+  "5c0bb05e28929f67": "La connexion n'a pas abouti.",
+  "d4e22ebceb626ed8": "Accédez à vos serveurs depuis n'importe où et soyez averti quand les agents ont besoin de vous.",
+  "fcc057cf30e1fbc2": "Vérifiez que votre navigateur affiche ce code",
+  "48a7c8a6d425be03": "Rouvrir le navigateur",
+  "dec2737db6ff338b": "Continuer dans le navigateur",
   "62a91d7d9601d676": "Composants d’interface",
   "2fbd421139ce3c29": "Revenir en arrière",
   "515074fe681f38bb": "Retour à l’accueil",
@@ -11338,6 +11351,8 @@
       "t": "s"
     }
   },
+  "09f5a8ebd4e3e7a3": "Accédez à vos serveurs depuis n'importe où et soyez averti quand les agents ont besoin de vous.",
+  "a78c745bd3f85c75": "Vérifiez que votre navigateur affiche ce code",
   "bb42e5259b4a0da4": "Aide l’équipe T3 Code à résoudre les problèmes de connexion. Les traces contiennent des durées, des types d’erreur, un identifiant de cette session de l’app et la version de l’app, jamais vos fils, prompts ni votre code. Modifiable dans Réglages > À propos de T3 Code > Diagnostic.",
   "303f9e0e53a6ce33": ["Actions pour ", ["environment"]],
   "380ac33a4ff9f22e": "Chargement des environnements",

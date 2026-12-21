@@ -497,7 +497,7 @@ export async function updateLiveActivityRegistrationPreference(enabled: boolean)
   }
 }
 
-/** Reads a fresh Clerk relay token from the active T3 Connect session, or null when signed out. */
+/** Reads a fresh relay token from the active Akyon Connect session, or null when signed out. */
 export async function readPushSessionClerkToken(): Promise<string | null> {
   if (session === null) return null;
   return session.readClerkToken().catch(() => null);

@@ -3134,6 +3134,12 @@
   "531e92cd18322177": "Dando de baja…",
   "ccea560ea29dcb76": "Servidores registrados",
   "42ab8bd084473b95": "Las conexiones de este dispositivo se gestionan en Ajustes.",
+  "3d66f1248f10fb50": [
+    "Este dispositivo deja de acceder a los servidores a través de ",
+    ["product"],
+    " y de recibir sus notificaciones. Las conexiones locales se mantienen."
+  ],
+  "1938bd55c89b26c4": "No se pudo cerrar sesión",
   "a7a73f7a39f6790a": "Una línea",
   "68a4c492229c25be": "Ajustar a dos líneas",
   "410063bc7b926619": "Icono y nombre",
@@ -10581,6 +10587,13 @@
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Editar tarea programada",
   "fc4d22d805be5987": "Cuenta",
+  "7358fc924eb75c35": "Gestionar cuenta",
+  "197cea22cd1da496": "Cerrando sesión…",
+  "5c0bb05e28929f67": "El inicio de sesión no terminó.",
+  "d4e22ebceb626ed8": "Accede a tus servidores desde cualquier lugar y recibe avisos cuando los agentes te necesiten.",
+  "fcc057cf30e1fbc2": "Comprueba que tu navegador muestra este código",
+  "48a7c8a6d425be03": "Abrir el navegador de nuevo",
+  "dec2737db6ff338b": "Continuar en el navegador",
   "62a91d7d9601d676": "Componentes de la interfaz",
   "2fbd421139ce3c29": "Atrás",
   "515074fe681f38bb": "Volver al inicio",
@@ -11287,6 +11300,8 @@
       "t": "s"
     }
   },
+  "09f5a8ebd4e3e7a3": "Accede a tus servidores desde cualquier lugar y recibe avisos cuando los agentes te necesiten.",
+  "a78c745bd3f85c75": "Comprueba que tu navegador muestra este código",
   "bb42e5259b4a0da4": "Ayuda al equipo de T3 Code a solucionar problemas de conexión. Las trazas incluyen tiempos, tipos de error, un ID de esta sesión de la app y la versión de la app, nunca tus hilos, prompts ni código. Puedes cambiarlo en Ajustes > Acerca de T3 Code > Diagnóstico.",
   "303f9e0e53a6ce33": ["Acciones de ", ["environment"]],
   "380ac33a4ff9f22e": "Cargando entornos",

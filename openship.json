@@ -1,0 +1,195 @@
+{
+  "$schema": "https://openship.io/openship.schema.json",
+  "framework": "docker-compose",
+  "runtime": "docker",
+  "services": [
+    {
+      "name": "postgres",
+      "restart": "unless-stopped",
+      "exposed": false,
+      "image": "postgres:18-alpine",
+      "env": {
+        "POSTGRES_DB": "connect",
+        "POSTGRES_USER": "connect",
+        "POSTGRES_PASSWORD": {
+          "value": "",
+          "secret": true
+        }
+      },
+      "volumes": ["connect_pg:/var/lib/postgresql"],
+      "healthcheck": {
+        "test": ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "connect", "-d", "connect"],
+        "interval": "5s",
+        "timeout": "3s",
+        "retries": 12
+      }
+    },
+    {
+      "name": "auth",
+      "restart": "unless-stopped",
+      "exposed": false,
+      "build": "infra/connect/auth",
+      "dockerfile": "Dockerfile",
+      "volumes": ["connect_accounts:/data"],
+      "env": {
+        "PUBLIC_URL": "https://connect.akyonlabs.com",
+        "MAIL_FROM": "Akyon Connect <noreply@akyonlabs.com>",
+        "PBAUTH_EMAIL_AUTH": "true",
+        "PBAUTH_EMAIL_SIGNUP": "true",
+        "PBAUTH_OTP_LOGIN": "true",
+        "PBAUTH_VERIFICATION_MODE": "otp",
+        "PBAUTH_PASSWORD_RESET_MODE": "otp",
+        "PB_ADMIN_EMAIL": {
+          "value": "",
+          "secret": true
+        },
+        "PB_ADMIN_PASSWORD": {
+          "value": "",
+          "secret": true
+        },
+        "PB_ENCRYPTION_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "CONNECT_INTERNAL_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "SES_SMTP_USERNAME": {
+          "value": "",
+          "secret": true
+        },
+        "SES_SMTP_PASSWORD": {
+          "value": "",
+          "secret": true
+        },
+        "GOOGLE_CLIENT_ID": {
+          "value": "",
+          "secret": true
+        },
+        "GOOGLE_CLIENT_SECRET": {
+          "value": "",
+          "secret": true
+        },
+        "APPLE_CLIENT_ID": {
+          "value": "",
+          "secret": true
+        },
+        "APPLE_TEAM_ID": {
+          "value": "",
+          "secret": true
+        },
+        "APPLE_KEY_ID": {
+          "value": "",
+          "secret": true
+        },
+        "APPLE_PRIVATE_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "GITHUB_CLIENT_ID": {
+          "value": "",
+          "secret": true
+        },
+        "GITHUB_CLIENT_SECRET": {
+          "value": "",
+          "secret": true
+        }
+      },
+      "readiness": {
+        "enabled": true,
+        "path": "/api/health",
+        "port": 8090,
+        "onFailure": "fail"
+      }
+    },
+    {
+      "name": "relay",
+      "restart": "unless-stopped",
+      "exposed": false,
+      "build": ".",
+      "dockerfile": "infra/connect/relay.Dockerfile",
+      "dependsOn": ["postgres", "auth"],
+      "volumes": ["connect_hooks:/data"],
+      "env": {
+        "PUBLIC_URL": "https://connect.akyonlabs.com",
+        "PGHOST": "postgres",
+        "PGDATABASE": "connect",
+        "PGUSER": "connect",
+        "CONNECT_AUTH_URL": "http://auth:8090",
+        "TUNNEL_DOMAIN": "akyonlabs.com",
+        "APNS_ENABLED": "false",
+        "APNS_ENVIRONMENT": "production",
+        "APNS_BUNDLE_ID": "com.akyonlabs.nitrotrial",
+        "APNS_TEAM_ID": "UW39F529H5",
+        "PGPASSWORD": {
+          "value": "",
+          "secret": true
+        },
+        "CONNECT_INTERNAL_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "CLOUD_MINT_PRIVATE_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "CLOUD_MINT_PUBLIC_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "APNS_JOB_SECRET": {
+          "value": "",
+          "secret": true
+        },
+        "APNS_PRIVATE_KEY": {
+          "value": "",
+          "secret": true
+        },
+        "APNS_KEY_ID": {
+          "value": "",
+          "secret": true
+        },
+        "FCM_SERVICE_ACCOUNT": {
+          "value": "",
+          "secret": true
+        },
+        "CLOUDFLARE_API_TOKEN": {
+          "value": "",
+          "secret": true
+        },
+        "CLOUDFLARE_ACCOUNT_ID": {
+          "value": "",
+          "secret": true
+        },
+        "CLOUDFLARE_ZONE_ID": {
+          "value": "",
+          "secret": true
+        }
+      },
+      "readiness": {
+        "enabled": true,
+        "path": "/health",
+        "port": 8081,
+        "onFailure": "fail"
+      }
+    },
+    {
+      "name": "gateway",
+      "build": "infra/connect",
+      "dockerfile": "Dockerfile",
+      "restart": "unless-stopped",
+      "dependsOn": ["relay", "auth"],
+      "exposed": true,
+      "exposedPort": "8080",
+      "ports": ["8080"],
+      "domain": "connect.akyonlabs.com",
+      "readiness": {
+        "enabled": true,
+        "path": "/health",
+        "port": 8080,
+        "onFailure": "fail"
+      }
+    }
+  ]
+}

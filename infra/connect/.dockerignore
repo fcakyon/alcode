@@ -1,0 +1,6 @@
+*
+!Caddyfile
+!web
+web/node_modules
+web/dist
+web/.pbauth

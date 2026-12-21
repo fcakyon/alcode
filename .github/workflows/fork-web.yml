@@ -1,0 +1,50 @@
+name: Akyon hosted web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: akyon-hosted-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'fcakyon/t3code' && github.ref == 'refs/heads/nightly'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: akyon-web
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/web... --filter=@t3tools/scripts...
+      - name: Build the hosted client
+        env:
+          VITE_HOSTED_APP_CHANNEL: nightly
+          VITE_HOSTED_APP_URL: https://t3.akyonlabs.com
+          VITE_RELEASE_CHANNEL: nightly
+          T3CODE_WEB_SOURCEMAP: "0"
+        run: |
+          vp run --filter @t3tools/web build
+          test -s apps/web/dist/index.html
+          cp apps/web/dist/.well-known/apple-app-site-association.json apps/web/dist/.well-known/apple-app-site-association
+      - name: Publish static assets
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npm exec --yes --package=cf@1.2.0 -- cf deploy dist
+      - name: Verify the hosted application and Apple association
+        working-directory: apps/web
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://t3.akyonlabs.com/.well-known/apple-app-site-association | cmp - dist/.well-known/apple-app-site-association
+          curl --fail --silent --show-error --retry 5 --retry-all-errors -H 'Sec-Fetch-Mode: navigate' https://t3.akyonlabs.com/connect | cmp - dist/index.html

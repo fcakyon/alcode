@@ -185,7 +185,7 @@ const countFailure = Effect.gen(function* () {
   return rows[0]?.failures ?? 1;
 });
 
-const hasPending = Effect.gen(function* () {
+export const hasPending = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ readonly id: string }>`SELECT id FROM held_hooks LIMIT 1`;
   return rows.length > 0;

@@ -15,6 +15,14 @@ afterEach(() => {
 });
 
 describe("loadRepoEnv", () => {
+  it("uses the same fork relay across CLI, desktop, Expo and browser builds", () => {
+    const env = loadRepoEnv({ baseEnv: {}, repoRoot: makeTemporaryDirectory() });
+    expect(env.T3CODE_RELAY_URL).toBe("https://connect.akyonlabs.com");
+    expect(env.VITE_T3CODE_RELAY_URL).toBe(env.T3CODE_RELAY_URL);
+    expect(env.T3CODE_CLERK_PUBLISHABLE_KEY).toBeUndefined();
+    expect(env.EXPO_PUBLIC_CLERK_JWT_TEMPLATE).toBeUndefined();
+  });
+
   it("applies process, root local, and root precedence in that order", () => {
     const repoRoot = makeTemporaryDirectory();
     NodeFS.writeFileSync(

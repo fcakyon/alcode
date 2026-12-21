@@ -1,0 +1,62 @@
+name: Akyon Connect
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: akyon-connect-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'fcakyon/t3code' && github.ref == 'refs/heads/nightly'
+    runs-on: ubuntu-latest
+    environment: akyon-connect
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: infra/connect/web
+      - name: Check the standalone login app
+        working-directory: infra/connect/web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Deploy the selected nightly commit on OpenShip
+        env:
+          OPENSHIP_TOKEN: ${{ secrets.OPENSHIP_TOKEN }}
+          PROJECT_ID: ${{ vars.OPENSHIP_PROJECT_ID }}
+          ORGANIZATION_ID: ${{ vars.OPENSHIP_ORGANIZATION_ID }}
+        run: |
+          set -euo pipefail
+          : "${OPENSHIP_TOKEN:?}" "${PROJECT_ID:?}" "${ORGANIZATION_ID:?}"
+          api=https://app.akyonlabs.com/api/deployments
+          headers=(-H "Authorization: Bearer $OPENSHIP_TOKEN" -H "X-Organization-Id: $ORGANIZATION_ID" -H "X-Openship-Scope: fixed")
+          body=$(jq -nc '{projectId:env.PROJECT_ID,branch:"nightly",commitSha:env.GITHUB_SHA,environment:"production",forceAll:true}')
+          id=$(curl -fsS --max-time 60 "${headers[@]}" --json "$body" "$api" | jq -er '.data.deployment_id')
+          while true; do
+            deployment=$(curl -fsS --retry 3 --max-time 30 "${headers[@]}" "$api/$id")
+            status=$(jq -er '.data.status' <<<"$deployment")
+            echo "OpenShip deployment $id is $status"
+            case "$status" in
+              ready) break ;;
+              failed|error|cancelled|canceled|partial_failure|action_required|no_changes) exit 1 ;;
+            esac
+            sleep 10
+          done
+          curl -fsS --retry 3 "${headers[@]}" -G "$api" --data-urlencode "projectId=$PROJECT_ID" -d 'environment=production&perPage=10' |
+            jq -e --arg id "$id" 'any(.rows[]; .id == $id and .commitSha == env.GITHUB_SHA and .status == "ready" and .isActive == true)'
+      - name: Check public routing and the private boundary
+        run: |
+          set -euo pipefail
+          origin=https://connect.akyonlabs.com
+          curl -fsS --retry 5 --retry-all-errors "$origin/health" | jq -e '.service == "relay" and .ok'
+          curl -fsS --retry 5 --retry-all-errors "$origin/api/health" | jq -e '.code == 200'
+          curl -fsS "$origin/.well-known/oauth-authorization-server" |
+            jq -e --arg origin "$origin" '.issuer == $origin and .device_authorization_endpoint == ($origin + "/oauth/device_authorization")'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/internal/deletions")" = 404

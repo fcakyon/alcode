@@ -3108,6 +3108,12 @@
   "531e92cd18322177": "Avregistrerar…",
   "ccea560ea29dcb76": "Registrerade servrar",
   "42ab8bd084473b95": "Anslutningar på den här enheten hanteras i Inställningar.",
+  "3d66f1248f10fb50": [
+    "Den här enheten når inte längre servrar via ",
+    ["product"],
+    " och får inte längre aviseringar därifrån. Lokala anslutningar finns kvar."
+  ],
+  "1938bd55c89b26c4": "Det gick inte att logga ut",
   "a7a73f7a39f6790a": "One line",
   "68a4c492229c25be": "Wrap to two lines",
   "410063bc7b926619": "Ikon och namn",
@@ -10496,6 +10502,13 @@
   "16da8b4d8924a6a2": "Chatt",
   "e16a5f04ad34bea6": "Redigera schemalagd uppgift",
   "fc4d22d805be5987": "Konto",
+  "7358fc924eb75c35": "Hantera konto",
+  "197cea22cd1da496": "Loggar ut…",
+  "5c0bb05e28929f67": "Inloggningen slutfördes inte.",
+  "d4e22ebceb626ed8": "Nå dina servrar var du än är och få en avisering när agenter behöver dig.",
+  "fcc057cf30e1fbc2": "Kontrollera att webbläsaren visar den här koden",
+  "48a7c8a6d425be03": "Öppna webbläsaren igen",
+  "dec2737db6ff338b": "Fortsätt i webbläsaren",
   "62a91d7d9601d676": "UI-komponenter",
   "2fbd421139ce3c29": "Gå tillbaka",
   "515074fe681f38bb": "Gå till start",
@@ -11196,6 +11209,8 @@
       "t": "s"
     }
   },
+  "09f5a8ebd4e3e7a3": "Nå dina servrar var du än är och få en avisering när agenter behöver dig.",
+  "a78c745bd3f85c75": "Kontrollera att webbläsaren visar den här koden",
   "bb42e5259b4a0da4": "Hjälper T3 Code-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, prompter eller din kod. Du kan ändra det under Inställningar > Om T3 Code > Diagnostik.",
   "303f9e0e53a6ce33": ["Åtgärder för ", ["environment"]],
   "380ac33a4ff9f22e": "Läser in miljöer",

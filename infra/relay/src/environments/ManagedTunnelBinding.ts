@@ -4,7 +4,7 @@ import * as Binding from "alchemy/Binding";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-const makeClient = (auth: Cloudflare.Tunnel.TunnelAuth) => ({
+export const makeClient = (auth: Cloudflare.Tunnel.TunnelAuth) => ({
   ...Cloudflare.Tunnel.readWriteClient(auth),
   /**
    * Rotates the tunnel secret so its connectors cannot reconnect, then drops the

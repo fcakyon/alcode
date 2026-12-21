@@ -190,7 +190,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`sign in`,
             msg({ context: "settings search keyword" })`sign out`,
             msg({ context: "settings search keyword" })`login`,
-            "clerk",
+            "akyon",
             msg({ context: "settings search keyword" })`connect`,
           ],
           open: () => openAccount(),

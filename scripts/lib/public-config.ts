@@ -30,7 +30,9 @@ export function loadRepoEnv({
 } = {}): Record<string, string | undefined> {
   const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
   const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
-  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv, {
+    T3CODE_RELAY_URL: "https://connect.akyonlabs.com",
+  });
 
   return {
     ...rootEnv,

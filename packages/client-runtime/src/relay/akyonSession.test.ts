@@ -1,0 +1,125 @@
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { createAkyonSession } from "./akyonSession.ts";
+
+const issuer = "https://connect.example.test";
+const identity = {
+  sub: "user-1",
+  client_id: "akyon-web",
+  resource: `${issuer}/connect`,
+  scope: "openid profile email offline_access",
+  email: "ada@example.test",
+  email_verified: true,
+  name: "Ada",
+};
+const grant = { access_token: "access-1", refresh_token: "refresh-1", expires_in: 3600 };
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status });
+}
+
+function setup(routes: Record<string, Array<Response>>) {
+  const calls: Array<{ path: string; body: URLSearchParams }> = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = url.slice(`${issuer}/oauth/`.length);
+      const body = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
+      calls.push({ path, body });
+      const response = routes[path]?.shift();
+      if (!response) throw new Error(`Unexpected request to ${path}`);
+      return response;
+    }),
+  );
+  let saved: string | null = null;
+  const open = () =>
+    createAkyonSession({
+      issuer,
+      clientId: "akyon-web",
+      storage: {
+        read: async () => saved,
+        write: async (value) => {
+          saved = value;
+        },
+      },
+    });
+  return { session: open(), reopen: open, calls, saved: () => saved };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("createAkyonSession", () => {
+  it("signs in with a device code and keeps only the refresh grant", async () => {
+    const { session, saved } = setup({
+      device_authorization: [
+        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
+      ],
+      token: [json({ error: "authorization_pending" }, 400), json(grant)],
+      userinfo: [json(identity)],
+    });
+    const open = vi.fn();
+
+    const user = await session.signIn(open);
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      `${issuer}/activate#user_code=ABCD-EFGH`,
+      "ABCD-EFGH",
+    );
+    expect(user).toEqual({ id: "user-1", email: "ada@example.test", name: "Ada" });
+    expect(await session.token()).toBe("access-1");
+    expect(saved()).toContain("refresh-1");
+    expect(saved()).not.toContain("access-1");
+  });
+
+  it.each([
+    { email_verified: false },
+    { scope: "openid" },
+    { resource: "https://other.test/connect" },
+    { client_id: "akyon-cli" },
+  ])("rejects a mismatched identity %j before saving a grant", async (claims) => {
+    const { session, saved } = setup({
+      device_authorization: [
+        json({ device_code: "device-1", user_code: "ABCDE-FGHIJ", interval: 0, expires_in: 600 }),
+      ],
+      token: [json(grant)],
+      userinfo: [json({ ...identity, ...claims })],
+    });
+    await expect(session.signIn(() => undefined)).rejects.toThrow();
+    expect(saved()).toBeNull();
+  });
+
+  it("forgets a saved grant the issuer no longer accepts", async () => {
+    const { session, reopen, saved } = setup({
+      device_authorization: [
+        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
+      ],
+      token: [json(grant), json({ error: "invalid_grant" }, 400)],
+      userinfo: [json(identity)],
+    });
+    await session.signIn(() => undefined);
+
+    expect(await reopen().restore()).toBeNull();
+    expect(saved()).toBeNull();
+  });
+
+  it("revokes the refresh grant and clears storage on sign-out", async () => {
+    const { session, calls, saved } = setup({
+      device_authorization: [
+        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
+      ],
+      token: [json(grant)],
+      userinfo: [json(identity)],
+      revoke: [new Response(null, { status: 200 })],
+    });
+    await session.signIn(() => undefined);
+
+    await session.signOut();
+
+    expect(saved()).toBeNull();
+    expect(calls.at(-1)?.path).toBe("revoke");
+    expect(calls.at(-1)?.body.get("token")).toBe("refresh-1");
+    expect(await session.token()).toBeNull();
+  });
+});
