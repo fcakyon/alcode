@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "pocketbase": "^0.29.0",
-    "pocketbase-auth": "0.9.0",
+    "pocketbase-auth": "0.10.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
