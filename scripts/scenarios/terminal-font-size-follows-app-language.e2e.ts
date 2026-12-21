@@ -5,7 +5,7 @@ import { IOS, test } from "./t3-mobile.ts";
 test(
   "The terminal font size uses the German decimal separator",
   IOS,
-  async ({ t3, app, screen, device }) => {
+  async ({ t3, app, screen }) => {
     const project = await t3.project("demo");
     await t3.thread({ project, title: "Terminal work", messages: ["hello"] });
     // A local simulator keeps the last run's language and pairing.
@@ -14,8 +14,7 @@ test(
     await screen.getByText("Terminal work", { exact: false }).first().waitFor({ timeout: 120_000 });
 
     const openSettings = async (page: string) => {
-      await device.openLink(`t3code-dev://settings/${page}`, { app: "com.akyonlabs.t3code.dev" });
-      await device.alert("accept").catch(() => {});
+      await t3.openLink(`t3code-dev://settings/${page}`);
     };
     await openSettings("language");
     await screen.getByRole("radio", "Deutsch").check({ timeout: 60_000 });

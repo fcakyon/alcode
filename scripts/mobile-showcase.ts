@@ -36,9 +36,11 @@ import {
   seedShowcaseEnvironment,
 } from "./mobile-showcase-environment.ts";
 
+import { MOBILE_IDS } from "./lib/mobile-app-ids.ts";
+
 const REPO_ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const MOBILE_ROOT = NodePath.join(REPO_ROOT, "apps/mobile");
-const ANDROID_PACKAGE = "com.t3tools.t3code";
+const { ios: IOS_BUNDLE_ID, android: ANDROID_PACKAGE } = MOBILE_IDS;
 const APP_SCHEME = "t3code";
 // Manifest flags update expo-dev-launcher preferences before loading, hiding dev chrome in captures.
 const DEV_CLIENT_LAUNCH_FLAGS = "disableOnboarding=1&disableFab=1&disableAutoLaunch=1";
@@ -47,7 +49,7 @@ const SERVER_HOST = "0.0.0.0";
 const IOS_SIMULATOR_ARCH = NodeProcess.arch === "arm64" ? "arm64" : "x86_64";
 const IOS_APP_PATH = NodePath.join(
   MOBILE_ROOT,
-  ".showcase/ios-derived-data/Build/Products/Debug-iphonesimulator/T3Code.app",
+  ".showcase/ios-derived-data/Build/Products/Debug-iphonesimulator/AlCode.app",
 );
 const ANDROID_APK_PATH = NodePath.join(
   MOBILE_ROOT,
@@ -774,9 +776,9 @@ async function buildIos(): Promise<string> {
     "xcodebuild",
     [
       "-workspace",
-      NodePath.join(MOBILE_ROOT, "ios/T3Code.xcworkspace"),
+      NodePath.join(MOBILE_ROOT, "ios/AlCode.xcworkspace"),
       "-scheme",
-      "T3Code",
+      "AlCode",
       "-configuration",
       "Debug",
       "-sdk",
@@ -983,7 +985,7 @@ async function ensureIosFullScreenAppsMode(udid: string): Promise<void> {
 
 async function iosAppContainer(udid: string): Promise<string> {
   return (
-    await commandOutput("xcrun", ["simctl", "get_app_container", udid, ANDROID_PACKAGE, "data"])
+    await commandOutput("xcrun", ["simctl", "get_app_container", udid, IOS_BUNDLE_ID, "data"])
   ).trim();
 }
 
@@ -1064,7 +1066,7 @@ async function presentIosLockScreen(udid: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const child = NodeChildProcess.execFile(
       "xcrun",
-      ["simctl", "push", udid, ANDROID_PACKAGE, "-"],
+      ["simctl", "push", udid, IOS_BUNDLE_ID, "-"],
       { cwd: REPO_ROOT },
       (error) => (error ? reject(error) : resolve()),
     );
@@ -1159,7 +1161,7 @@ async function captureIos(
   }
   await normalizeIosSimulator(capture.appearance, simulator.udid);
   if (appPath) {
-    await runCommand("xcrun", ["simctl", "uninstall", simulator.udid, ANDROID_PACKAGE]).catch(
+    await runCommand("xcrun", ["simctl", "uninstall", simulator.udid, IOS_BUNDLE_ID]).catch(
       () => undefined,
     );
     await runCommand("xcrun", ["simctl", "install", simulator.udid, appPath]);
@@ -1182,7 +1184,7 @@ async function captureIos(
       "launch",
       ...(terminateRunningProcess ? ["--terminate-running-process"] : []),
       simulator.udid,
-      ANDROID_PACKAGE,
+      IOS_BUNDLE_ID,
       "--initialUrl",
       metroUrl,
       "--showcasePairingUrl",

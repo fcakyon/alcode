@@ -26,14 +26,15 @@ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", asyn
 });
 
 it.each([
-  [undefined, "com.akyonlabs.t3code"],
-  ["production", "com.akyonlabs.t3code"],
-  ["development", "com.akyonlabs.t3code.dev"],
-  ["preview", "com.akyonlabs.t3code.preview"],
-])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
+  [undefined, ""],
+  ["production", ""],
+  ["development", ".dev"],
+  ["preview", ".preview"],
+])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, suffix) => {
+  const identifier = `com.akyonlabs.alcode${suffix}`;
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
-  expect(config.android?.package).toBe(identifier);
+  expect(config.android?.package).toBe(`com.akyonlabs.t3code${suffix}`);
   expect(config.updates?.enabled).toBe(false);
   const host = new URL(DEFAULT_HOSTED_APP_URL).host;
   expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);

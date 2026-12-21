@@ -13,7 +13,8 @@ import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { ChildProcess } from "effect/process";
 
-import { APP_ID, DeviceError, makeDevice, SCHEME, type ProbeState } from "./device.ts";
+import { MOBILE_DEV_IDS } from "../lib/mobile-app-ids.ts";
+import { DeviceError, makeDevice, SCHEME, type ProbeState } from "./device.ts";
 import {
   freePort,
   spawnLogged,
@@ -151,6 +152,7 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
     ...(options.build ? { build: options.build } : {}),
   });
   const device = makeDevice({
+    appId: MOBILE_DEV_IDS[options.platform ?? "ios"],
     agentDevice: options.agentDevice,
     targetArgs: options.targetArgs,
     metro,
@@ -164,7 +166,7 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
     .run(
       [
         "open",
-        APP_ID,
+        device.options.appId,
         "--relaunch",
         "--metro-host",
         metroUrl.hostname,

@@ -1,3 +1,4 @@
+import { MOBILE_DEV_IDS } from "./lib/mobile-app-ids.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -145,8 +146,8 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.akyonlabs.t3code.dev", android: "com.akyonlabs.t3code.dev" },
-    artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
+    bundleId: MOBILE_DEV_IDS,
+    artifactNames: { ios: "AlCodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
     next: "start Metro with vp run dev:client",
@@ -803,9 +804,9 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     [
       "xcodebuild",
       "-workspace",
-      path.join(app, "ios/T3CodeDev.xcworkspace"),
+      path.join(app, "ios/AlCodeDev.xcworkspace"),
       "-scheme",
-      "T3CodeDev",
+      "AlCodeDev",
       ...simulatorBuild,
       "-derivedDataPath",
       output,
@@ -1499,7 +1500,12 @@ const main = Command.make(
         `Client ready for ${platform} (${artifact.source}); lease a device and install.`,
       );
       return yield* Console.log(
-        yield* encodeOutput({ status: "ready", source: artifact.source, fingerprint: current }),
+        yield* encodeOutput({
+          status: "ready",
+          file: artifact.file,
+          source: artifact.source,
+          fingerprint: current,
+        }),
       );
     }
     if (Option.isSome(session)) {

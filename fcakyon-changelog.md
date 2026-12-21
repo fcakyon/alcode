@@ -4,6 +4,8 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 
 ## Release & fork
 
+- Use `com.akyonlabs.alcode` for macOS and iOS. Keep Android on `com.akyonlabs.t3code`.
+
 - feat: Brand the apps as AlCode and sign and notarize macOS nightlies ([`8f94cf02d97`](https://github.com/fcakyon/t3code/commit/8f94cf02d97)).
 - feat: Host Connect and the web client on Akyon infrastructure with separate manual deployments, a PocketBase sign-in flow and a self-hosted relay ([`516b56b3685`](https://github.com/fcakyon/t3code/commit/516b56b3685), [`f0c80b59ff5`](https://github.com/fcakyon/t3code/commit/f0c80b59ff5)).
 - feat: Dispatch-only nightly builds splitting Linux x64 CLI and Windows x64 Desktop + CLI onto public GitHub Actions (`ubuntu-latest`) and macOS arm64 Desktop + CLI onto OpenShip Actions (`m5max`), `fcakyon/t3code` update feeds, and a macOS `.zip` update swap for existing ad hoc installs in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/t3code/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/t3code/commit/aa3e7435e4)).
