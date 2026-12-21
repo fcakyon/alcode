@@ -26,6 +26,8 @@ function textSidecars(path: string): [string, ...string[]] {
   const v3: [string, ...string[]] = [`${base}-v3.txt`, v2, legacy];
   if (extension === ".odt")
     return [
+      `${base}-v19.txt`,
+      `${base}-v18.txt`,
       `${base}-v17.txt`,
       `${base}-v16.txt`,
       `${base}-v15.txt`,
@@ -44,6 +46,7 @@ function textSidecars(path: string): [string, ...string[]] {
     ];
   if (extension === ".ipynb")
     return [
+      `${base}-v10.txt`,
       `${base}-v9.txt`,
       `${base}-v8.txt`,
       `${base}-v7.txt`,

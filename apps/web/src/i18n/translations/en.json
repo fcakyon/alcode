@@ -2679,6 +2679,12 @@
   "b069ded57ef01684": "Review the onboarding copy",
   "01f591cca48d38b4": "Upgrade the editor to the new API",
   "10205cfa484b5416": "Find out why the sidebar jumps when the window is resized in split view",
+  "cbf47c59b0ae22c4": "Signed in",
+  "a41f942a5d5544d7": "Needs sign-in",
+  "c7b3ae5f93e6f973": "Other servers",
+  "e68dd637d9cfef4e": "The MCP gateway is off, so you can't sign in here.",
+  "ebdbdde697bb064d": "The MCP gateway is off, so agents don't use these sign-ins.",
+  "8fe865d8891b046f": "The MCP gateway is off. Turn it on in Labs to use sign-ins here.",
   "d6064ab3de2ceb9b": "Forget this send attempt?",
   "95f6e6eb39eb739a": "Delivery is unconfirmed. The original message may still arrive.",
   "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
@@ -19040,6 +19046,7 @@
   "4289aa2fe13992f5": "Language",
   "3ac964c639e5b2de": "Time format",
   "652e3e4292197762": "Only when a thread needs you",
+  "9c224f655820b0c8": "AlCode Connect join requests",
   "6a994710fa6038b8": "In-app notifications",
   "34e6a30e96e3a25c": "Project Grouping",
   "c1ad7ceaf68ebad5": "Project order",
@@ -20670,13 +20677,7 @@
   "dd2e77252c30ab9d": "No MCP servers configured on this environment.",
   "d2186474e9a34805": "Server",
   "e0f1789c4964d62c": "Address or command",
-  "27e7ad8e58037a82": "The MCP gateway is off, so you can't sign in here.",
-  "19eb5d33bba23381": "The MCP gateway is off, so agents don't use these sign-ins.",
-  "412211be51fc42c1": "The MCP gateway is off. Turn it on in Labs to use sign-ins here.",
   "96a93da2b0cbb58c": "Open Labs",
-  "1513719fec2eab1c": "Signed in",
-  "09699211838572a5": "Needs sign-in",
-  "4cfc9c05b5b568d7": "Other servers",
   "ce3e67b64d87bb9c": "Signing out…",
   "f2760dc424b7f891": "AlCode signs out unless another configuration uses this sign-in.",
   "6843110e45a70bb2": "Agents stop getting it from AlCode.",
@@ -22915,24 +22916,9 @@
   "f86e7e678621647e": "Could not add machine",
   "8b883c038d6b98a6": "Could not reject machine",
   "d87189f4efe88d9a": "Try again in a moment.",
+  "e620c65344ea6c7d": "Add machine to AlCode Connect?",
+  "3536855d67dd92c9": "Review",
   "cd54512f1e4f9f95": "Machines waiting to join",
-  "54c1281e942d86ca": [
-    "Reported: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ", AlCode ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
   "e68641b96cc3941d": [
     "Seen from ",
     {
@@ -23702,5 +23688,26 @@
     ]
   ],
   "945d51eefb352167": "A guest sent this thread a message. Review it before snoozing the thread.",
-  "1e7db752035af50b": "This thread is still starting a turn. Try again once it's running."
+  "1e7db752035af50b": "This thread is still starting a turn. Try again once it's running.",
+  "af82430ae1f4707a": "Show a notification when a machine asks to join. Dismissing or rejecting a request silences new notifications for 24 hours.",
+  "01a419e11bbdf6df": "Add machine",
+  "db97f5806fa2df30": "Reported name",
+  "5edef602dbb43c3a": [
+    "Reported: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", AlCode",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ]
 }
