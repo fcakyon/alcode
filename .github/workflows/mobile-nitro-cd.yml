@@ -49,7 +49,7 @@ permissions:
 jobs:
   ios-testflight:
     name: iOS TestFlight
-    if: github.repository == 'fcakyon/t3code' && github.ref == 'refs/heads/nightly' && github.event_name == 'workflow_dispatch' && (inputs.platform == 'ios' || inputs.platform == 'all')
+    if: github.repository == 'fcakyon/alcode' && github.ref == 'refs/heads/nightly' && github.event_name == 'workflow_dispatch' && (inputs.platform == 'ios' || inputs.platform == 'all')
     runs-on: xcode-27
     environment: ${{ inputs.upload && 'akyon-testflight' || 'akyon-archive' }}
     env:

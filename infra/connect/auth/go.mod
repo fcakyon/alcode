@@ -1,4 +1,4 @@
-module github.com/fcakyon/t3code/infra/connect/auth
+module github.com/fcakyon/alcode/infra/connect/auth
 
 go 1.27.3
 

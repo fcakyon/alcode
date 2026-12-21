@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/fcakyon/t3code">
+  <a href="https://github.com/fcakyon/alcode">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="AlCode logo" />
   </a>
 </p>

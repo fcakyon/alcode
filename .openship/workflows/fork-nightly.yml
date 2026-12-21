@@ -19,7 +19,7 @@ env:
 
 jobs:
   prepare:
-    if: github.repository == 'fcakyon/t3code' && github.ref == 'refs/heads/nightly'
+    if: github.repository == 'fcakyon/alcode' && github.ref == 'refs/heads/nightly'
     name: Prepare Nightly Draft Release
     runs-on: [self-hosted, openship, macos, arm64, m5max]
     timeout-minutes: 10
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           sha="${GITHUB_SHA:-$SHA_REF}"
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
+          repo="${GITHUB_REPOSITORY:-fcakyon/alcode}"
           server_url="${GITHUB_SERVER_URL:-https://github.com}"
           git init .
           git remote add origin "${server_url}/${repo}.git"
@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           : "${GH_TOKEN:?Missing RELEASES_GITHUB_TOKEN}"
           sha="${GITHUB_SHA:-$SHA_REF}"
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
+          repo="${GITHUB_REPOSITORY:-fcakyon/alcode}"
           started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           export RELEASE_SHA="$sha" RELEASE_REPO="$repo"
           vars_file="$(mktemp)"
@@ -182,7 +182,7 @@ jobs:
     timeout-minutes: 45
     env:
       T3CODE_TELEMETRY_CHANNEL: dev
-      GITHUB_REPOSITORY: fcakyon/t3code
+      GITHUB_REPOSITORY: fcakyon/alcode
     steps:
       - name: Configure PATH
         run: |
@@ -197,7 +197,7 @@ jobs:
         run: |
           set -euo pipefail
           sha="${GITHUB_SHA:-$SHA_REF}"
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
+          repo="${GITHUB_REPOSITORY:-fcakyon/alcode}"
           server_url="${GITHUB_SERVER_URL:-https://github.com}"
           git init .
           git remote add origin "${server_url}/${repo}.git"
@@ -248,7 +248,7 @@ jobs:
       - name: Sign and notarize AlCode for macOS
         env:
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
-          T3CODE_DESKTOP_UPDATE_REPOSITORY: fcakyon/t3code
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: fcakyon/alcode
           T3CODE_MACOS_DEVELOPER_ID_ONLY: "true"
           CSC_LINK: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
@@ -292,7 +292,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
+          repo="${GITHUB_REPOSITORY:-fcakyon/alcode}"
           mkdir -p release-publish
           shopt -s nullglob
           for pattern in "release/*.dmg" "release/*.zip" "release/*.blockmap" "release/*.yml"
@@ -334,7 +334,7 @@ jobs:
           MAC_RESULT: ${{ needs.build_mac_arm64.result }}
         run: |
           set -euo pipefail
-          repo="${GITHUB_REPOSITORY:-fcakyon/t3code}"
+          repo="${GITHUB_REPOSITORY:-fcakyon/alcode}"
           if [[ "$MAC_RESULT" != "success" ]]
           then
             gh release delete "$TAG" --repo "$repo" --yes || true

@@ -34,7 +34,7 @@ defaults:
 jobs:
   build_linux_and_win:
     name: Build Linux x64 & Windows x64
-    if: github.repository == 'fcakyon/t3code'
+    if: github.repository == 'fcakyon/alcode'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -233,7 +233,7 @@ jobs:
           pnpm_config_store_dir: ${{ steps.stage_pnpm.outputs.dir }}/store
           pnpm_config_prefer_offline: "true"
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
-          T3CODE_DESKTOP_UPDATE_REPOSITORY: fcakyon/t3code
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: fcakyon/alcode
         run: |
           set -euo pipefail
           shopt -s nullglob

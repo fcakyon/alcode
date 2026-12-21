@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository == 'fcakyon/t3code' && github.ref == 'refs/heads/nightly'
+    if: github.repository == 'fcakyon/alcode' && github.ref == 'refs/heads/nightly'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: akyon-web
