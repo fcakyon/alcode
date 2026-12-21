@@ -20739,6 +20739,8 @@
   "63289a78ea7aa00f": "Körs på den här datorn. AlCode har kvar inloggningen.",
   "4fb23f60717d69d3": "Okrypterad HTTP",
   "e2a3f3a22a4f0604": "Okrypterad HTTP till en annan dator; AlCode skickar ingen inloggning dit. AlCode har kvar inloggningen.",
+  "500ee9f256ddaf2f": "Certifikatet är inte betrott",
+  "2c0128f490f02b8d": "AlCode kunde inte verifiera MCP-serverns TLS-certifikat när inloggningsalternativen kontrollerades. Om du använder en privat certifikatutfärdare anger du sökvägen till dess PEM-fil i NODE_EXTRA_CA_CERTS och startar om AlCode-servern.",
   "eb18941d08cbd941": "Nåddes inte",
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
   "6e26e63dc5feafca": "Använder HTTP-huvuden",

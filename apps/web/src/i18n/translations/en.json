@@ -20659,6 +20659,8 @@
   "63289a78ea7aa00f": "Runs on this machine. AlCode still holds its sign-in.",
   "4fb23f60717d69d3": "Plain HTTP",
   "e2a3f3a22a4f0604": "Plain HTTP to another machine; AlCode won't send it a sign-in. AlCode still holds its sign-in.",
+  "500ee9f256ddaf2f": "Untrusted certificate",
+  "2c0128f490f02b8d": "AlCode couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the AlCode server.",
   "eb18941d08cbd941": "Unreachable",
   "56f2dbd498ad43c7": "Couldn't reach it to check for a sign-in.",
   "6e26e63dc5feafca": "Uses headers",

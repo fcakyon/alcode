@@ -5869,6 +5869,20 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
               const id = `toolu_01${row.toolName}Patch`;
               yield* h.startTurn("Change it.");
               yield* h.claude.emitAll([
+                F.streamDelta({
+                  type: "content_block_start",
+                  index: 0,
+                  content_block: { type: "tool_use", id, name: row.toolName, input: {} },
+                }),
+                F.streamDelta({
+                  type: "content_block_delta",
+                  index: 0,
+                  delta: {
+                    type: "input_json_delta",
+                    partial_json: encodeJsonString({ file_path: row.toolInput.file_path }),
+                  },
+                }),
+                F.streamDelta({ type: "content_block_stop", index: 0 }),
                 F.assistantToolUse({ id, name: row.toolName, input: row.toolInput }),
                 F.toolResult(
                   { toolUseId: id, content: "Updated." },
@@ -5878,6 +5892,20 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
               ]);
               yield* h.awaitTerminal(1);
               const item = h.harness.turnItems().find((i) => i.nativeItemRef?.nativeId === id);
+              assert.isTrue(
+                h.harness
+                  .eventsOf("turn_item.updated")
+                  .some(
+                    ({ turnItem }) =>
+                      turnItem.type === "file_change" &&
+                      turnItem.status === "running" &&
+                      turnItem.nativeItemRef?.nativeId === id &&
+                      turnItem.diffStr?.includes(
+                        row.operation === "edit" ? "+  return a + b" : "+# Notes",
+                      ),
+                  ),
+                row.toolName,
+              );
               assert.deepInclude(item, {
                 type: "file_change",
                 operation: row.operation,

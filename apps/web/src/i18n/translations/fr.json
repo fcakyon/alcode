@@ -20958,6 +20958,8 @@
   "63289a78ea7aa00f": "S'exécute sur cette machine. AlCode conserve sa connexion.",
   "4fb23f60717d69d3": "HTTP simple",
   "e2a3f3a22a4f0604": "HTTP non chiffré vers une autre machine ; AlCode n'y enverra pas de connexion. AlCode conserve sa connexion.",
+  "500ee9f256ddaf2f": "Certificat non approuvé",
+  "2c0128f490f02b8d": "AlCode n'a pas pu vérifier le certificat TLS du serveur MCP lors de la vérification des options de connexion. Si vous utilisez une autorité de certification privée, définissez NODE_EXTRA_CA_CERTS sur le chemin de son fichier PEM et redémarrez le serveur AlCode.",
   "eb18941d08cbd941": "Injoignable",
   "56f2dbd498ad43c7": "Impossible de le joindre pour vérifier s’il demande une connexion.",
   "6e26e63dc5feafca": "Utilise des en-têtes",
