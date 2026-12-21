@@ -138,7 +138,9 @@ const STOPPED_CASES: ReadonlyArray<StoppedCase> = [
 /** A detached child launched by ROOT as `call_child`, with the given transcript tail and inboxes. */
 const detachedChildProfile = (input: {
   readonly swarm?: boolean;
-  readonly lastStep: Readonly<Record<string, unknown>>;
+  readonly lastStep?: Readonly<Record<string, unknown>>;
+  readonly launchTimestamp?: string | null;
+  readonly omitReadReceipts?: boolean;
   readonly childMessages?: ReadonlyArray<Readonly<Record<string, unknown>>>;
   readonly unread?: ReadonlyArray<string>;
   readonly parentMessages?: ReadonlyArray<Readonly<Record<string, unknown>>>;
@@ -169,13 +171,15 @@ const detachedChildProfile = (input: {
         }),
       );
     }
+    const launchTimestamp =
+      input.launchTimestamp === undefined ? "2026-12-06T23:13:53.264Z" : input.launchTimestamp;
     const childMessages = [
       {
         id: "launch",
         sender: ROOT,
         recipient: CHILD,
         priority: "MESSAGE_PRIORITY_HIGH",
-        timestamp: "2026-12-06T23:13:53.264Z",
+        ...(launchTimestamp === null ? {} : { timestamp: launchTimestamp }),
         content: launchStep.content,
         sourceMetadata: {
           tool: {
@@ -200,19 +204,23 @@ const detachedChildProfile = (input: {
         JSON.stringify(message),
       );
     }
-    const unread = new Set(input.unread ?? []);
-    yield* write(
-      [CHILD, ".system_generated", "messages", "read.json"],
-      JSON.stringify(
-        Object.fromEntries(
-          childMessages.map((message) => [String(message.id), !unread.has(String(message.id))]),
+    if (!input.omitReadReceipts) {
+      const unread = new Set(input.unread ?? []);
+      yield* write(
+        [CHILD, ".system_generated", "messages", "read.json"],
+        JSON.stringify(
+          Object.fromEntries(
+            childMessages.map((message) => [String(message.id), !unread.has(String(message.id))]),
+          ),
         ),
-      ),
-    );
-    yield* write(
-      [CHILD, ".system_generated", "logs", "transcript.jsonl"],
-      [launchStep, input.lastStep].map((step) => `${JSON.stringify(step)}\n`).join(""),
-    );
+      );
+    }
+    if (input.lastStep !== undefined) {
+      yield* write(
+        [CHILD, ".system_generated", "logs", "transcript.jsonl"],
+        [launchStep, input.lastStep].map((step) => `${JSON.stringify(step)}\n`).join(""),
+      );
+    }
     for (const message of input.parentMessages ?? []) {
       yield* write(
         [ROOT, ".system_generated", "messages", `${String(message.id)}.json`],
@@ -1600,6 +1608,105 @@ it.layer(NodeServices.layer)("readAntigravityChildWork", (it) => {
       });
       expect(yield* childAtWork(woken)).toEqual(AT_WORK);
     }),
+  );
+
+  it.effect(
+    "counts a detached child stopped before writing a transcript or read receipt as stopped",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const childSysDir = (profile: string, ...segments: ReadonlyArray<string>) =>
+          path.join(profile, "antigravity-acp", "brain", CHILD, ".system_generated", ...segments);
+        const beforeStopStep = {
+          step_index: 1,
+          type: "PLANNER_RESPONSE",
+          status: "DONE",
+          created_at: BEFORE_STOP,
+        } as const;
+        const neverStarted = yield* detachedChildProfile({
+          omitReadReceipts: true,
+          parentMessages: [stopNotice("server restart")],
+        });
+        expect(yield* childAtWork(neverStarted)).toEqual(STOPPED);
+
+        const revivedByMessage = yield* detachedChildProfile({
+          omitReadReceipts: true,
+          childMessages: [
+            {
+              id: "revive",
+              sender: ROOT,
+              recipient: CHILD,
+              priority: "MESSAGE_PRIORITY_HIGH",
+              timestamp: "2026-12-06T23:15:02.004Z",
+              content: "Pick the task up again.",
+            },
+          ],
+          parentMessages: [stopNotice("server restart")],
+        });
+        expect(yield* childAtWork(revivedByMessage)).toEqual(AT_WORK);
+
+        const revivedByStep = yield* detachedChildProfile({
+          omitReadReceipts: true,
+          lastStep: {
+            step_index: 1,
+            type: "PLANNER_RESPONSE",
+            status: "DONE",
+            created_at: "2026-12-06T23:15:02Z",
+          },
+          parentMessages: [stopNotice("server restart")],
+        });
+        expect(yield* childAtWork(revivedByStep)).toEqual(AT_WORK);
+
+        const undated = yield* detachedChildProfile({
+          omitReadReceipts: true,
+          launchTimestamp: null,
+          parentMessages: [stopNotice("server restart")],
+        });
+        expect(yield* childAtWork(undated)).toEqual(AT_WORK);
+
+        const emptyTranscript = yield* detachedChildProfile({
+          omitReadReceipts: true,
+          parentMessages: [stopNotice("server restart")],
+        });
+        const emptyPath = childSysDir(emptyTranscript, "logs", "transcript.jsonl");
+        yield* fs.makeDirectory(path.dirname(emptyPath), { recursive: true });
+        yield* fs.writeFileString(emptyPath, "");
+        expect(yield* childAtWork(emptyTranscript)).toEqual(AT_WORK);
+
+        const symlinkedLogs = yield* detachedChildProfile({
+          omitReadReceipts: true,
+          parentMessages: [stopNotice("server restart")],
+        });
+        const outsideLogs = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-logs-" });
+        yield* fs.symlink(outsideLogs, childSysDir(symlinkedLogs, "logs"));
+        expect(yield* childAtWork(symlinkedLogs)).toEqual(AT_WORK);
+
+        const symlinkedMessages = yield* detachedChildProfile({
+          lastStep: beforeStopStep,
+          parentMessages: [stopNotice("server restart")],
+        });
+        const realMessages = childSysDir(symlinkedMessages, "messages");
+        const movedMessages = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-messages-" });
+        yield* fs.rename(realMessages, path.join(movedMessages, "messages"));
+        yield* fs.symlink(path.join(movedMessages, "messages"), realMessages);
+        expect(
+          yield* readAntigravityChildrenAtWork({
+            profileDirectory: symlinkedMessages,
+            rootSessionId: ROOT,
+            toolCallIds: ["call_child"],
+            childSessionIds: new Map([["call_child", [CHILD]]]),
+          }),
+        ).toMatchObject({ atWork: ["call_child"] });
+
+        const preStopUnread = yield* detachedChildProfile({
+          lastStep: beforeStopStep,
+          childMessages: [taskWake],
+          unread: ["task-wake"],
+          parentMessages: [stopNotice("server restart")],
+        });
+        expect(yield* childAtWork(preStopUnread)).toEqual(STOPPED);
+      }),
   );
 
   it.effect("keeps a detached child the parent revived after the stop notice at work", () =>

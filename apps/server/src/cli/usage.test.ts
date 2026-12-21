@@ -25,6 +25,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
@@ -165,6 +166,34 @@ const sources = [
     accounts: [
       { id: "duplicate", driver: "codex", email: "test@example.test", usageLimits: limits },
       { id: "hub-only", driver: "claude", usageLimits: limits },
+    ],
+  },
+  {
+    id: UsageLimitSourceId.make("kalan:default"),
+    kind: "kalan",
+    label: "Kalan",
+    checkedAt: summary.readAt,
+    accounts: [],
+    apiCredits: [
+      {
+        driver: "claudeAgent",
+        currency: "USD",
+        remaining: 200,
+        granted: 200,
+        observedAt: summary.readAt,
+        issued: "2026-09-01T00:00:00Z",
+        expires: "2026-10-01T00:00:00Z",
+        renews: "2026-10-02",
+      },
+      {
+        driver: "codex",
+        currency: "USD",
+        remaining: 10,
+        granted: 50,
+        observedAt: summary.readAt,
+        issued: "2026-09-01T00:00:00Z",
+        expires: summary.readAt,
+      },
     ],
   },
 ];
@@ -320,6 +349,18 @@ const decodeLimits = Schema.decodeUnknownEffect(
           ),
         }),
       ),
+      apiCredits: Schema.Array(
+        Schema.Struct({
+          driver: Schema.String,
+          currency: Schema.String,
+          remaining: Schema.Number,
+          granted: Schema.Number,
+          observedAt: Schema.String,
+          issued: Schema.optional(Schema.String),
+          expires: Schema.optional(Schema.String),
+          renews: Schema.optional(Schema.String),
+        }),
+      ),
       notices: Schema.Array(Schema.String),
     }),
   ),
@@ -393,6 +434,7 @@ describe("t3 usage", () => {
     "reads cached limits including hubs, deduplicates accounts and omits redemption actions",
     () =>
       Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(summary.readAt));
         const { baseDir, requests, sessions } = yield* setupServer(true);
         yield* runCli(["usage", "limits", "--base-dir", baseDir]);
         const text = (yield* TestConsole.logLines).join("\n");
@@ -402,6 +444,18 @@ describe("t3 usage", () => {
           [[AuthOrchestrationReadScope]],
         );
         assert.equal(output.quotaSources[0]?.accounts[0]?.windows[0]?.remainingPercent, 20);
+        assert.deepEqual(output.apiCredits, [
+          {
+            driver: "claudeAgent",
+            currency: "USD",
+            remaining: 200,
+            granted: 200,
+            observedAt: summary.readAt,
+            issued: "2026-09-01T00:00:00Z",
+            expires: "2026-10-01T00:00:00Z",
+            renews: "2026-10-02",
+          },
+        ]);
         assert.equal(output.accounts.length, 2);
         assert.equal(output.accounts[0]?.limits.windows[0]?.remainingPercent, 20);
         assert.equal(output.accounts[0]?.limits.resetCredits.availableCount, 2);

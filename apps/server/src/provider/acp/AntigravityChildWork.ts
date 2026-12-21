@@ -25,7 +25,11 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
-import { antigravityManagedPath, antigravityProfileRoot } from "./AntigravityProfilePaths.ts";
+import {
+  antigravityManagedPath,
+  antigravityManagedPathState,
+  antigravityProfileRoot,
+} from "./AntigravityProfilePaths.ts";
 import { protoFields } from "./AntigravityConfig.ts";
 export { protoFields };
 import {
@@ -999,18 +1003,7 @@ async function readChildTranscriptRaw(
   byteCap: number,
 ) {
   const expected = (
-    await antigravityManagedPath(
-      profileRoot,
-      [
-        "antigravity-acp",
-        "brain",
-        child.conversationId,
-        ".system_generated",
-        "logs",
-        "transcript.jsonl",
-      ],
-      "file",
-    )
+    await antigravityManagedPath(profileRoot, transcriptPathSegments(child.conversationId), "file")
   )?.path;
   if (expected === undefined) return undefined;
   if (child.logUri !== undefined) {
@@ -1478,12 +1471,22 @@ async function readManagedChildFile(
   }
   const handle = await NodeFSP.open(
     filePath,
-    NodeFS.constants.O_RDONLY | (NodeFS.constants.O_NOFOLLOW ?? 0),
+    NodeFS.constants.O_RDONLY |
+      (NodeFS.constants.O_NOFOLLOW ?? 0) |
+      (NodeFS.constants.O_NONBLOCK ?? 0),
   ).catch(() => undefined);
   if (handle === undefined) return undefined;
   try {
     const stat = await handle.stat().catch(() => undefined);
-    if (stat === undefined || !stat.isFile() || stat.size > maxBytes) return undefined;
+    if (
+      stat === undefined ||
+      !stat.isFile() ||
+      stat.size > maxBytes ||
+      stat.dev !== info.dev ||
+      stat.ino !== info.ino
+    ) {
+      return undefined;
+    }
     return await handle.readFile("utf8").catch(() => undefined);
   } finally {
     await handle.close();
@@ -1499,8 +1502,9 @@ async function forEachInboxMessage(
   onMessage: (message: ChildMessage) => void,
 ): Promise<void> {
   const directory = ["antigravity-acp", "brain", conversationId, ".system_generated", "messages"];
-  const inbox = await antigravityManagedPath(profileRoot, directory, "directory");
-  if (inbox === undefined) return;
+  const inbox = await antigravityManagedPathState(profileRoot, directory, "directory");
+  if (inbox.kind === "absent") return;
+  if (inbox.kind === "unreadable") throw new Error("Unreadable");
   // `read.json` is the runtime's read receipts, not a message.
   const names = (await NodeFSP.readdir(inbox.path)).filter(
     (name) => name.endsWith(".json") && name !== "read.json",
@@ -1560,7 +1564,7 @@ function detachedLaunchCall(message: ChildMessage, rootSessionId: string) {
     : undefined;
 }
 
-const messageTime = (message: ChildMessage, missing: number) => {
+const messageTime = (message: { readonly timestamp?: string | undefined }, missing: number) => {
   const time = message.timestamp === undefined ? Number.NaN : Date.parse(message.timestamp);
   return Number.isNaN(time) ? missing : time;
 };
@@ -1906,25 +1910,59 @@ const decodeInboxPriorityMessage = Schema.decodeUnknownOption(
     Schema.Struct({
       id: Schema.optional(Schema.String),
       priority: Schema.optional(Schema.String),
+      timestamp: Schema.optional(Schema.String),
     }),
   ),
 );
 
-/** Whether a high-priority message waits unread; `undefined` when the inbox cannot be read in full. */
+const transcriptPathSegments = (sessionId: string) =>
+  ["antigravity-acp", "brain", sessionId, ".system_generated", "logs", "transcript.jsonl"] as const;
+
+const isWakingAtOrAfter = (
+  message: { readonly priority?: string | undefined; readonly timestamp?: string | undefined },
+  sinceMs: number,
+) =>
+  message.priority !== LOW_PRIORITY_MESSAGE &&
+  messageTime(message, Number.POSITIVE_INFINITY) >= sinceMs;
+
+/**
+ * Whether a waking message waits unread, or `undefined` when the inbox cannot be read in full.
+ */
 async function readUnreadWakingInboxMessage(
   profileRoot: string,
   sessionId: string,
+  isWaking: (message: {
+    readonly priority?: string | undefined;
+    readonly timestamp?: string | undefined;
+  }) => boolean,
+  requirePresent = false,
 ): Promise<boolean | undefined> {
   const directory = ["antigravity-acp", "brain", sessionId, ".system_generated", "messages"];
-  const inbox = await antigravityManagedPath(profileRoot, directory, "directory");
-  if (inbox === undefined) return false;
+  const inbox = await antigravityManagedPathState(profileRoot, directory, "directory");
+  if (inbox.kind === "absent") return requirePresent ? undefined : false;
+  if (inbox.kind === "unreadable") return undefined;
   const entries = await NodeFSP.readdir(inbox.path).catch(() => undefined);
   if (entries === undefined) return undefined;
-  const messageNames = entries.filter((name) => name.endsWith(".json") && name !== "read.json");
-  if (messageNames.length === 0) return false;
+  const messageNames: Array<string> = [];
+  let hasReadReceipts = false;
+  for (const name of entries) {
+    if (name === "read.json") hasReadReceipts = true;
+    else if (name.endsWith(".json")) messageNames.push(name);
+  }
   if (messageNames.length > MAX_INBOX_DIRECTORY_FILES) return undefined;
+  if (messageNames.length === 0 && requirePresent) return undefined;
+  const inboxUnchanged = async () => {
+    const state = await antigravityManagedPathState(profileRoot, directory, "directory");
+    return (
+      state.kind === "present" &&
+      state.info.dev === inbox.info.dev &&
+      state.info.ino === inbox.info.ino
+    );
+  };
+  if (!(await inboxUnchanged())) return undefined;
+  if (messageNames.length === 0) return false;
   let readReceipts: Readonly<Record<string, boolean>> = {};
-  if (entries.includes("read.json")) {
+  if (hasReadReceipts) {
     const rawReceipts = await readManagedChildFile(inbox.path, "read.json");
     if (rawReceipts === undefined) return undefined;
     const decodedReceipts = decodeReadReceipts(rawReceipts);
@@ -1932,9 +1970,9 @@ async function readUnreadWakingInboxMessage(
     readReceipts = decodedReceipts.value;
   }
   const unreadNames = messageNames.filter((name) => readReceipts[name.slice(0, -5)] !== true);
-  if (unreadNames.length === 0) return false;
   if (unreadNames.length > MAX_MESSAGE_FILES) return undefined;
   let unreadable = false;
+  let waking = false;
   for (const name of unreadNames) {
     const raw = await readManagedChildFile(inbox.path, name);
     const decoded = raw === undefined ? Option.none() : decodeInboxPriorityMessage(raw);
@@ -1943,35 +1981,60 @@ async function readUnreadWakingInboxMessage(
       continue;
     }
     if (decoded.value.id !== undefined && readReceipts[decoded.value.id] === true) continue;
-    if (decoded.value.priority === HIGH_PRIORITY_MESSAGE) return true;
+    if (isWaking(decoded.value)) {
+      waking = true;
+      break;
+    }
   }
-  return unreadable ? undefined : false;
+  if (!(await inboxUnchanged())) return undefined;
+  return waking ? true : unreadable ? undefined : false;
 }
 
 async function hasUnreadWakingInboxMessage(
   profileRoot: string,
   sessionId: string,
 ): Promise<boolean> {
-  return (await readUnreadWakingInboxMessage(profileRoot, sessionId)) === true;
+  return (
+    (await readUnreadWakingInboxMessage(
+      profileRoot,
+      sessionId,
+      (message) => message.priority === HIGH_PRIORITY_MESSAGE,
+    )) === true
+  );
 }
 
-async function readLastTranscriptLine(
+type LastTranscriptState =
+  | { readonly kind: "step"; readonly step: TranscriptStep }
+  | { readonly kind: "absent" }
+  | { readonly kind: "unreadable" };
+
+async function readLastTranscriptState(
   profileRoot: string,
   sessionId: string,
-): Promise<typeof TranscriptLine.Type | undefined> {
-  const transcript = await antigravityManagedPath(
+): Promise<LastTranscriptState> {
+  const transcript = await antigravityManagedPathState(
     profileRoot,
-    ["antigravity-acp", "brain", sessionId, ".system_generated", "logs", "transcript.jsonl"],
+    transcriptPathSegments(sessionId),
     "file",
   );
-  if (transcript === undefined) return undefined;
+  if (transcript.kind !== "present") return transcript;
   const handle = await NodeFSP.open(
     transcript.path,
-    NodeFS.constants.O_RDONLY | (NodeFS.constants.O_NOFOLLOW ?? 0),
-  );
+    NodeFS.constants.O_RDONLY |
+      (NodeFS.constants.O_NOFOLLOW ?? 0) |
+      (NodeFS.constants.O_NONBLOCK ?? 0),
+  ).catch(() => undefined);
+  if (handle === undefined) return { kind: "unreadable" };
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size === 0) return undefined;
+    if (
+      !stat.isFile() ||
+      stat.size === 0 ||
+      stat.dev !== transcript.info.dev ||
+      stat.ino !== transcript.info.ino
+    ) {
+      return { kind: "unreadable" };
+    }
     for (const byteCap of [PENDING_REPLY_TAIL_BYTES, TRANSCRIPT_BYTE_CAP]) {
       const start = Math.max(0, stat.size - byteCap);
       const buffer = Buffer.alloc(stat.size - start);
@@ -1981,24 +2044,34 @@ async function readLastTranscriptLine(
         end -= 1;
       }
       if (end === 0) {
-        if (start === 0) return undefined;
+        if (start === 0) return { kind: "unreadable" };
         continue;
       }
       const trimmed = buffer.subarray(0, end);
       const lastNewline = trimmed.lastIndexOf(0x0a);
       if (lastNewline === -1 && start > 0) continue;
       const line = trimmed.toString("utf8", lastNewline + 1);
-      return Option.getOrUndefined(decodeTranscriptLine(line));
+      const step = Option.getOrUndefined(decodeTranscriptLine(line));
+      return step === undefined ? { kind: "unreadable" } : { kind: "step", step };
     }
-    return undefined;
+    return { kind: "unreadable" };
   } finally {
     await handle.close();
   }
 }
 
+async function readLastTranscriptLine(
+  profileRoot: string,
+  sessionId: string,
+): Promise<TranscriptStep | undefined> {
+  const state = await readLastTranscriptState(profileRoot, sessionId);
+  return state.kind === "step" ? state.step : undefined;
+}
+
 /**
  * agy keeps a stopped child ALIVE and resumes it only on a waking message, whatever its last step.
- * So a child is stopped when its newest step predates the stop notice and nothing woke it since.
+ * So a child is stopped when its newest step (or absent transcript with a pre-stop launch message)
+ * predates the stop notice and nothing woke it since.
  * `created_at` has whole seconds: a step in the notice's second, or an unreadable record, stays at work.
  */
 async function stoppedByNotice(
@@ -2008,31 +2081,44 @@ async function stoppedByNotice(
   stoppedAt: number | undefined,
   knownStep?: TranscriptStep,
 ): Promise<boolean> {
-  if (stoppedAt === undefined) return false;
+  if (stoppedAt === undefined || !Number.isFinite(stoppedAt)) return false;
   const stoppedSecond = Math.floor(stoppedAt / 1000) * 1000;
   // A low-priority notice (e.g. its killed task's report) arrives after the stop without waking it.
-  const wokenSince = childInbox.some(
-    (message) =>
-      message.priority !== LOW_PRIORITY_MESSAGE &&
-      messageTime(message, Number.POSITIVE_INFINITY) >= stoppedSecond,
-  );
-  if (wokenSince) return false;
-  const lastStep =
-    knownStep ?? (await readLastTranscriptLine(profileRoot, childId).catch(() => undefined));
-  const stepAt = parseTranscriptTimestamp(lastStep?.created_at);
-  if (lastStep === undefined || stepAt === undefined) return false;
-  if (DateTime.toEpochMillis(stepAt) >= stoppedSecond) return false;
-  const unreadWake = await readUnreadWakingInboxMessage(profileRoot, childId).catch(
-    () => undefined,
-  );
+  let hasWaking = false;
+  for (const message of childInbox) {
+    if (isWakingAtOrAfter(message, stoppedSecond)) return false;
+    hasWaking ||= message.priority !== LOW_PRIORITY_MESSAGE;
+  }
+  const lastState =
+    knownStep !== undefined
+      ? ({ kind: "step", step: knownStep } as const)
+      : await readLastTranscriptState(profileRoot, childId).catch(
+          () => ({ kind: "unreadable" }) as const,
+        );
+  if (lastState.kind === "unreadable") return false;
+  if (lastState.kind === "absent") {
+    if (!hasWaking) return false;
+  } else {
+    const stepAt = parseTranscriptTimestamp(lastState.step.created_at);
+    if (stepAt === undefined || DateTime.toEpochMillis(stepAt) >= stoppedSecond) return false;
+  }
+  const unreadWake = await readUnreadWakingInboxMessage(
+    profileRoot,
+    childId,
+    (message) => isWakingAtOrAfter(message, stoppedSecond),
+    childInbox.length > 0,
+  ).catch(() => undefined);
   if (unreadWake !== false) return false;
   // A wake dequeued between the two reads leaves no unread message but appends a step.
-  const stepAfterInbox = await readLastTranscriptLine(profileRoot, childId).catch(() => undefined);
-  return (
-    stepAfterInbox?.step_index === lastStep.step_index &&
-    stepAfterInbox.type === lastStep.type &&
-    stepAfterInbox.status === lastStep.status
+  const afterState = await readLastTranscriptState(profileRoot, childId).catch(
+    () => ({ kind: "unreadable" }) as const,
   );
+  return lastState.kind === "absent"
+    ? afterState.kind === "absent"
+    : afterState.kind === "step" &&
+        afterState.step.step_index === lastState.step.step_index &&
+        afterState.step.type === lastState.step.type &&
+        afterState.step.status === lastState.step.status;
 }
 
 // A restart can leave a canceled worker marked working. Board messages alone cannot
@@ -2063,14 +2149,7 @@ export const readAntigravityExecutedModel = Effect.fn("readAntigravityExecutedMo
       if (profileRoot === undefined) return undefined;
       const transcript = await antigravityManagedPath(
         profileRoot,
-        [
-          "antigravity-acp",
-          "brain",
-          input.sessionId,
-          ".system_generated",
-          "logs",
-          "transcript.jsonl",
-        ],
+        transcriptPathSegments(input.sessionId),
         "file",
       );
       if (transcript === undefined) return undefined;

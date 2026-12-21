@@ -89,10 +89,13 @@ it("keeps provider credits separate from quota and only counts hours for timed r
   const end = Date.parse("2027-09-04T00:00:00");
   expect(collectUsagePools(selected, end - 1)).toHaveLength(1);
   expect(collectUsagePools(selected, end)).toHaveLength(0);
+  const cycleStart = Date.parse("2026-08-04T00:00:00");
+  const cycleEnd = Date.parse("2026-09-04T00:00:00");
   expect(apiCreditCopy(pools[0]?.apiCredit, now)).toMatchObject({
     percent: 0,
     renewal: null,
-    paceRemainingPercent: null,
+    pace: "on",
+    paceRemainingPercent: Math.round((100 * (cycleEnd - now)) / (cycleEnd - cycleStart)),
   });
   const copy = (renews: string) => apiCreditCopy({ ...apiCredit, renews }, now);
   expect(copy("2026-09-06T16:00:00Z")?.renewal).toBe("Renews in 3d 4h");
@@ -224,10 +227,109 @@ it("merges Kalan credits for codex, claudeAgent, and credit-only antigravity usi
   expect(apiCreditCopy(antigravityPool?.apiCredit, now)).toMatchObject({
     label: "Google Dev credits",
     percent: 75,
-    pace: null,
-    paceRemainingPercent: null,
+    pace: "ahead",
+    paceRemainingPercent: 92,
     renewal: null,
   });
+  const agCredit = (
+    overrides: Partial<{
+      remaining: number;
+      observedAt: string;
+      issued: string;
+      expires: string;
+    }>,
+    at: number,
+  ) =>
+    apiCreditCopy(
+      {
+        driver: antigravityDriver,
+        currency: "TRY",
+        remaining: 50,
+        granted: 100,
+        observedAt: "2026-09-03T12:00:00Z",
+        ...overrides,
+      },
+      at,
+    );
+  const clampedNow = Date.parse("2027-05-01T05:00:00Z");
+  expect(
+    agCredit(
+      {
+        remaining: 0,
+        observedAt: "2027-05-01T05:00:00Z",
+        issued: "2026-12-31T00:00:00Z",
+        expires: "2027-12-31T00:00:00Z",
+      },
+      clampedNow,
+    )?.paceRemainingPercent,
+  ).toBe(96);
+  const lastDayNow = Date.parse("2027-11-20T12:00:00");
+  expect(
+    agCredit({ observedAt: "2027-11-20T12:00:00", expires: "2027-11-20" }, lastDayNow),
+  ).toMatchObject({ pace: "under", paceRemainingPercent: 2 });
+  expect(
+    agCredit(
+      {
+        observedAt: "2026-04-30T00:00:00+03:00",
+        issued: "2026-01-31T00:00:00+03:00",
+        expires: "2027-01-31T00:00:00+03:00",
+      },
+      Date.parse("2026-04-30T00:00:00+03:00"),
+    )?.paceRemainingPercent,
+  ).toBe(100);
+  expect(
+    agCredit(
+      {
+        issued: "2026-11-07T10:49:38.123456Z",
+        expires: "2027-11-07T10:49:38.123456Z",
+      },
+      Date.parse("2026-11-22T10:49:38.123456Z"),
+    )?.paceRemainingPercent,
+  ).toBe(50);
+  expect(
+    agCredit(
+      {
+        issued: "2026-01-29T24:00:00Z",
+        expires: "2027-01-29T24:00:00Z",
+      },
+      Date.parse("2026-02-15T00:00:00Z"),
+    )?.paceRemainingPercent,
+  ).toBeNull();
+  expect(
+    agCredit(
+      {
+        issued: "2026-01-31",
+        expires: "2027-01-31",
+      },
+      Number.NaN,
+    )?.paceRemainingPercent,
+  ).toBeNull();
+  expect(
+    agCredit(
+      {
+        issued: "2026-01-31",
+        expires: "2027-01-31",
+      },
+      Date.parse("2027-01-31T12:00:00"),
+    )?.paceRemainingPercent,
+  ).toBe(50);
+  expect(
+    agCredit(
+      {
+        observedAt: "2027-04-15T12:00:00Z",
+        issued: "2027-02-31",
+        expires: "2027-11-20",
+      },
+      Date.parse("2027-04-15T12:00:00Z"),
+    )?.paceRemainingPercent,
+  ).toBeNull();
+  expect(
+    agCredit({ issued: "not-a-date", expires: "2027-11-20" }, now)?.paceRemainingPercent,
+  ).toBeNull();
+  expect(
+    agCredit({ issued: "2026-01-31", expires: "2027-02-31" }, Date.parse("2027-02-15T12:00:00Z"))
+      ?.paceRemainingPercent,
+  ).toBeNull();
 });
 
 describe("new thread model fallback", () => {

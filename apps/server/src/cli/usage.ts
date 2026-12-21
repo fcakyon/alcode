@@ -16,6 +16,7 @@ import {
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
+  collectUsagePools,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
 import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
@@ -106,6 +107,9 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
         windows: account.windows.map(reportWindow),
       })),
     })),
+    apiCredits: collectUsagePools(presentations, Date.parse(readAt)).flatMap((pool) =>
+      pool.apiCredit ? [pool.apiCredit] : [],
+    ),
     notices: collectLimitNotices(presentations),
   };
 }

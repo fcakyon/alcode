@@ -44,6 +44,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as UsageLimitSources from "./UsageLimitSources.ts";
 
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
+const decodeConfigEvent = Schema.decodeUnknownSync(ServerConfigStreamEvent);
 
 const layerEmptySecretResolver = Layer.succeed(
   SecretResolver.SecretResolver,
@@ -90,12 +91,17 @@ it.effect("publishes Kalan balances without converting missing readings to zero"
           creditsError: "OpenAI credit grants request failed",
         },
         { provider: "claude", credits: { ...credits, remaining: 42 } },
+        {
+          provider: "claude",
+          credits: { currency: "USD", remaining: 12, granted: 25, checkedAt: credits.checkedAt },
+        },
         { provider: "antigravity", credits },
+        { provider: "antigravity" },
         { provider: "codex", credits: { ...credits, remaining: 120 } },
       ]),
     );
     const { checkedAt: observedAt, ...grant } = credits;
-    expect(snapshots[0]?.apiCredits).toEqual([
+    const expected = [
       {
         ...grant,
         observedAt,
@@ -105,16 +111,27 @@ it.effect("publishes Kalan balances without converting missing readings to zero"
         renews: "2026-10-02",
       },
       { ...grant, observedAt, driver: "claudeAgent", remaining: 42 },
+      { currency: "USD", remaining: 12, granted: 25, observedAt, driver: "claudeAgent" },
       { ...grant, observedAt, driver: "antigravity" },
-    ]);
-    expect(snapshots[0]?.apiCredits?.[1]).not.toHaveProperty("renews");
-    expect(() =>
+    ];
+    expect(snapshots[0]?.apiCredits).toEqual(expected);
+    const wireJson = JSON.stringify(
       encodeConfigEvent({
         version: 1,
         type: "usageLimitSourcesUpdated",
         payload: { sources: snapshots },
       }),
-    ).not.toThrow();
+    );
+    expect(wireJson).not.toContain(":null");
+    const decoded = decodeConfigEvent(JSON.parse(wireJson));
+    expect(decoded.type).toBe("usageLimitSourcesUpdated");
+    if (decoded.type !== "usageLimitSourcesUpdated") return;
+    const decodedCredits = decoded.payload.sources[0]?.apiCredits;
+    expect(decodedCredits).toEqual(expected);
+    expect(decodedCredits?.[1]).not.toHaveProperty("renews");
+    expect(decodedCredits?.[2]).not.toHaveProperty("issued");
+    expect(decodedCredits?.[2]).not.toHaveProperty("expires");
+    expect(decodedCredits?.[2]).not.toHaveProperty("renews");
   }),
 );
 

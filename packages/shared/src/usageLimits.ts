@@ -757,20 +757,121 @@ function withOrderedWindows(
   return windows === limits.windows ? limits : { ...limits, windows };
 }
 
+const DAY = 24 * 60 * MINUTE;
+
+type ParsedAnchor = {
+  readonly dateOnly: boolean;
+  readonly base: DateTime.Utc;
+  readonly offsetMs: number;
+};
+
+const ANCHOR_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2})))?$/;
+
+function parseAnchor(raw: string, inclusiveEnd = false): ParsedAnchor | undefined {
+  const m = ANCHOR_PATTERN.exec(raw);
+  if (!m) return undefined;
+  const year = Number(m[1]);
+  const month = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  if (m[4] === undefined) {
+    const dayStart = DateTime.makeUnsafe(Date.UTC(year, month, day));
+    const parts = DateTime.toPartsUtc(dayStart);
+    if (parts.year !== year || parts.month !== month + 1 || parts.day !== day) return undefined;
+    return {
+      dateOnly: true,
+      base: inclusiveEnd ? DateTime.add(dayStart, { days: 1 }) : dayStart,
+      offsetMs: 0,
+    };
+  }
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6]);
+  if (hour > 23 || minute > 59 || second > 59) return undefined;
+  const millisecond = m[7] ? Number(m[7].slice(0, 3).padEnd(3, "0")) : 0;
+  let offsetMs = 0;
+  if (m[8] !== "Z") {
+    const offsetHour = Number(m[10]);
+    const offsetMinute = Number(m[11]);
+    if (offsetHour > 23 || offsetMinute > 59) return undefined;
+    offsetMs = (m[9] === "-" ? -1 : 1) * (offsetHour * 60 + offsetMinute) * MINUTE;
+  }
+  const base = DateTime.makeUnsafe(Date.UTC(year, month, day, hour, minute, second, millisecond));
+  const parts = DateTime.toPartsUtc(base);
+  if (parts.year !== year || parts.month !== month + 1 || parts.day !== day) return undefined;
+  return { dateOnly: false, base, offsetMs };
+}
+
+function anchorTime(anchor: ParsedAnchor): number {
+  return anchor.dateOnly
+    ? Date.parse(`${DateTime.formatIsoDateUtc(anchor.base)}T00:00:00`)
+    : DateTime.toEpochMillis(anchor.base) - anchor.offsetMs;
+}
+
 // Date-only grants run through the last local day, including daylight saving changes.
 function grantTime(value: string | undefined, end = false) {
-  return Date.parse(
-    value?.length === 10 ? value + (end ? "T24:00:00" : "T00:00:00") : (value ?? ""),
+  const anchor = value !== undefined ? parseAnchor(value, end) : undefined;
+  return anchor ? anchorTime(anchor) : Number.NaN;
+}
+
+function monthlyCycle(
+  anchor: ParsedAnchor,
+  now: number,
+): { readonly start: number; readonly end: number } | undefined {
+  const at = (delta: number) =>
+    anchorTime({ ...anchor, base: DateTime.add(anchor.base, { months: delta }) });
+  const anchorParts = DateTime.toPartsUtc(anchor.base);
+  const nowParts = DateTime.toPartsUtc(
+    DateTime.makeUnsafe(anchor.dateOnly ? now : now + anchor.offsetMs),
   );
+  const delta = (nowParts.year - anchorParts.year) * 12 + (nowParts.month - anchorParts.month);
+  let start = at(delta);
+  let end: number;
+  if (now < start) {
+    end = start;
+    start = at(delta - 1);
+  } else {
+    end = at(delta + 1);
+    if (now >= end) {
+      start = end;
+      end = at(delta + 2);
+    }
+  }
+  return start <= now && now < end ? { start, end } : undefined;
+}
+
+function creditPaceWindow(
+  credit: ApiCredit,
+  now: number,
+): { readonly start: number; readonly end: number } | undefined {
+  if (!Number.isFinite(now)) return undefined;
+  const issuedAnchor = credit.issued !== undefined ? parseAnchor(credit.issued) : undefined;
+  // Anchor date-only expires on the exclusive end day so the final valid day does not wrap.
+  const expiresAnchor =
+    credit.expires !== undefined ? parseAnchor(credit.expires, true) : undefined;
+  if (
+    (credit.issued !== undefined && !issuedAnchor) ||
+    (credit.expires !== undefined && !expiresAnchor)
+  ) {
+    return undefined;
+  }
+  const start = issuedAnchor ? anchorTime(issuedAnchor) : Number.NaN;
+  const end = expiresAnchor ? anchorTime(expiresAnchor) : Number.NaN;
+  if (credit.driver !== "antigravity") {
+    return start <= now && now < end ? { start, end } : undefined;
+  }
+  if (now < start || now >= end) return undefined;
+  if (end - start <= 45 * DAY) return { start, end };
+  const anchor = issuedAnchor ?? expiresAnchor;
+  const cycle = anchor ? monthlyCycle(anchor, now) : undefined;
+  return cycle && Number.isFinite(end)
+    ? { start: cycle.start, end: Math.min(cycle.end, end) }
+    : cycle;
 }
 
 export function creditPace(credit: ApiCredit, now: number) {
-  const start = grantTime(credit.issued);
-  const end = grantTime(credit.expires, true);
-  const elapsed =
-    credit.driver !== "antigravity" && start <= now && now < end
-      ? (now - start) / (end - start)
-      : null;
+  const window = creditPaceWindow(credit, now);
+  const elapsed = window ? (now - window.start) / (window.end - window.start) : null;
   const remaining = (100 * credit.remaining) / credit.granted;
   return {
     percent: Math.round(remaining),
