@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 import type { Snapshot } from "./checks.ts";
 import type { Pose } from "./poses.ts";
 
-export const BUNDLE_ID = "com.akyonlabs.t3code.dev";
+import { MOBILE_DEV_IDS } from "../lib/mobile-app-ids.ts";
 
 export interface RunResult {
   readonly code: number;
@@ -81,11 +81,13 @@ export const poolError = (message: string) =>
 
 export class Device {
   readonly pose: Pose;
+  readonly bundleId: string;
   readonly session: string;
   readonly pool: Pool;
 
   private constructor(pose: Pose, session: string, pool: Pool) {
     this.pose = pose;
+    this.bundleId = MOBILE_DEV_IDS[pose.platform];
     this.session = session;
     this.pool = pool;
   }
@@ -180,7 +182,7 @@ export class Device {
     await this.agent(
       [
         "open",
-        BUNDLE_ID,
+        this.bundleId,
         `t3code-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
         // A real keyboard, so the layout under it is what people see.
         ...(this.pose.platform === "android" ? ["--no-test-ime"] : []),
@@ -207,7 +209,7 @@ export class Device {
   }
 
   async openUrl(url: string) {
-    await this.agent(["open", BUNDLE_ID, url]);
+    await this.agent(["open", this.bundleId, url]);
     await this.acceptOpenPrompt();
   }
 

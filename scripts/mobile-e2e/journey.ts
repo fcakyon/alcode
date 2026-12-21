@@ -14,7 +14,7 @@ import {
   type SnapshotNode,
   tabBarRect,
 } from "./checks.ts";
-import { BUNDLE_ID, delay, type Device } from "./device.ts";
+import { delay, type Device } from "./device.ts";
 import { lagCheck } from "./video.ts";
 
 export interface StepResult {
@@ -97,7 +97,7 @@ export async function runJourney(
     await device.screenshot(screenshot);
     const step = {
       name,
-      checks: [...layoutChecks(snapshot, BUNDLE_ID), ...expectations],
+      checks: [...layoutChecks(snapshot, device.bundleId), ...expectations],
       screenshot,
       ...extra,
     };
@@ -197,7 +197,7 @@ export async function runJourney(
     video: opening,
     ...(openLag?.frame ? { lagFrame: openLag.frame } : {}),
     checks: [
-      ...layoutChecks(thread, BUNDLE_ID),
+      ...layoutChecks(thread, device.bundleId),
       check(
         "composer inside the screen",
         inside(composer(thread)?.rect, thread),
@@ -274,7 +274,7 @@ export async function runJourney(
       video: back,
       ...(backLag?.frame ? { lagFrame: backLag.frame } : {}),
       checks: [
-        ...layoutChecks(list, BUNDLE_ID),
+        ...layoutChecks(list, device.bundleId),
         check("tab bar back", inside(tabBarRect(list), list), describeRect(tabBarRect(list))),
         ...(backLag ? [backLag.check] : []),
       ],

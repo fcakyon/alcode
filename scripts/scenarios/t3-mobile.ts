@@ -4,40 +4,34 @@ import { test as base } from "@e2e-dev/mobile";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { APP_DIR, MOBILE, MOBILE_T3_HOME } from "../e2e.config.ts";
+import { MOBILE_DEV_IDS } from "../lib/mobile-app-ids.ts";
 import { run, ScenarioError } from "./shell.ts";
 import { makeState, runPromise, type T3State } from "./t3.ts";
 
-const APP_ID = "com.akyonlabs.t3code.dev";
 const SCHEME = "t3code-dev";
 
 export interface MobileT3 extends T3State {
   /** Installs the dev client if the device lacks it, loads it from Metro, and pairs it. */
   readonly open: () => Promise<void>;
+  readonly openLink: (url: string) => Promise<void>;
 }
 
 const decodePrepared = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ fingerprint: Schema.String })),
+  Schema.fromJsonString(Schema.Struct({ file: Schema.String })),
 );
 
 /** The dev client built for this checkout's native code, from the shared cache. */
 const devClientPath = Effect.gen(function* () {
-  const path = yield* Path.Path;
   const prepared = yield* run(
     yield* HostProcess.ExecutablePath,
     ["scripts/mobile-native-client.ts", "ensure", "ios", "--prepare"],
     { cwd: APP_DIR },
   );
-  const { fingerprint } = yield* decodePrepared(prepared.stdout.trim().split("\n").at(-1) ?? "");
-  return path.join(
-    yield* HostProcess.HomeDirectory,
-    ".cache/t3code/native-clients/artifacts/ios/development",
-    fingerprint,
-    "T3CodeDev.app",
-  );
+  const { file } = yield* decodePrepared(prepared.stdout.trim().split("\n").at(-1) ?? "");
+  return file;
 });
 
 // A leased device is wiped when it returns to the pool, so one install and pairing last the run.
@@ -56,18 +50,19 @@ export const test = base.extend<{ t3: MobileT3 }>({
       const url = /Pair URL:\s*(\S+)/.exec(`${created.stdout}\n${created.stderr}`)?.[1];
       return url ?? (yield* new ScenarioError({ message: "The server printed no pairing URL." }));
     });
+    // iOS asks before a link opens another app.
+    const openLink = async (url: string) => {
+      await device.openLink(url, { app: MOBILE_DEV_IDS.ios });
+      await device.alert("accept").catch(() => {});
+    };
     await use({
+      openLink,
       ...state,
       open: async () => {
         if (!installed) {
           await device.installApp(await runPromise(devClientPath));
           installed = true;
         }
-        // iOS asks before a link opens another app.
-        const openLink = async (url: string) => {
-          await device.openLink(url, { app: APP_ID });
-          await device.alert("accept").catch(() => {});
-        };
         const metro = encodeURIComponent(`http://${MOBILE.host}:${MOBILE.metroPort}`);
         await openLink(
           `${SCHEME}://expo-development-client/?url=${metro}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,

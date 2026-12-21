@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+import { MOBILE_DEV_IDS, MOBILE_IDS } from "../../scripts/lib/mobile-app-ids.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -72,22 +73,22 @@ const VARIANT_CONFIG = {
   development: {
     appName: "AlCode Dev",
     scheme: "t3code-dev",
-    iosBundleIdentifier: "com.akyonlabs.t3code.dev",
-    androidPackage: "com.akyonlabs.t3code.dev",
+    iosBundleIdentifier: MOBILE_DEV_IDS.ios,
+    androidPackage: MOBILE_DEV_IDS.android,
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
     appName: "AlCode Preview",
     scheme: "t3code-preview",
-    iosBundleIdentifier: "com.akyonlabs.t3code.preview",
-    androidPackage: "com.akyonlabs.t3code.preview",
+    iosBundleIdentifier: `${MOBILE_IDS.ios}.preview`,
+    androidPackage: `${MOBILE_IDS.android}.preview`,
     assets: PREVIEW_ASSETS,
   },
   production: {
     appName: "AlCode",
     scheme: "t3code",
-    iosBundleIdentifier: "com.akyonlabs.t3code",
-    androidPackage: "com.akyonlabs.t3code",
+    iosBundleIdentifier: MOBILE_IDS.ios,
+    androidPackage: MOBILE_IDS.android,
     assets: RELEASE_ASSETS,
   },
 } as const;
