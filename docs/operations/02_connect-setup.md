@@ -5,7 +5,7 @@ The nightly fork uses https://t3.akyonlabs.com for web links and https://connect
 ## Akyon nightly deployment
 
 - Run **Akyon hosted web** manually on `nightly`. In the `akyon-web` GitHub environment set the `CLOUDFLARE_ACCOUNT_ID` variable and a scoped `CLOUDFLARE_API_TOKEN` secret for Worker deployment and the custom domain. The workflow checks the web route and the Apple association file. Android verification requires the fork's signing certificate fingerprint in `assetlinks.json`.
-- Import [openship.json](../../openship.json) from the nightly branch as one OpenShip project on Netcup. Disable automatic deployment on push so only **Akyon Connect** triggers production builds. Review service changes in OpenShip before dispatching this workflow. In the protected `akyon-connect` GitHub environment set `OPENSHIP_ORGANIZATION_ID`, `OPENSHIP_PROJECT_ID` and a project-scoped `OPENSHIP_TOKEN` secret with deployment read and write access. The workflow submits the selected commit and checks that it becomes active. Only the gateway receives public traffic. Keep the upstream Alchemy deployment disabled. It provisions PlanetScale and other services outside this stack.
+- Import [openship.json](../../openship.json) from the nightly branch as one OpenShip project on Netcup. Disable automatic deployment on push so only **AlCode Connect** triggers production builds. Review service changes in OpenShip before dispatching this workflow. In the protected `akyon-connect` GitHub environment set `OPENSHIP_ORGANIZATION_ID`, `OPENSHIP_PROJECT_ID` and a project-scoped `OPENSHIP_TOKEN` secret with deployment read and write access. The workflow submits the selected commit and checks that it becomes active. Only the gateway receives public traffic. Keep the upstream Alchemy deployment disabled. It provisions PlanetScale and other services outside this stack.
 
 ### Connect on Netcup
 
@@ -14,7 +14,7 @@ The nightly fork uses https://t3.akyonlabs.com for web links and https://connect
 - Use a Cloudflare API token scoped to tunnel management and DNS edits in the specified account and zone. TUNNEL_DOMAIN must match the zone and support HTTPS for generated hostnames. Each server gets its own tunnel. Existing Tailscale routes stay independent. Do not send the relay through a caching proxy.
 - Sign in on each server and enable Connect. All linked servers appear on clients signed into the same account. Each linked server must be running to handle connections, guest links and tasks.
 - Threads and repositories stay on the user's server. The relay stores device tokens, project and thread titles, activity summaries and delivery results. It handles webhook bodies and can retain them for up to 24 hours when offline holding is enabled. Send only sanitized incident fields.
-- A private Redalert receiver can launch an investigation on an always-on T3 server without Connect. The managed webhook route and mobile notifications require Connect. Apple delivers iOS notifications through APNs.
+- Redalert uses signed OpenShip notifications and native Connect webhooks to start investigations on a linked server. Apple delivers iOS notifications through APNs.
 
 ## Nitro iOS beta
 
@@ -24,7 +24,7 @@ The nightly fork uses https://t3.akyonlabs.com for web links and https://connect
 
 ## Akyon account setup
 
-The Go service and web application both use pbauth 0.9.0. Set Google, GitHub and Apple login credentials on auth only. Register https://connect.akyonlabs.com/api/oauth2-redirect as their callback. Use the Akyon Labs SES SMTP credentials for verification, sign-in codes and deletion notices. The auth service uses STARTTLS in eu-north-1 on port 2587.
+The [Go service](../../infra/connect/auth/go.mod) and [web application](../../infra/connect/web/package.json) use pbauth. Set Google, GitHub, Apple and Hugging Face login credentials on the auth service only. Register https://connect.akyonlabs.com/api/oauth2-redirect as their callback. Use the Akyon Labs SES SMTP credentials for verification, sign-in codes and deletion notices. The auth service uses STARTTLS in eu-north-1 on port 2587.
 
 Desktop, browser and mobile clients show an activation code. Approve only a matching code from a device you are connecting. Headless CLI sign-in uses the same page at /activate. Browser-capable CLIs use PKCE with a loopback callback. Manage linked identities and revoke grants at https://connect.akyonlabs.com/. Account deletion enters the relay cleanup queue on its next five-minute sweep.
 

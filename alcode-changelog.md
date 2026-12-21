@@ -1,13 +1,21 @@
-# t3code-fcakyon changelog
+# AlCode changelog
 
-Active fork-only features, fixes, and release infrastructure on `nightly` (relative to `upstream/main`):
+AlCode tracks [T3 Code](https://github.com/pingdotgg/t3code) on `nightly`. This page lists the features, refactors, fixes and deployment changes the fork still carries. [Compare the upstream mirror with nightly](https://github.com/fcakyon/t3code/compare/main...nightly) for the full diff since their last common commit.
 
-## Release & fork
+## AlCode Connect
 
-- feat: Match the upstream Connect sign-in layout, add Hugging Face alongside Google, Apple and GitHub, and use the navy AlCode mark ([`506446004e9`](https://github.com/fcakyon/t3code/commit/506446004e9), [`3117f496b87`](https://github.com/fcakyon/t3code/commit/3117f496b87), [`24424551bb5`](https://github.com/fcakyon/t3code/commit/24424551bb5)).
+Upstream provides device linking, remote access, webhooks and push notifications. AlCode changes the identity provider and where Connect runs. See [Connect setup](./docs/operations/02_connect-setup.md) for deployment and verification.
+
+- **Sign-in** uses [PocketBase and pbauth](./infra/connect/auth/main.go) in place of Clerk. Users can sign in with a password, an email code, Google, GitHub, Apple or [Hugging Face](https://github.com/fcakyon/t3code/commit/3117f496b87). The [Connect pages](./infra/connect/web/src) remember the last login in that browser and preserve the device code through sign-in for explicit approval.
+- **Session refactor** gives web, desktop and mobile a [shared device authorization and refresh flow](./packages/client-runtime/src/relay/akyonSession.ts). The relay verifies [Connect identity claims](./packages/shared/src/akyonIdentity.ts) and distinguishes CLI grants from app sessions.
+- **Relay refactor** runs upstream handlers on [Netcup](./infra/relay/src/netcup). SQLite stores offline webhook inboxes. PostgreSQL stores relay data and queues push deliveries and tunnel cleanup. Managed connections still use Cloudflare Tunnel.
+- **OpenShip deployment** uses the [Connect workflow](./.github/workflows/fork-connect.yml) and [openship.json](./openship.json) to deploy the gateway, PocketBase, relay and PostgreSQL on Netcup for [connect.akyonlabs.com](https://connect.akyonlabs.com). The [web workflow](./.github/workflows/fork-web.yml) publishes [t3.akyonlabs.com](https://t3.akyonlabs.com) to Cloudflare independently. Both run on manual dispatch.
+- **Branding** follows the [upstream sign-in layout](https://github.com/fcakyon/t3code/commit/506446004e9) with the [navy AlCode mark](https://github.com/fcakyon/t3code/commit/24424551bb5) on the account, activation and consent pages and their favicons.
+
+## Release and fork maintenance
+
 - build: Archive Nitro iOS on manual nightly runs. Upload to TestFlight only when requested and choose the next build number from App Store Connect ([`516b56b3685`](https://github.com/fcakyon/t3code/commit/516b56b3685)).
 - feat: Brand the apps as AlCode and sign and notarize macOS nightlies ([`8f94cf02d97`](https://github.com/fcakyon/t3code/commit/8f94cf02d97)).
-- feat: Host Connect and the web client on Akyon infrastructure with separate manual deployments, a PocketBase sign-in flow and a self-hosted relay ([`516b56b3685`](https://github.com/fcakyon/t3code/commit/516b56b3685), [`f0c80b59ff5`](https://github.com/fcakyon/t3code/commit/f0c80b59ff5)).
 - feat: Dispatch-only nightly builds splitting Linux x64 CLI and Windows x64 Desktop + CLI onto public GitHub Actions (`ubuntu-latest`) and macOS arm64 Desktop + CLI onto OpenShip Actions (`m5max`), `fcakyon/t3code` update feeds, and a macOS `.zip` update swap for existing ad hoc installs in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/t3code/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/t3code/commit/aa3e7435e4)).
 - docs: Remove the root `CLAUDE.md` shim.
 - test: Keep the default Akyon relay out of browser tests that mount the app without the Connect sign-in provider.
