@@ -17,9 +17,12 @@ import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgro
 import { hubRoutes, windowLimitsModel } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as PubSub from "effect/PubSub";
@@ -28,7 +31,6 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as HttpClientError from "effect/http/HttpClientError";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -72,7 +74,7 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
-    readonly refreshCredits: Effect.Effect<void>;
+    readonly refreshCredits: (options?: { readonly fresh?: boolean }) => Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
@@ -207,7 +209,7 @@ export const kalanCredits = (json: string) =>
             ...grant,
             observedAt: checkedAt,
             driver: ProviderDriverKind.make(provider === "claude" ? "claudeAgent" : provider),
-            renews,
+            ...(renews === undefined ? {} : { renews }),
           };
         });
       return apiCredits.length === 0
@@ -459,7 +461,7 @@ export const make = Effect.gen(function* () {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
-    refreshCredits: Effect.void,
+    refreshCredits: Effect.fn("UsageLimitSources.refreshCredits")(() => Effect.void),
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {
@@ -479,26 +481,122 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const sources = yield* make;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const credits = yield* SubscriptionRef.make<readonly UsageLimitSourceSnapshot[]>([]);
-    const readCredits = spawner
-      .string(
-        ChildProcess.make("kalan", ["--json", "--credits"], {
-          stdin: "ignore",
-          stderr: "ignore",
-          forceKillAfter: "1 second",
+    const layerScope = yield* Effect.scope;
+    const creditsRef = yield* Ref.make<readonly UsageLimitSourceSnapshot[]>([]);
+    const creditsChanges = yield* Effect.acquireRelease(
+      PubSub.unbounded<readonly UsageLimitSourceSnapshot[]>(),
+      PubSub.shutdown,
+    );
+    const creditsLock = yield* Semaphore.make(1);
+    const inFlightRef = yield* Ref.make<
+      Record<"auto" | "fresh", Deferred.Deferred<void> | undefined>
+    >({
+      auto: undefined,
+      fresh: undefined,
+    });
+
+    const publishCredits = (next: readonly UsageLimitSourceSnapshot[]) =>
+      Ref.modify(creditsRef, (previous) =>
+        samePlainValue(previous, next) ? [false, previous] : [true, next],
+      ).pipe(
+        Effect.flatMap((changed) => (changed ? PubSub.publish(creditsChanges, next) : Effect.void)),
+      );
+
+    const readCredits = (fresh: boolean) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const handle = yield* spawner.spawn(
+            ChildProcess.make(
+              "kalan",
+              fresh ? ["--json", "--credits", "--refresh"] : ["--json", "--credits"],
+              {
+                stdin: "ignore",
+                stderr: "ignore",
+                forceKillAfter: "1 second",
+              },
+            ),
+          );
+          const [stdout, exitCode] = yield* Effect.all(
+            [Stream.mkString(Stream.decodeText(handle.stdout)), handle.exitCode],
+            { concurrency: "unbounded" },
+          );
+          if (exitCode !== 0) return Option.none<readonly UsageLimitSourceSnapshot[]>();
+          return Option.some(yield* kalanCredits(stdout));
         }),
-      )
-      .pipe(Effect.timeout("5 seconds"), Effect.flatMap(kalanCredits));
+      ).pipe(
+        Effect.timeoutOption("20 seconds"),
+        Effect.orElseSucceed(() =>
+          Option.none<Option.Option<readonly UsageLimitSourceSnapshot[]>>(),
+        ),
+        Effect.map(Option.flatten),
+      );
+
+    const runRead = (fresh: boolean) =>
+      readCredits(fresh).pipe(
+        Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: publishCredits })),
+        creditsLock.withPermits(1),
+        Effect.ignoreCause({ log: true }),
+      );
+
+    // Claim and fork together on layerScope so a disconnecting caller cannot cancel waiters' read.
+    const claimRead = (fresh: boolean) => {
+      const slot = fresh ? "fresh" : "auto";
+      return Effect.uninterruptible(
+        Effect.gen(function* () {
+          const [owner, completion] = yield* Ref.modify(
+            inFlightRef,
+            (
+              state,
+            ): readonly [
+              readonly [boolean, Deferred.Deferred<void>],
+              Record<"auto" | "fresh", Deferred.Deferred<void> | undefined>,
+            ] => {
+              const existing = fresh ? state.fresh : (state.fresh ?? state.auto);
+              if (existing !== undefined) return [[false, existing] as const, state];
+              const next = Deferred.makeUnsafe<void>();
+              return [[true, next] as const, { ...state, [slot]: next }];
+            },
+          );
+          if (owner) {
+            const settle = (exit: Exit.Exit<void>) =>
+              Ref.update(inFlightRef, (state) => ({ ...state, [slot]: undefined })).pipe(
+                Effect.andThen(Deferred.done(completion, exit)),
+              );
+            const fiber = yield* runRead(fresh).pipe(
+              Effect.onExit(settle),
+              Effect.forkIn(layerScope, { startImmediately: true }),
+            );
+            // A closed or closing layerScope returns a pre-interrupted fiber without running onExit.
+            if (fiber.pollUnsafe() !== undefined) yield* settle(Exit.void);
+          }
+          return completion;
+        }),
+      );
+    };
+
+    const creditStream = Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(creditsChanges);
+        const snapshot = yield* Ref.get(creditsRef);
+        return Stream.concat(Stream.make(snapshot), Stream.fromSubscription(subscription));
+      }),
+    );
+
     return {
       ...sources,
-      refreshCredits: SubscriptionRef.updateEffect(credits, (previous) =>
-        readCredits.pipe(Effect.orElseSucceed(() => previous)),
-      ),
-      streamChanges: Stream.zipLatestWith(
-        sources.streamChanges,
-        SubscriptionRef.changes(credits),
-        (hubs, grants) => [...hubs, ...grants],
-      ).pipe(Stream.changesWith((before, after) => samePlainValue(before, after))),
+      current: Effect.zipWith(sources.current, Ref.get(creditsRef), (hubs, grants) => [
+        ...hubs,
+        ...grants,
+      ]),
+      refreshCredits: Effect.fn("UsageLimitSources.refreshCredits")(function* (options?: {
+        readonly fresh?: boolean;
+      }) {
+        yield* Deferred.await(yield* claimRead(options?.fresh === true));
+      }),
+      streamChanges: Stream.zipLatestWith(sources.streamChanges, creditStream, (hubs, grants) => [
+        ...hubs,
+        ...grants,
+      ]).pipe(Stream.changesWith((before, after) => samePlainValue(before, after))),
     };
   }),
 ).pipe(Layer.provide(SecretResolverLayer.layer));
@@ -509,7 +607,7 @@ export const layerEmpty: Layer.Layer<UsageLimitSources> = Layer.succeed(
     current: Effect.succeed([]),
     streamChanges: Stream.make([]),
     refresh: Effect.void,
-    refreshCredits: Effect.void,
+    refreshCredits: Effect.fn("UsageLimitSources.refreshCredits")(() => Effect.void),
     consumeResetCredit: Effect.fn("UsageLimitSources.consumeResetCredit")(() =>
       Effect.die("UsageLimitSources.layerEmpty does not consume reset credits"),
     ),

@@ -457,7 +457,7 @@ const makeLayerConfigSources = () => {
     Layer.succeed(
       UsageLimitSources.UsageLimitSources,
       UsageLimitSources.UsageLimitSources.of({
-        refreshCredits: Effect.void,
+        refreshCredits: () => Effect.void,
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
         refresh: Effect.void,
@@ -2312,7 +2312,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       Layer.succeed(
         UsageLimitSources.UsageLimitSources,
         UsageLimitSources.UsageLimitSources.of({
-          refreshCredits: Effect.void,
+          refreshCredits: () => Effect.void,
           current: Effect.succeed([]),
           streamChanges: Stream.make([]),
           refresh: Effect.void,
@@ -2726,7 +2726,7 @@ it.effect(
         Layer.succeed(
           UsageLimitSources.UsageLimitSources,
           UsageLimitSources.UsageLimitSources.of({
-            refreshCredits: Effect.void,
+            refreshCredits: () => Effect.void,
             current: Effect.succeed([initialSource]),
             streamChanges: Stream.unwrap(
               Effect.map(PubSub.subscribe(sourceChanges), (subscription) =>
@@ -2893,6 +2893,94 @@ it.effect(
       assert.equal(realSourceUpdate.type, "usageLimitSourcesUpdated");
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+    }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
+);
+
+it.effect(
+  "serverRefreshProviders limitsOnly forwards fresh to refreshCredits and skips source refreshes when scoped to an instance",
+  () =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("codex-primary");
+      const calls: string[] = [];
+      const limitCalls: Array<{
+        readonly instanceId?: ProviderInstanceId;
+        readonly fresh?: boolean;
+      }> = [];
+      const responses = yield* Queue.unbounded<unknown>();
+      const configRpcServices = Layer.mergeAll(
+        layerServerConfigRpcServices("limits-refresh-test"),
+        overrideService(ProviderRegistry.ProviderRegistry, {
+          refreshUsageLimits: (targetInstanceId, options) =>
+            Effect.sync(() => {
+              limitCalls.push({
+                ...(targetInstanceId === undefined ? {} : { instanceId: targetInstanceId }),
+                ...(options?.fresh === undefined ? {} : { fresh: options.fresh }),
+              });
+            }),
+        }),
+        overrideService(UsageLimitSources.UsageLimitSources, {
+          refresh: Effect.sync(() => {
+            calls.push("refresh");
+          }),
+          refreshCredits: (options) =>
+            Effect.sync(() => {
+              calls.push(`refreshCredits:${options?.fresh === true}`);
+            }),
+        }),
+      );
+      const server = yield* RpcServer.makeNoSerialization(
+        RpcGroup.make(WsServerRefreshProvidersRpc),
+        {
+          ...WS_RPC_SERVER_OPTIONS,
+          onFromServer: (response) =>
+            response._tag === "Exit" && response.exit._tag === "Success"
+              ? Queue.offer(responses, response.exit.value)
+              : Effect.void,
+        },
+      ).pipe(
+        Effect.provide(
+          makeServerConfigRpcLayer("limits-refresh-test").pipe(Layer.provide(configRpcServices)),
+        ),
+      );
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("limits-auto"),
+        tag: WS_METHODS.serverRefreshProviders,
+        payload: { limitsOnly: true },
+        headers: Headers.empty,
+      });
+      assert.deepEqual(yield* Queue.take(responses), { providers: [] });
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("limits-fresh"),
+        tag: WS_METHODS.serverRefreshProviders,
+        payload: { limitsOnly: true, fresh: true },
+        headers: Headers.empty,
+      });
+      assert.deepEqual(yield* Queue.take(responses), { providers: [] });
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("limits-scoped"),
+        tag: WS_METHODS.serverRefreshProviders,
+        payload: { limitsOnly: true, fresh: true, instanceId },
+        headers: Headers.empty,
+      });
+      assert.deepEqual(yield* Queue.take(responses), { providers: [] });
+
+      assert.deepEqual(calls, [
+        "refresh",
+        "refreshCredits:false",
+        "refresh",
+        "refreshCredits:true",
+      ]);
+      assert.deepEqual(limitCalls, [
+        { fresh: false },
+        { fresh: true },
+        { instanceId, fresh: true },
+      ]);
     }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
 );
 

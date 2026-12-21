@@ -104,6 +104,132 @@ it("keeps provider credits separate from quota and only counts hours for timed r
   expect(copy("2026-08-01")?.renewal).toBeNull();
 });
 
+it("merges Kalan credits for codex, claudeAgent, and credit-only antigravity using newest observedAt", () => {
+  const codexDriver = ProviderDriverKind.make("codex");
+  const claudeDriver = ProviderDriverKind.make("claudeAgent");
+  const antigravityDriver = ProviderDriverKind.make("antigravity");
+  const renews = new Intl.DateTimeFormat("sv-SE").format(now + 28 * 86400000);
+  const olderSource = {
+    kind: "kalan" as const,
+    id: UsageLimitSourceId.make("kalan:default"),
+    label: "Kalan",
+    checkedAt: "2026-09-03T11:00:00Z",
+    accounts: [],
+    apiCredits: [
+      {
+        driver: codexDriver,
+        currency: "USD",
+        remaining: 40,
+        granted: 54,
+        observedAt: "2026-09-03T11:00:00Z",
+        issued: "2026-09-01T00:00:00Z",
+        expires: "2026-10-01T00:00:00Z",
+        renews,
+      },
+    ],
+  };
+  const newerSource = {
+    kind: "kalan" as const,
+    id: UsageLimitSourceId.make("kalan:default"),
+    label: "Kalan",
+    checkedAt: "2026-09-03T12:00:00Z",
+    accounts: [],
+    apiCredits: [
+      {
+        driver: codexDriver,
+        currency: "USD",
+        remaining: 53.98,
+        granted: 54,
+        observedAt: "2026-09-03T12:00:00Z",
+        issued: "2026-09-01T00:00:00Z",
+        expires: "2026-10-01T00:00:00Z",
+        renews,
+      },
+      {
+        driver: claudeDriver,
+        currency: "USD",
+        remaining: 200,
+        granted: 200,
+        observedAt: "2026-09-03T12:00:00Z",
+        issued: "2026-09-01T00:00:00Z",
+        expires: "2026-10-01T00:00:00Z",
+      },
+      {
+        driver: antigravityDriver,
+        currency: "TRY",
+        remaining: 750,
+        granted: 1000,
+        observedAt: "2026-09-03T12:00:00Z",
+        issued: "2026-01-01T00:00:00Z",
+        expires: "2027-01-01T00:00:00Z",
+      },
+    ],
+  };
+  const selected = new Map([
+    [
+      EnvironmentId.make("host-b"),
+      {
+        entry: { target: { label: "host-b" } },
+        serverConfig: {
+          providers: [],
+          usageLimitSources: [newerSource],
+        },
+      },
+    ],
+    [
+      EnvironmentId.make("host-a"),
+      {
+        entry: { target: { label: "host-a" } },
+        serverConfig: {
+          providers: [
+            provider({
+              usageLimits: { checkedAt: "2026-09-03T12:00:00Z", windows: [window] },
+            }),
+            provider({
+              instanceId: ProviderInstanceId.make("claude"),
+              driver: claudeDriver,
+              usageLimits: { checkedAt: "2026-09-03T12:00:00Z", windows: [window] },
+            }),
+          ],
+          usageLimitSources: [olderSource],
+        },
+      },
+    ],
+  ]);
+  const pools = collectUsagePools(selected, now);
+  expect(pools.map((pool) => pool.driver)).toEqual([codexDriver, claudeDriver, antigravityDriver]);
+  expect(collectLimitNotices(selected)).toEqual([]);
+
+  const codexPool = pools.find((pool) => pool.driver === codexDriver);
+  const claudePool = pools.find((pool) => pool.driver === claudeDriver);
+  const antigravityPool = pools.find((pool) => pool.driver === antigravityDriver);
+  expect(codexPool?.windows).toHaveLength(1);
+  expect(codexPool?.apiCredit?.remaining).toBe(53.98);
+  expect(apiCreditCopy(codexPool?.apiCredit, now)).toMatchObject({
+    label: "API credits",
+    percent: 100,
+    pace: "under",
+    paceRemainingPercent: 92,
+    renewal: "Renews in 28d",
+  });
+  expect(claudePool?.windows).toHaveLength(1);
+  expect(apiCreditCopy(claudePool?.apiCredit, now)).toMatchObject({
+    label: "API credits",
+    percent: 100,
+    pace: "under",
+    paceRemainingPercent: 92,
+    renewal: null,
+  });
+  expect(antigravityPool?.windows).toEqual([]);
+  expect(apiCreditCopy(antigravityPool?.apiCredit, now)).toMatchObject({
+    label: "Google Dev credits",
+    percent: 75,
+    pace: null,
+    paceRemainingPercent: null,
+    renewal: null,
+  });
+});
+
 describe("new thread model fallback", () => {
   const selection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };
   const fallback = { instanceId: ProviderInstanceId.make("claude"), model: "claude-fable-5-1" };

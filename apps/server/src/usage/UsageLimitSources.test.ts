@@ -20,17 +20,23 @@ import {
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { ChildProcessSpawner } from "effect/process";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
@@ -70,21 +76,38 @@ it.effect("publishes Kalan balances without converting missing readings to zero"
       currency: "USD",
       remaining: 0,
       granted: 100,
+      issued: "2026-09-01T00:00:00Z",
+      expires: "2026-10-01T00:00:00Z",
       checkedAt: "2026-09-03T12:00:00Z",
     };
     const snapshots = yield* UsageLimitSources.kalanCredits(
       JSON.stringify([
         { provider: "codex", creditsError: "missing" },
-        { provider: "claude", credits: { ...credits, remaining: 42 }, renews: "2026-10-02" },
+        {
+          provider: "codex",
+          credits: { ...credits, remaining: 53.98, granted: 54 },
+          renews: "2026-10-02",
+          creditsError: "OpenAI credit grants request failed",
+        },
+        { provider: "claude", credits: { ...credits, remaining: 42 } },
         { provider: "antigravity", credits },
         { provider: "codex", credits: { ...credits, remaining: 120 } },
       ]),
     );
     const { checkedAt: observedAt, ...grant } = credits;
     expect(snapshots[0]?.apiCredits).toEqual([
-      { ...grant, observedAt, driver: "claudeAgent", remaining: 42, renews: "2026-10-02" },
+      {
+        ...grant,
+        observedAt,
+        driver: "codex",
+        remaining: 53.98,
+        granted: 54,
+        renews: "2026-10-02",
+      },
+      { ...grant, observedAt, driver: "claudeAgent", remaining: 42 },
       { ...grant, observedAt, driver: "antigravity" },
     ]);
+    expect(snapshots[0]?.apiCredits?.[1]).not.toHaveProperty("renews");
     expect(() =>
       encodeConfigEvent({
         version: 1,
@@ -92,6 +115,294 @@ it.effect("publishes Kalan balances without converting missing readings to zero"
         payload: { sources: snapshots },
       }),
     ).not.toThrow();
+  }),
+);
+
+const kalanBaseCredits = {
+  currency: "USD",
+  issued: "2026-12-01T00:00:00Z",
+  expires: "2027-01-01T00:00:00Z",
+  checkedAt: "2026-12-21T12:00:00Z",
+};
+
+const kalanThreeProviderPayload = (codexRemaining: number, checkedAt: string) =>
+  JSON.stringify([
+    {
+      provider: "codex",
+      credits: { ...kalanBaseCredits, remaining: codexRemaining, granted: 50, checkedAt },
+      renews: "2027-01-01",
+    },
+    {
+      provider: "claude",
+      credits: { ...kalanBaseCredits, remaining: 200, granted: 200, checkedAt },
+    },
+    {
+      provider: "antigravity",
+      credits: {
+        ...kalanBaseCredits,
+        currency: "TRY",
+        remaining: 0,
+        granted: 1000,
+        expires: "2027-12-01T00:00:00Z",
+        checkedAt,
+      },
+    },
+  ]);
+
+const makeKalanTestLayer = (
+  quotaId: UsageLimitSourceId,
+  mockSpawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
+) =>
+  UsageLimitSources.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerUsageTestEnv(
+          {
+            usageLimitSources: {
+              [quotaId]: {
+                kind: "http",
+                url: "https://quota.test/v1",
+                managementKey: "test-token",
+                enabled: true,
+              },
+            },
+          },
+          HttpClient.make((request) =>
+            Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                Response.json({
+                  version: 1,
+                  accounts: [{ id: "acc-1", label: "Account 1", windows: [] }],
+                }),
+              ),
+            ),
+          ),
+        ),
+        Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, mockSpawner),
+        FileSystem.layerNoop({}),
+      ),
+    ),
+  );
+
+const makeKalanHandle = (output: string, exitCode: number, stdout?: Stream.Stream<Uint8Array>) =>
+  ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(1),
+    exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+    exitStatus: Effect.succeed({
+      _tag: "Exited",
+      code: ChildProcessSpawner.ExitCode(exitCode),
+    }),
+    isRunning: Effect.succeed(false),
+    kill: () => Effect.void,
+    unref: Effect.succeed(Effect.void),
+    stdin: Sink.drain,
+    stdout: stdout ?? Stream.make(new TextEncoder().encode(output)),
+    stderr: Stream.empty,
+    all: Stream.empty,
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+  });
+
+const expectedKalanCredits = (codexRemaining: number, observedAt: string) => {
+  const { checkedAt: _checkedAt, ...grant } = kalanBaseCredits;
+  return [
+    {
+      ...grant,
+      observedAt,
+      driver: "codex",
+      remaining: codexRemaining,
+      granted: 50,
+      renews: "2027-01-01",
+    },
+    { ...grant, observedAt, driver: "claudeAgent", remaining: 200, granted: 200 },
+    {
+      ...grant,
+      observedAt,
+      driver: "antigravity",
+      currency: "TRY",
+      remaining: 0,
+      granted: 1000,
+      expires: "2027-12-01T00:00:00Z",
+    },
+  ];
+};
+
+it.effect(
+  "coalesces Kalan reads across leader interruption, merges with hub sources, and forwards --refresh",
+  () => {
+    const calls: string[][] = [];
+    const quotaId = UsageLimitSourceId.make("quota");
+    const observedAt = kalanBaseCredits.checkedAt;
+    let nextOutput = kalanThreeProviderPayload(42, observedAt);
+    let gate:
+      | {
+          readonly started: Deferred.Deferred<void>;
+          readonly release: Deferred.Deferred<void>;
+        }
+      | undefined;
+    const mockSpawner = ChildProcessSpawner.make((command) =>
+      Effect.gen(function* () {
+        if (command._tag === "StandardCommand") {
+          calls.push(command.args.map((arg) => String(arg)));
+        }
+        const currentGate = gate;
+        const output = nextOutput;
+        if (currentGate) {
+          yield* Deferred.succeed(currentGate.started, undefined);
+          yield* Deferred.await(currentGate.release);
+        }
+        return makeKalanHandle(output, 0);
+      }),
+    );
+    return Effect.gen(function* () {
+      const sources = yield* UsageLimitSources.UsageLimitSources;
+      yield* sources.refresh;
+      const emissions = yield* Queue.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>();
+      yield* sources.streamChanges.pipe(
+        Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
+        Effect.forkScoped,
+      );
+      const initialEmitted = yield* Queue.take(emissions);
+      expect(initialEmitted.map((source) => source.id)).toEqual([quotaId]);
+
+      gate = { started: yield* Deferred.make<void>(), release: yield* Deferred.make<void>() };
+      const firstAuto = yield* Effect.forkScoped(sources.refreshCredits(), {
+        startImmediately: true,
+      });
+      yield* Deferred.await(gate.started);
+      const secondAuto = yield* Effect.forkScoped(sources.refreshCredits(), {
+        startImmediately: true,
+      });
+      yield* Fiber.interrupt(firstAuto);
+
+      const freshObservedAt = "2026-12-21T12:05:00Z";
+      nextOutput = kalanThreeProviderPayload(35, freshObservedAt);
+      const freshFiber = yield* Effect.forkScoped(sources.refreshCredits({ fresh: true }), {
+        startImmediately: true,
+      });
+      const freshFiber2 = yield* Effect.forkScoped(sources.refreshCredits({ fresh: true }), {
+        startImmediately: true,
+      });
+      const thirdAuto = yield* Effect.forkScoped(sources.refreshCredits(), {
+        startImmediately: true,
+      });
+
+      const activeGate = gate;
+      gate = undefined;
+      yield* Deferred.succeed(activeGate.release, undefined);
+      yield* Fiber.join(secondAuto);
+      yield* Fiber.join(freshFiber);
+      yield* Fiber.join(freshFiber2);
+      yield* Fiber.join(thirdAuto);
+
+      const autoEmitted = yield* Queue.take(emissions);
+      expect(autoEmitted.map((source) => source.id)).toEqual([quotaId, "kalan:default"]);
+      expect(autoEmitted[1]?.apiCredits).toEqual(expectedKalanCredits(42, observedAt));
+
+      const expectedFresh = expectedKalanCredits(35, freshObservedAt);
+      const freshEmitted = yield* Queue.take(emissions);
+      expect(freshEmitted.map((source) => source.id)).toEqual([quotaId, "kalan:default"]);
+      expect(freshEmitted[1]?.apiCredits).toEqual(expectedFresh);
+      expect((yield* sources.current).map((source) => source.id)).toEqual([
+        quotaId,
+        "kalan:default",
+      ]);
+      expect((yield* sources.current)[1]?.apiCredits).toEqual(expectedFresh);
+      expect(calls).toEqual([
+        ["--json", "--credits"],
+        ["--json", "--credits", "--refresh"],
+      ]);
+    }).pipe(Effect.provide(makeKalanTestLayer(quotaId, mockSpawner)));
+  },
+);
+
+it.effect(
+  "preserves prior Kalan credits across non-zero exit with valid JSON, decode failure, and timeout",
+  () => {
+    const quotaId = UsageLimitSourceId.make("quota");
+    let response: { readonly output: string; readonly exitCode: number; readonly hang?: true } = {
+      output: kalanThreeProviderPayload(42, kalanBaseCredits.checkedAt),
+      exitCode: 0,
+    };
+    const hangStarted = Deferred.makeUnsafe<void>();
+    const never = Deferred.makeUnsafe<Uint8Array>();
+    const mockSpawner = ChildProcessSpawner.make(() => {
+      const current = response;
+      return Effect.succeed(
+        current.hang
+          ? makeKalanHandle(
+              "",
+              0,
+              Stream.fromEffect(
+                Deferred.succeed(hangStarted, undefined).pipe(
+                  Effect.andThen(Deferred.await(never)),
+                ),
+              ),
+            )
+          : makeKalanHandle(current.output, current.exitCode),
+      );
+    });
+    return Effect.gen(function* () {
+      const sources = yield* UsageLimitSources.UsageLimitSources;
+      yield* sources.refresh;
+      const emissions = yield* Queue.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>();
+      yield* sources.streamChanges.pipe(
+        Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
+        Effect.forkScoped,
+      );
+      yield* Queue.take(emissions);
+
+      yield* sources.refreshCredits();
+      const firstEmitted = yield* Queue.take(emissions);
+      expect(firstEmitted[1]?.apiCredits?.[0]?.remaining).toBe(42);
+
+      response = {
+        output: kalanThreeProviderPayload(99, "2026-12-21T12:08:00Z"),
+        exitCode: 1,
+      };
+      yield* sources.refreshCredits({ fresh: true });
+      expect((yield* sources.current)[1]?.apiCredits?.[0]?.remaining).toBe(42);
+
+      response = { output: "not-json", exitCode: 0 };
+      yield* sources.refreshCredits({ fresh: true });
+      expect((yield* sources.current)[1]?.apiCredits?.[0]?.remaining).toBe(42);
+
+      response = { output: "", exitCode: 0, hang: true };
+      const timedOut = yield* Effect.forkScoped(sources.refreshCredits({ fresh: true }), {
+        startImmediately: true,
+      });
+      yield* Deferred.await(hangStarted);
+      yield* TestClock.adjust("19 seconds");
+      expect(timedOut.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(timedOut);
+      expect((yield* sources.current)[1]?.apiCredits?.[0]?.remaining).toBe(42);
+
+      response = { output: kalanThreeProviderPayload(30, "2026-12-21T12:10:00Z"), exitCode: 0 };
+      yield* sources.refreshCredits({ fresh: true });
+      const nextEmitted = yield* Queue.take(emissions);
+      expect(nextEmitted[1]?.apiCredits?.[0]?.remaining).toBe(30);
+      expect(yield* Queue.size(emissions)).toBe(0);
+    }).pipe(Effect.provide(makeKalanTestLayer(quotaId, mockSpawner)));
+  },
+);
+
+it.effect("returns promptly when refreshCredits runs after the layer scope closes", () =>
+  Effect.gen(function* () {
+    const quotaId = UsageLimitSourceId.make("quota");
+    let calls = 0;
+    const mockSpawner = ChildProcessSpawner.make(() => {
+      calls += 1;
+      return Effect.succeed(makeKalanHandle("[]", 0));
+    });
+    const scope = yield* Scope.make();
+    const ctx = yield* Layer.buildWithScope(makeKalanTestLayer(quotaId, mockSpawner), scope);
+    const sources = Context.get(ctx, UsageLimitSources.UsageLimitSources);
+    yield* Scope.close(scope, Exit.void);
+    yield* sources.refreshCredits();
+    yield* sources.refreshCredits({ fresh: true });
+    expect(calls).toBe(0);
   }),
 );
 
@@ -533,7 +844,7 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
             Layer.succeed(
               UsageLimitSources.UsageLimitSources,
               UsageLimitSources.UsageLimitSources.of({
-                refreshCredits: Effect.void,
+                refreshCredits: () => Effect.void,
                 current: Effect.sync(() => current),
                 refresh: Effect.suspend(() => refresh),
                 streamChanges: Stream.empty,

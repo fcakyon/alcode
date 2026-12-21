@@ -52,7 +52,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 ## Usage, MCP & other providers
 
-- feat: Show saved [Kalan](https://github.com/fcakyon/kalan) API balances below the existing limits on desktop and both mobile clients. Show a renewal countdown only when Kalan reports one.
+- feat: Show [Kalan](https://github.com/fcakyon/kalan) browser-session API balances below the existing limits on desktop and both mobile clients, forwarding `--refresh` on unscoped limits-only manual refreshes and exposing them in `UsageLimitSources.current`. Show a renewal countdown only when Kalan reports one.
 - fix: Strip the trailing runtime block when an attachment follows the wrapped ACP prompt during replay. [Upstream #60470](https://github.com/pingdotgg/t3code/pull/60470) handles plain follow-ups.
 - feat: Share native provider usage pace with clients, expose non-Fable weekly usage windows to agents, refresh stale delegation capability data, and open selected metrics from desktop `/usage` deep links ([`f96aad41f0`](https://github.com/fcakyon/t3code/commit/f96aad41f0), [`84b933553c`](https://github.com/fcakyon/t3code/commit/84b933553c), [`abeb40096f`](https://github.com/fcakyon/t3code/commit/abeb40096f)).
 - fix: Let Auto threads on Auto-capable providers pass HTML paths to `html_preview` and `html_render`, and hide OpenCode Auto while it lacks automatic review ([#37077](https://github.com/pingdotgg/t3code/issues/37077), [#11458](https://github.com/pingdotgg/t3code/issues/11458), [`7beaec6580`](https://github.com/fcakyon/t3code/commit/7beaec6580)).
