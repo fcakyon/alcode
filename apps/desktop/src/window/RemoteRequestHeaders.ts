@@ -9,6 +9,7 @@ export interface MainWindowRequestHeaderPolicy {
   readonly desktopOrigin: string;
   readonly mainWebContentsId: number;
   readonly clerkFrontendApiHostname?: string | undefined;
+  readonly relayOrigin: string | null;
   readonly devServerOrigin?: string | undefined;
   readonly isDevelopment: boolean;
 }
@@ -70,6 +71,7 @@ function hasExactDesktopOriginHeader(
 }
 
 function shouldPreserveOriginHeader(policy: MainWindowRequestHeaderPolicy, url: URL): boolean {
+  if (url.origin === policy.relayOrigin) return true;
   const hostname = normalizeHostname(url.hostname);
   if (
     policy.clerkFrontendApiHostname !== undefined &&

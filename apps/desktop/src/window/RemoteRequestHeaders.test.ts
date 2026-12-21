@@ -9,34 +9,35 @@ const packagedPolicy: MainWindowRequestHeaderPolicy = {
   desktopOrigin: "t3code://app",
   mainWebContentsId: 42,
   clerkFrontendApiHostname: "clerk.t3.codes",
+  relayOrigin: "https://connect.example.com",
   isDevelopment: false,
 };
 
 describe("RemoteRequestHeaders", () => {
-  it.each(["https://remote.example.com/.well-known/t3/environment"])(
-    "strips Origin and Sec-Fetch-* on outbound main-window %s requests",
-    (url) => {
-      const headers = stripDesktopOriginHeaders(packagedPolicy, {
-        url,
-        webContentsId: 42,
-        frame: { parent: null },
-        requestHeaders: {
-          Origin: "t3code://app",
-          "Sec-Fetch-Site": "cross-site",
-          "Sec-Fetch-Mode": "cors",
-          "Sec-Fetch-Dest": "empty",
-          "sec-fetch-user": "?1",
-          Authorization: "Bearer secret",
-          DPoP: "proof-jwt",
-        },
-      });
-
-      assert.deepEqual(headers, {
+  it.each([
+    "https://remote.example.com/.well-known/t3/environment",
+    "https://connect.example.com:8443/oauth/token",
+  ])("strips Origin and Sec-Fetch-* on outbound main-window %s requests", (url) => {
+    const headers = stripDesktopOriginHeaders(packagedPolicy, {
+      url,
+      webContentsId: 42,
+      frame: { parent: null },
+      requestHeaders: {
+        Origin: "t3code://app",
+        "Sec-Fetch-Site": "cross-site",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Dest": "empty",
+        "sec-fetch-user": "?1",
         Authorization: "Bearer secret",
         DPoP: "proof-jwt",
-      });
-    },
-  );
+      },
+    });
+
+    assert.deepEqual(headers, {
+      Authorization: "Bearer secret",
+      DPoP: "proof-jwt",
+    });
+  });
 
   it("strips lowercase origin headers and allows null frames (WebSocket upgrades and workers)", () => {
     const headers = stripDesktopOriginHeaders(packagedPolicy, {
@@ -55,8 +56,13 @@ describe("RemoteRequestHeaders", () => {
     });
   });
 
-  it("preserves headers for Clerk frontend API requests", () => {
-    for (const url of ["https://clerk.t3.codes/v1/client", "https://CLERK.T3.CODES./v1/client"]) {
+  it("preserves headers for Connect and Clerk requests", () => {
+    for (const url of [
+      "https://connect.example.com/oauth/device_authorization",
+      "https://connect.example.com/oauth/userinfo",
+      "https://clerk.t3.codes/v1/client",
+      "https://CLERK.T3.CODES./v1/client",
+    ]) {
       const headers = stripDesktopOriginHeaders(packagedPolicy, {
         url,
         webContentsId: 42,
