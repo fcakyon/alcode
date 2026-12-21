@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           : "${OPENSHIP_TOKEN:?}" "${PROJECT_ID:?}" "${ORGANIZATION_ID:?}"
-          api=https://app.akyonlabs.com/api/deployments
+          api=https://app.akyonlabs.com/api/proxy/api/deployments
           headers=(-H "Authorization: Bearer $OPENSHIP_TOKEN" -H "X-Organization-Id: $ORGANIZATION_ID" -H "X-Openship-Scope: fixed")
           body=$(jq -nc '{projectId:env.PROJECT_ID,branch:"nightly",commitSha:env.GITHUB_SHA,environment:"production",forceAll:true}')
           id=$(curl -fsS --max-time 60 "${headers[@]}" --json "$body" "$api" | jq -er '.data.deployment_id')
@@ -50,7 +50,7 @@ jobs:
             sleep 10
           done
           curl -fsS --retry 3 "${headers[@]}" -G "$api" --data-urlencode "projectId=$PROJECT_ID" -d 'environment=production&perPage=10' |
-            jq -e --arg id "$id" 'any(.rows[]; .id == $id and .commitSha == env.GITHUB_SHA and .status == "ready" and .isActive == true)'
+            jq -e --arg id "$id" 'any(.data[]; .id == $id and .commitSha == env.GITHUB_SHA and .status == "ready" and .isActive == true)'
       - name: Check public routing and the private boundary
         run: |
           set -euo pipefail
