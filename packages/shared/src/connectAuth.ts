@@ -11,6 +11,24 @@ export const DEFAULT_HOSTED_APP_URL = "https://t3.akyonlabs.com";
 
 export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
 
+const DISALLOWED_LABEL_CHARS =
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu;
+const MAX_CONNECT_DEVICE_LABEL_CODE_POINTS = 80;
+
+/** Strip disallowed control and bidi chars, trim, and cap at 80 Unicode code points to match pbauth. */
+export function normalizeConnectDeviceLabel(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(DISALLOWED_LABEL_CHARS, "").trim();
+  if (cleaned.length <= MAX_CONNECT_DEVICE_LABEL_CODE_POINTS) return cleaned || undefined;
+  let offset = 0;
+  let count = 0;
+  while (offset < cleaned.length && count < MAX_CONNECT_DEVICE_LABEL_CODE_POINTS) {
+    offset += (cleaned.codePointAt(offset) ?? 0) > 0xffff ? 2 : 1;
+    count++;
+  }
+  return cleaned.slice(0, offset).trim() || undefined;
+}
+
 export interface ConnectAuthorizeRequest {
   readonly state: string;
   readonly challenge: string;

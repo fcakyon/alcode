@@ -116,9 +116,18 @@ export function useManagedRelayHostRequests() {
 
 const SESSION_KEY = "t3code.akyon.session";
 
+function readDeviceName(): string | undefined {
+  try {
+    return t3Platform().getAppBuild().deviceName;
+  } catch {
+    return undefined;
+  }
+}
+
 const session = createAkyonSession({
   issuer: RELAY_URL,
   clientId: "akyon-mobile",
+  deviceLabel: readDeviceName,
   storage: {
     read: async () => t3Platform().getSecureItem(SESSION_KEY) ?? null,
     write: async (value) =>

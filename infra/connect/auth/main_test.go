@@ -94,18 +94,43 @@ func TestConnect(t *testing.T) {
 	request("POST", "/oauth/device_authorization", "", "client_id=unknown", 400)
 	for _, client := range []string{"akyon-cli", "akyon-web", "akyon-desktop", "akyon-mobile"} {
 		form := url.Values{"client_id": {client}, "scope": {"openid profile email offline_access"}}
+		if client == "akyon-cli" {
+			form.Set("label", "work-mac")
+		}
 		device := request("POST", "/oauth/device_authorization", "", form.Encode(), 200)
 		code := device["user_code"].(string)
 		preview := request("POST", "/oauth/device/consent", session, `{"user_code":"`+code+`"}`, 200)
-		decision, _ := json.Marshal(map[string]any{"decision": "approve", "user_code": code, "expected_user_id": user.Id, "request_id": preview["request_id"]})
+		body := map[string]any{"decision": "approve", "user_code": code, "expected_user_id": user.Id, "request_id": preview["request_id"]}
+		if client == "akyon-cli" {
+			if preview["label"] != "work-mac" {
+				t.Fatalf("preview label %v want work-mac", preview["label"])
+			}
+			body["label"] = "office-laptop"
+		}
+		decision, _ := json.Marshal(body)
 		request("POST", "/oauth/device/consent", session, string(decision), 200)
 		form.Del("scope")
+		form.Del("label")
 		form.Set("device_code", device["device_code"].(string))
 		form.Set("grant_type", oauth.GrantTypeDeviceCode)
 		grant := request("POST", "/oauth/token", "", form.Encode(), 200)
 		info := request("GET", "/oauth/userinfo", grant["access_token"].(string), "", 200)
 		if info["client_id"] != client || info["sub"] != user.Id || info["resource"] != issuer+"/connect" || info["email_verified"] != true {
 			t.Fatal("unexpected account claims")
+		}
+		if client == "akyon-cli" {
+			grants, _ := request("GET", "/oauth/grants", session, "", 200)["grants"].([]any)
+			if len(grants) != 1 || grants[0].(map[string]any)["label"] != "office-laptop" {
+				t.Fatalf("unexpected grants before rename: %#v", grants)
+			}
+			grantID := grants[0].(map[string]any)["id"].(string)
+			if got := request("PATCH", "/oauth/grants/"+grantID, session, `{"label":"akyon-server"}`, 200)["label"]; got != "akyon-server" {
+				t.Fatalf("renamed label %v want akyon-server", got)
+			}
+			afterGrants, _ := request("GET", "/oauth/grants", session, "", 200)["grants"].([]any)
+			if len(afterGrants) != 1 || afterGrants[0].(map[string]any)["label"] != "akyon-server" {
+				t.Fatalf("unexpected grants after rename: %#v", afterGrants)
+			}
 		}
 		request("POST", "/oauth/revoke", "", "token="+grant["refresh_token"].(string), 200)
 		request("GET", "/oauth/userinfo", grant["access_token"].(string), "", 401)

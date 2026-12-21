@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The CLI loopback OAuth callback is a Node HTTP boundary.
 import * as NodeHttp from "node:http";
+import * as NodeOS from "node:os";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Clock from "effect/Clock";
@@ -26,7 +27,10 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { buildConnectOAuthAuthorizeUrl } from "@t3tools/shared/connectAuth";
+import {
+  buildConnectOAuthAuthorizeUrl,
+  normalizeConnectDeviceLabel,
+} from "@t3tools/shared/connectAuth";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ExternalLauncher from "../process/externalLauncher.ts";
@@ -437,10 +441,12 @@ export const deviceAuthorizationLogin = Effect.fn("cloud.cli_token.device_author
   function* <E, R>(showPrompt: (prompt: DeviceAuthorizationPrompt) => Effect.Effect<void, E, R>) {
     const metadata = yield* cloudCliOAuthConfig;
     const httpClient = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+    const label = normalizeConnectDeviceLabel(NodeOS.hostname());
     const authorization = yield* HttpClientRequest.post(metadata.deviceAuthorizationEndpoint).pipe(
       HttpClientRequest.bodyUrlParams({
         client_id: metadata.clientId,
         scope: metadata.scopes.join(" "),
+        ...(label ? { label } : {}),
       }),
       httpClient.execute,
       Effect.flatMap(HttpClientResponse.schemaBodyJson(DeviceAuthorizationResponse)),

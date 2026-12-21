@@ -32,10 +32,11 @@ function setup(routes: Record<string, Array<Response>>) {
     }),
   );
   let saved: string | null = null;
-  const open = () =>
+  const open = (deviceLabel?: () => string | null | undefined) =>
     createAkyonSession({
       issuer,
       clientId: "akyon-web",
+      ...(deviceLabel !== undefined ? { deviceLabel } : {}),
       storage: {
         read: async () => saved,
         write: async (value) => {
@@ -121,5 +122,27 @@ describe("createAkyonSession", () => {
     expect(calls.at(-1)?.path).toBe("revoke");
     expect(calls.at(-1)?.body.get("token")).toBe("refresh-1");
     expect(await session.token()).toBeNull();
+  });
+
+  it("sends a normalized deviceLabel up to 80 code points when provided", async () => {
+    const longLabel = "  " + "🚀".repeat(85) + "  ";
+    const { reopen, calls } = setup({
+      device_authorization: [
+        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
+        json({ device_code: "device-2", user_code: "JKLM-NPQR", interval: 0, expires_in: 600 }),
+        json({ device_code: "device-3", user_code: "STUV-WXYZ", interval: 0, expires_in: 600 }),
+      ],
+      token: [json(grant), json(grant), json(grant)],
+      userinfo: [json(identity), json(identity), json(identity)],
+    });
+
+    await reopen(() => longLabel).signIn(() => undefined);
+    await reopen(() => "  Work\u202E iPhone  ").signIn(() => undefined);
+    await reopen(() => " \t\uFEFF ").signIn(() => undefined);
+
+    const authCalls = calls.filter((call) => call.path === "device_authorization");
+    expect(authCalls[0]?.body.get("label")).toBe("🚀".repeat(80));
+    expect(authCalls[1]?.body.get("label")).toBe("Work iPhone");
+    expect(authCalls[2]?.body.has("label")).toBe(false);
   });
 });

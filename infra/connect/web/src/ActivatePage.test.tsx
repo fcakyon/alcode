@@ -83,7 +83,9 @@ describe("DeviceApproval", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(approve);
     expect(await screen.findByText("Device connected")).toBeTruthy();
-    expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", REQUEST, "approve");
+    expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", REQUEST, "approve", {
+      label: "",
+    });
   });
 
   it("names the client once and summarizes every requested scope", async () => {
@@ -183,6 +185,67 @@ describe("DeviceApproval", () => {
     expect(await screen.findByText("Second device")).toBeTruthy();
     await act(async () => resolveFirst(REQUEST));
     expect(screen.queryByText("Command line")).toBeNull();
+  });
+
+  it("prefills and forwards the device label on approve without trimming", async () => {
+    const labeled = { ...REQUEST, label: "work-mac" };
+    const client = fakeClient({ previewDevice: vi.fn().mockResolvedValue(labeled) });
+    renderApproval(client, "ABCDEFGHIJ");
+
+    const input = (await screen.findByLabelText(/Device name/)) as HTMLInputElement;
+    expect(input.value).toBe("work-mac");
+
+    fireEvent.change(input, { target: { value: "  akyon-server  " } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("Device connected")).toBeTruthy();
+    expect(screen.getByText(/akyon-server is signed in/)).toBeTruthy();
+    expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", labeled, "approve", {
+      label: "  akyon-server  ",
+    });
+  });
+
+  it("sends an empty label override when clearing a prefilled device name", async () => {
+    const labeled = { ...REQUEST, label: "work-mac" };
+    const client = fakeClient({ previewDevice: vi.fn().mockResolvedValue(labeled) });
+    renderApproval(client, "ABCDEFGHIJ");
+
+    const input = (await screen.findByLabelText(/Device name/)) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("Device connected")).toBeTruthy();
+    expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", labeled, "approve", {
+      label: "",
+    });
+  });
+
+  it("keeps the review step open on label validation errors", async () => {
+    const client = fakeClient({
+      decideDevice: vi
+        .fn()
+        .mockRejectedValue(
+          new PBOAuthError("label must be 80 characters or fewer", { code: "invalid_request" }),
+        ),
+    });
+    renderApproval(client, "ABCDEFGHIJ");
+
+    const input = (await screen.findByLabelText(/Device name/)) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "a".repeat(81) } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("label must be 80 characters or fewer");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(alert.id).toBe("device-label-error");
+
+    fireEvent.change(input, { target: { value: "work-mac" } });
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+    expect(input.getAttribute("aria-describedby")).toBeNull();
   });
 
   it("asks for the code without looking anything up when none was linked", () => {

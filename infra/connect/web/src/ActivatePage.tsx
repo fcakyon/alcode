@@ -27,11 +27,18 @@ type Step =
   | {
       kind: "review";
       request: DeviceAuthorization;
+      label: string;
       confirmed: boolean;
       busy?: ConsentDecision;
       error?: string;
+      labelError?: string;
     }
   | { kind: "done"; decision: ConsentDecision; clientName: string };
+
+const isLabelError = (error: unknown): error is PBOAuthError =>
+  error instanceof PBOAuthError &&
+  error.code === "invalid_request" &&
+  error.message.toLowerCase().startsWith("label ");
 
 function messageOf(error: unknown): string {
   switch (error instanceof PBOAuthError ? error.code : undefined) {
@@ -127,7 +134,8 @@ export function DeviceApproval({
       if (active) setStep(next);
     };
     current.promise.then(
-      (request) => settle({ kind: "review", request, confirmed: false }),
+      (request) =>
+        settle({ kind: "review", request, label: request.label ?? "", confirmed: false }),
       (error) => settle({ kind: "entry", error: messageOf(error) }),
     );
     return () => {
@@ -137,17 +145,29 @@ export function DeviceApproval({
 
   const decide = async (decision: ConsentDecision) => {
     if (step.kind !== "review") return;
-    setStep({ ...step, busy: decision, error: undefined });
+    setStep({ ...step, busy: decision, error: undefined, labelError: undefined });
     try {
-      await client.decideDevice(code, step.request, decision);
+      if (decision === "approve") {
+        await client.decideDevice(code, step.request, decision, { label: step.label });
+      } else {
+        await client.decideDevice(code, step.request, decision);
+      }
       window.history.replaceState(null, "", window.location.pathname);
-      setStep({ kind: "done", decision, clientName: step.request.client_name });
+      const clientName =
+        decision === "approve"
+          ? step.label.trim() || step.request.client_name
+          : step.request.client_name;
+      setStep({ kind: "done", decision, clientName });
     } catch (error) {
+      if (isLabelError(error)) {
+        setStep({ ...step, busy: undefined, error: undefined, labelError: error.message });
+        return;
+      }
       const message = messageOf(error);
       setStep(
         error instanceof PBOAuthError && error.code === "invalid_request"
           ? { kind: "entry", error: message }
-          : { ...step, busy: undefined, error: message },
+          : { ...step, busy: undefined, error: message, labelError: undefined },
       );
     }
   };
@@ -251,7 +271,7 @@ export function DeviceApproval({
         </Card>
       );
     case "review": {
-      const { request, confirmed, busy, error } = step;
+      const { request, label, confirmed, busy, error, labelError } = step;
       return (
         <Card
           title={
@@ -286,6 +306,30 @@ export function DeviceApproval({
 
           {accountRow}
 
+          <div className="pbauth-field">
+            <label className="pbauth-label" htmlFor="device-label">
+              Device name <span className="pbauth-label__hint">(optional)</span>
+            </label>
+            <input
+              id="device-label"
+              className="pbauth-input"
+              value={label}
+              disabled={busy !== undefined}
+              autoComplete="off"
+              dir="auto"
+              placeholder="e.g. Work MacBook or akyon-server"
+              aria-invalid={labelError ? true : undefined}
+              aria-describedby={labelError ? "device-label-error" : undefined}
+              onChange={(event) =>
+                setStep({
+                  ...step,
+                  label: event.target.value,
+                  labelError: undefined,
+                })
+              }
+            />
+          </div>
+
           <label className="connect-confirm">
             <input
               type="checkbox"
@@ -296,9 +340,13 @@ export function DeviceApproval({
             <span>I started this sign-in and the codes match.</span>
           </label>
 
-          {error ? (
-            <p className="pbauth-alert pbauth-alert--error" role="alert">
-              {error}
+          {labelError || error ? (
+            <p
+              id={labelError ? "device-label-error" : undefined}
+              className="pbauth-alert pbauth-alert--error"
+              role="alert"
+            >
+              {labelError ?? error}
             </p>
           ) : null}
 

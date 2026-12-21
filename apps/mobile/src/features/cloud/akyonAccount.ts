@@ -5,6 +5,7 @@ import {
   createAkyonSession,
 } from "@t3tools/client-runtime/relay";
 import { Atom } from "effect/reactivity";
+import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 
@@ -25,6 +26,7 @@ const session =
     : createAkyonSession({
         issuer: akyonIssuer,
         clientId: "akyon-mobile",
+        deviceLabel: () => Constants.deviceName,
         storage: {
           read: () => SecureStore.getItemAsync(SESSION_KEY),
           write: (value) =>
