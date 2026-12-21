@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Relay from "../runtime.ts";
 import * as Settings from "../Config.ts";
@@ -131,7 +132,15 @@ const start = Effect.gen(function* () {
     ],
     { discard: true },
   );
-  yield* HttpServer.serveEffect(Effect.provide(handler, context));
+  // TLS terminates before Caddy. Use the public scheme for DPoP, independent of forwarding headers.
+  const protocol = new URL(issuer).protocol === "https:" ? "https" : "http";
+  yield* HttpServer.serveEffect(
+    Effect.provide(handler, context).pipe(
+      Effect.updateService(HttpServerRequest.HttpServerRequest, (request) =>
+        request.modify({ protocol }),
+      ),
+    ),
+  );
   yield* Effect.all(
     [
       Jobs.run,
