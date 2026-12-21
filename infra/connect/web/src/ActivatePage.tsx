@@ -171,7 +171,7 @@ export function DeviceApproval({
         disabled={step.kind === "review" && step.busy !== undefined}
         onClick={onSwitchAccount}
       >
-        Use another account
+        Switch account
       </button>
     </div>
   );
@@ -252,50 +252,34 @@ export function DeviceApproval({
       );
     case "review": {
       const { request, confirmed, busy, error } = step;
-      const details = new Map(request.scope_details?.map((scope) => [scope.name, scope]));
       return (
         <Card
           title={
             <>
-              Approve <span translate="no">{request.client_name}</span>?
+              <span translate="no">{request.client_name.replace(/^AlCode Connect /, "")}</span>{" "}
+              sign-in
             </>
           }
-          subtitle="A device is asking to sign in to your AlCode Connect account."
         >
           <div className="connect-code-panel">
             <CodeText code={code} />
-            <span className="connect-code-panel__hint">
-              It should match the code on your device.
-            </span>
           </div>
 
           {request.scopes.length ? (
             <div className="pbauth-oauth-section">
               <h2 className="pbauth-oauth-section__title" id="device-scopes">
-                It will be able to:
+                Access requested
               </h2>
-              <ul className="pbauth-oauth-scopes" aria-labelledby="device-scopes">
-                {request.scopes.map((name) => (
-                  <li key={name} className="pbauth-oauth-scope">
-                    <svg
-                      className="pbauth-oauth-scope__check"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path d="m5 12.5 4.5 4.5L19 7.5" />
-                    </svg>
-                    <span className="pbauth-oauth-scope__text">
-                      <span className="pbauth-oauth-scope__title">
-                        {details.get(name)?.title ?? name}
-                      </span>
-                      {details.get(name)?.description ? (
-                        <span className="pbauth-oauth-scope__desc">
-                          {details.get(name)?.description}
-                        </span>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
+              <ul className="connect-scopes" aria-labelledby="device-scopes">
+                {request.scopes.map((name) => {
+                  const scope = request.scope_details?.find((item) => item.name === name);
+                  return (
+                    <li key={name} className="pbauth-badge">
+                      {scope?.title ?? name}
+                      {scope?.description && ` (${scope.description})`}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}
@@ -309,7 +293,7 @@ export function DeviceApproval({
               disabled={busy !== undefined}
               onChange={(event) => setStep({ ...step, confirmed: event.target.checked })}
             />
-            <span>I started this sign-in on my own device, and the codes match.</span>
+            <span>I started this sign-in and the codes match.</span>
           </label>
 
           {error ? (
@@ -375,7 +359,7 @@ function Card({
   children,
 }: {
   title: ReactNode;
-  subtitle: string;
+  subtitle?: string;
   children: ReactNode;
 }) {
   return (
@@ -391,7 +375,7 @@ function Card({
         <h1 id="activate-title" className="pbauth-card__title">
           {title}
         </h1>
-        <p className="pbauth-card__subtitle">{subtitle}</p>
+        {subtitle ? <p className="pbauth-card__subtitle">{subtitle}</p> : null}
       </header>
       <div className="pbauth-card__body">{children}</div>
     </section>

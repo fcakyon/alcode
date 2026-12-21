@@ -276,10 +276,19 @@ body {
   font-size: 20px;
 }
 
-.connect-code-panel__hint {
-  color: var(--pbauth-muted);
-  font-size: 13px;
-  text-wrap: pretty;
+.connect-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connect-scopes .pbauth-badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--pbauth-ink);
 }
 
 .connect-confirm {

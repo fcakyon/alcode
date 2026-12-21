@@ -16,7 +16,7 @@ const REQUEST: DeviceAuthorization = {
   client_name: "AlCode Connect Command line",
   resource: "https://connect.akyonlabs.com/connect",
   scopes: ["openid", "email"],
-  scope_details: [{ name: "openid", title: "Identify your account" }],
+  scope_details: [{ name: "openid", title: "Account ID" }],
 };
 
 const fakeClient = (overrides: Partial<DeviceConsentClient> = {}): DeviceConsentClient => ({
@@ -72,9 +72,8 @@ describe("DeviceApproval", () => {
     const client = fakeClient();
     renderApproval(client, "ABCDEFGHIJ");
 
-    expect(await screen.findByText("AlCode Connect Command line")).toBeTruthy();
+    expect(await screen.findByText("Command line")).toBeTruthy();
     expect(client.previewDevice).toHaveBeenCalledWith("ABCDEFGHIJ");
-    expect(screen.getByText("Identify your account")).toBeTruthy();
 
     const approve = screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
     expect(approve.disabled).toBe(true);
@@ -85,6 +84,37 @@ describe("DeviceApproval", () => {
     fireEvent.click(approve);
     expect(await screen.findByText("Device connected")).toBeTruthy();
     expect(client.decideDevice).toHaveBeenCalledWith("ABCDEFGHIJ", REQUEST, "approve");
+  });
+
+  it("names the client once and summarizes every requested scope", async () => {
+    const client = fakeClient({
+      previewDevice: vi.fn().mockResolvedValue({
+        ...REQUEST,
+        scopes: ["openid", "profile", "email", "files", "beta"],
+        scope_details: [
+          { name: "openid", title: "Account ID" },
+          { name: "profile", title: "Display name" },
+          { name: "email", title: "Verified email" },
+          { name: "files", title: "Read your files", description: "Includes shared files" },
+        ],
+      }),
+    });
+    renderApproval(client, "ABCDEFGHIJ");
+
+    expect(
+      (await screen.findByRole("heading", { level: 1 })).textContent?.replace(/\s+/g, " "),
+    ).toBe("Command line sign-in");
+    expect(screen.queryByText(/AlCode Connect Command line/)).toBeNull();
+    const scopes = screen.getByRole("list", { name: "Access requested" });
+    expect([...scopes.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+      "Account ID",
+      "Display name",
+      "Verified email",
+      "Read your files (Includes shared files)",
+      "beta",
+    ]);
+    expect(screen.getByRole("button", { name: "Switch account" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /codes match/ })).toBeTruthy();
   });
 
   it("lets a person deny without confirming", async () => {
@@ -107,7 +137,7 @@ describe("DeviceApproval", () => {
 
     vi.mocked(client.previewDevice).mockResolvedValue(REQUEST);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByText("AlCode Connect Command line")).toBeTruthy();
+    expect(await screen.findByText("Command line")).toBeTruthy();
     expect(client.previewDevice).toHaveBeenCalledTimes(2);
   });
 
@@ -124,7 +154,7 @@ describe("DeviceApproval", () => {
         />
       </StrictMode>,
     );
-    expect(await screen.findByText("AlCode Connect Command line")).toBeTruthy();
+    expect(await screen.findByText("Command line")).toBeTruthy();
     expect(client.previewDevice).toHaveBeenCalledTimes(1);
   });
 
@@ -152,7 +182,7 @@ describe("DeviceApproval", () => {
     rerender(approval(second, "grace@example.com"));
     expect(await screen.findByText("Second device")).toBeTruthy();
     await act(async () => resolveFirst(REQUEST));
-    expect(screen.queryByText("AlCode Connect Command line")).toBeNull();
+    expect(screen.queryByText("Command line")).toBeNull();
   });
 
   it("asks for the code without looking anything up when none was linked", () => {
