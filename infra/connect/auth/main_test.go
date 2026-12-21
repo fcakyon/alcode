@@ -17,6 +17,8 @@ import (
 func TestConnect(t *testing.T) {
 	const issuer = "https://connect.akyonlabs.com"
 	const key = "test-only"
+	t.Setenv("HF_CLIENT_ID", "hf-id")
+	t.Setenv("HF_CLIENT_SECRET", "hf-secret")
 	t.Setenv("PBAUTH_EMAIL_AUTH", "true")
 	t.Setenv("PBAUTH_OTP_LOGIN", "true")
 	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
@@ -80,6 +82,10 @@ func TestConnect(t *testing.T) {
 			}
 		}
 		return data
+	}
+	methods := request("GET", "/api/auth/methods", "", "", 200)
+	if methods["providers"].(map[string]any)["huggingface"] != true {
+		t.Fatal("Hugging Face sign-in missing from configured methods")
 	}
 	request("GET", "/internal/users/"+user.Id, session, "", 403)
 	if request("GET", "/internal/users/"+user.Id, key, "", 200)["email"] != user.Email() {

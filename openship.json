@@ -94,6 +94,14 @@
         "GITHUB_CLIENT_SECRET": {
           "value": "",
           "secret": true
+        },
+        "HF_CLIENT_ID": {
+          "value": "",
+          "secret": true
+        },
+        "HF_CLIENT_SECRET": {
+          "value": "",
+          "secret": true
         }
       },
       "readiness": {

@@ -32,7 +32,7 @@ func connectConfig(issuer string) oauth.Config {
 	dcr := false
 	return oauth.Config{
 		PublicURL: issuer, ResourcePath: "/connect", ResourceName: "AlCode Connect", DeviceVerificationPath: "/activate",
-		Auth:      pbauth.Config{AllowedProviders: []string{"google", "apple", "github"}, ExposeMethodsRoute: true, EmailAuth: pbauth.EmailAuthFromEnv()},
+		Auth:      pbauth.Config{AllowedProviders: []string{"google", "apple", "github", "huggingface"}, ExposeMethodsRoute: true, EmailAuth: pbauth.EmailAuthFromEnv()},
 		EnableDCR: &dcr, EnableUserInfo: true, PredefinedClients: clients,
 		Scopes: []oauth.Scope{{Name: "openid", Title: "Identify your account", Default: true}, {Name: "email", Title: "Read your verified email"}, {Name: "profile", Title: "Read your display name"}},
 	}
