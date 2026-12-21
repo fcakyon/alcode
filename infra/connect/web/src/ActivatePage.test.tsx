@@ -6,7 +6,8 @@ import {
 } from "pocketbase-auth/oauth";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DeviceApproval, normalizeUserCode } from "./ActivatePage";
+import { oauth, pb } from "./pb";
+import { ActivatePage, DeviceApproval, normalizeUserCode } from "./ActivatePage";
 
 const REQUEST: DeviceAuthorization = {
   request_id: "req_1",
@@ -42,6 +43,28 @@ describe("normalizeUserCode", () => {
     expect(normalizeUserCode(" abcde-fghij ")).toBe("ABCDEFGHIJ");
     expect(normalizeUserCode("ABCDE-FGHIJ-XYZ")).toBe("ABCDEFGHIJ");
   });
+});
+
+it("shows approval after a redirect with a restored PocketBase session", async () => {
+  const preview = vi.spyOn(oauth, "previewDevice").mockResolvedValue(REQUEST);
+  const payload = btoa(JSON.stringify({ exp: 4_102_444_800 }));
+  window.history.replaceState(null, "", "/activate#user_code=ABCDE-FGHIJ");
+  pb.authStore.save("test." + payload + ".test", {
+    id: "user_1",
+    email: "ada@example.test",
+    collectionId: "users",
+    collectionName: "users",
+  });
+  try {
+    render(<ActivatePage />);
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(preview).toHaveBeenCalledExactlyOnceWith("ABCDEFGHIJ");
+  } finally {
+    cleanup();
+    pb.authStore.clear();
+    preview.mockRestore();
+    window.history.replaceState(null, "", "/");
+  }
 });
 
 describe("DeviceApproval", () => {
