@@ -1,4 +1,5 @@
 import {
+  type ApiCredit,
   type EnvironmentId,
   type ModelSelection,
   type ServerSettings,
@@ -648,6 +649,7 @@ export interface LimitPoolWindow {
 }
 
 export interface LimitPool {
+  readonly apiCredit?: ApiCredit;
   readonly driver: ServerProvider["driver"];
   readonly accounts: readonly LimitAccount[];
   readonly windows: readonly LimitPoolWindow[];
@@ -753,6 +755,58 @@ function withOrderedWindows(
 ): ServerProviderUsageLimits {
   const windows = sortUsageWindows(driver, limits.windows);
   return windows === limits.windows ? limits : { ...limits, windows };
+}
+
+// Date-only grants run through the last local day, including daylight saving changes.
+function grantTime(value: string | undefined, end = false) {
+  return Date.parse(
+    value?.length === 10 ? value + (end ? "T24:00:00" : "T00:00:00") : (value ?? ""),
+  );
+}
+
+export function creditPace(credit: ApiCredit, now: number) {
+  const start = grantTime(credit.issued);
+  const end = grantTime(credit.expires, true);
+  const elapsed =
+    credit.driver !== "antigravity" && start <= now && now < end
+      ? (now - start) / (end - start)
+      : null;
+  const remaining = (100 * credit.remaining) / credit.granted;
+  return {
+    percent: Math.round(remaining),
+    pace: elapsed === null ? null : paceOfShares(100 - remaining, elapsed),
+    paceRemainingPercent: elapsed === null ? null : Math.round(100 * (1 - elapsed)),
+  };
+}
+
+/** Kalan reports a provider balance for the default profile. Never sum copies across hosts. */
+export function collectUsagePools(
+  presentations: LimitPresentations,
+  now: number,
+): readonly LimitPool[] {
+  const pools = new Map(
+    collectLimitPools(collectLimitAccounts(presentations), now).map((pool) => [pool.driver, pool]),
+  );
+  for (const { serverConfig } of presentations.values()) {
+    for (const source of serverConfig?.usageLimitSources ?? []) {
+      for (const credit of source.apiCredits ?? []) {
+        if (grantTime(credit.expires, true) <= now) continue;
+        const pool = pools.get(credit.driver);
+        if (
+          pool?.apiCredit &&
+          Date.parse(pool.apiCredit.observedAt) >= Date.parse(credit.observedAt)
+        )
+          continue;
+        pools.set(credit.driver, {
+          driver: credit.driver,
+          accounts: pool?.accounts ?? [],
+          windows: pool?.windows ?? [],
+          apiCredit: credit,
+        });
+      }
+    }
+  }
+  return [...pools.values()];
 }
 
 export function collectLimitPools(

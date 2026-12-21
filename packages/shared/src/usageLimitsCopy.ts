@@ -1,4 +1,5 @@
 import type {
+  ApiCredit,
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
@@ -6,12 +7,14 @@ import type {
 } from "@t3tools/contracts";
 import { mSource, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { formatCreditAmount } from "./usageFormat.ts";
 
 import {
   collectExternalUsageLinks as collectExternalUsageLinksWith,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   type LimitPool,
   type LimitPresentations,
+  creditPace,
   providersWithLimits,
   type ResetCreditChoice,
   resetCountdown,
@@ -101,6 +104,7 @@ export function collectLimitNotices(
       if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
     }
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.kind === "kalan") continue;
       if (source.error) {
         notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
       } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
@@ -127,6 +131,55 @@ export function collectLimitNotices(
   }
   return [...notices];
 }
+
+const calendarDate = new Intl.DateTimeFormat("sv-SE");
+
+function creditRenewal(value: string | undefined, now: number, resolve: M) {
+  if (!value) return null;
+  let duration: string;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    // Compare local calendar days so a daylight saving change cannot add an hour.
+    const today = calendarDate.format(now);
+    const days = (Date.parse(value) - Date.parse(today)) / DAY;
+    if (days === 0) return resolve(msg("Renews today"));
+    if (!(days > 0)) return null;
+    duration = resolve(msg`${{ days }}d`);
+  } else {
+    const left = Date.parse(value) - now;
+    if (!(left > 0)) return null;
+    duration = formatDuration(left, resolve);
+  }
+  return resolve(msg`Renews in ${{ duration }}`);
+}
+
+/** @public */
+export function apiCreditCopy(
+  credit: ApiCredit | undefined,
+  now: number,
+  resolve: M = mSource,
+  locale?: string,
+) {
+  if (!credit) return null;
+  const remaining = formatCreditAmount(credit.remaining, credit.currency, locale);
+  const granted = formatCreditAmount(credit.granted, credit.currency, locale);
+  return {
+    label:
+      credit.driver === "antigravity"
+        ? resolve(msg("Google Dev credits"))
+        : resolve(msg("API credits")),
+    remaining,
+    granted,
+    amount: resolve(
+      msg({
+        context: "remaining credit out of the granted amount",
+      })`${{ remaining }} of ${{ granted }}`,
+    ),
+    ...creditPace(credit, now),
+    renewal: creditRenewal(credit.renews, now, resolve),
+  };
+}
+
+export type ApiCreditCopy = NonNullable<ReturnType<typeof apiCreditCopy>>;
 
 /** @public */
 export function formatDuration(ms: number, resolve: M = mSource): string {

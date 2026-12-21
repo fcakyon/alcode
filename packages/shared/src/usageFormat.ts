@@ -31,17 +31,18 @@ function formatLocale(locale: string | undefined): string {
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 
-function numberFormatter(locale: string, currency: boolean): Intl.NumberFormat {
-  if (locale === "en-US") return currency ? getCurrencyFormatter() : getIntegerFormatter();
-  const key = `${locale}:${currency}`;
+function numberFormatter(locale: string, currency?: string, digits = 2): Intl.NumberFormat {
+  if (locale === "en-US" && !currency) return getIntegerFormatter();
+  if (locale === "en-US" && currency === "USD" && digits === 2) return getCurrencyFormatter();
+  const key = `${locale}:${currency}:${digits}`;
   let formatter = numberFormatters.get(key);
   if (formatter === undefined) {
     formatter = currency
       ? new Intl.NumberFormat(locale, {
           style: "currency",
-          currency: "USD",
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
+          currency,
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
         })
       : new Intl.NumberFormat(locale);
     numberFormatters.set(key, formatter);
@@ -91,11 +92,17 @@ export function usageSourceMessages(
 }
 
 export function formatUsd(value: number, locale?: string): string {
-  return numberFormatter(formatLocale(locale), true).format(value);
+  return numberFormatter(formatLocale(locale), "USD").format(value);
+}
+
+export function formatCreditAmount(value: number, currency: string, locale?: string): string {
+  return numberFormatter(formatLocale(locale), currency, Number.isInteger(value) ? 0 : 2).format(
+    value,
+  );
 }
 
 export function formatCount(value: number, locale?: string): string {
-  return numberFormatter(formatLocale(locale), false).format(Math.round(value));
+  return numberFormatter(formatLocale(locale)).format(Math.round(value));
 }
 
 const TOKEN_SUFFIXES = ["K", "M", "B", "T"] as const;

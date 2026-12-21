@@ -10435,6 +10435,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": No accounts reported."],
+  "ccc9ab7606756a70": "Renews today",
+  "df09a8ec6cd1f24c": ["Renews in ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev credits",
+  "727b8d8e05c9038b": "API credits",
+  "3f87caf2fe3d47b7": [["remaining"], " of ", ["granted"]],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],

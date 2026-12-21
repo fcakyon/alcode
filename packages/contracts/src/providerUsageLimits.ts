@@ -139,9 +139,22 @@ export const HttpQuotaResponse = Schema.Struct({
   accounts: Schema.Array(HttpQuotaAccount),
 });
 
+export const ApiCredit = Schema.Struct({
+  driver: ProviderDriverKind,
+  currency: Schema.String.check(Schema.isPattern(/^[A-Z]{3}$/)),
+  remaining: Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)),
+  granted: Schema.Number.check(Schema.isGreaterThan(0)),
+  observedAt: IsoDateTime,
+  issued: Schema.optional(TrimmedNonEmptyString),
+  expires: Schema.optional(TrimmedNonEmptyString),
+  renews: Schema.optional(TrimmedNonEmptyString),
+});
+export type ApiCredit = typeof ApiCredit.Type;
+
 export const UsageLimitSourceSnapshot = Schema.Struct({
   id: UsageLimitSourceId,
-  kind: Schema.Literals(["cliproxy", "http"]),
+  kind: Schema.Literals(["cliproxy", "http", "kalan"]),
+  apiCredits: Schema.optional(ForwardCompatibleArray(ApiCredit)),
   label: TrimmedNonEmptyString,
   /** Origin of the hub, which also serves the agents sent through it. */
   origin: Schema.optional(TrimmedNonEmptyString),

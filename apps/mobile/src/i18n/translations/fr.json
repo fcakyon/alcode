@@ -10590,6 +10590,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], " : aucun compte signalé."],
+  "ccc9ab7606756a70": "Renouvellement aujourd’hui",
+  "df09a8ec6cd1f24c": ["Renouvellement dans ", ["duration"]],
+  "641b013a698ebfe0": "Crédits Google Dev",
+  "727b8d8e05c9038b": "Crédits API",
+  "3f87caf2fe3d47b7": [["remaining"], " sur ", ["granted"]],
   "b8b564f4038a8c82": [["days"], " j ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restants · expire dans ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restants"],

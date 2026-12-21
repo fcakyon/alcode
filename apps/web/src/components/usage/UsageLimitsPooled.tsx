@@ -1,8 +1,7 @@
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
-  collectLimitAccounts,
-  collectLimitPools,
+  collectUsagePools,
   displayLimitWindows,
   type LimitAccount,
   type LimitPool,
@@ -13,7 +12,7 @@ import {
   usageLimitDisplayPercent,
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
-import { T, Var, useGT, useMessages, plural, part } from "gt-react";
+import { T, Var, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
@@ -41,6 +40,8 @@ import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
+  apiCreditCopy,
+  type ApiCreditCopy,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
@@ -694,6 +695,87 @@ function PoolWindowCard({
   );
 }
 
+function ApiCreditCard({
+  credit,
+  color,
+}: {
+  readonly credit: ApiCreditCopy;
+  readonly color: string;
+}) {
+  const gt = useGT();
+  const [barRef, paceMark] = usePaceMark(credit.paceRemainingPercent);
+  const { label, remaining, granted, paceRemainingPercent: timeLeft } = credit;
+  const summary = [
+    gt`${{ label }}: ${{ remaining }} of ${{ granted }} left`,
+    timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
+    credit.renewal,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <div className="grid items-center gap-x-6 gap-y-2.5 rounded-lg border border-border/60 px-4 py-3 md:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-sm font-medium text-foreground">{label}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+          <T context="remaining credit out of the granted amount">
+            <span className="text-xl font-semibold text-foreground">
+              <Var>{remaining}</Var>
+            </span>
+            <span className="text-sm text-muted-foreground">
+              of <Var>{granted}</Var>
+            </span>
+          </T>
+          {credit.pace ? <PaceIcon pace={credit.pace} /> : null}
+        </span>
+      </div>
+      <div className="@container/pool min-w-0">
+        <div
+          ref={barRef}
+          role="img"
+          aria-label={summary}
+          className="relative h-5 min-w-0 rounded-md bg-muted @2xl/pool:h-8"
+          style={paceMark?.gappedTrack}
+        >
+          <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
+            <div className="absolute inset-0" style={paceMark?.gap}>
+              <div
+                className="absolute inset-y-0 left-0 rounded-md opacity-35"
+                style={{ width: `${credit.percent}%`, backgroundColor: color }}
+              />
+            </div>
+          </div>
+          {paceMark ? (
+            <span
+              aria-hidden
+              className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+              style={paceMark.tick}
+            />
+          ) : null}
+          <span
+            aria-hidden
+            className="absolute inset-0 flex items-center justify-center text-3xs leading-none font-semibold text-foreground/80 tabular-nums @2xl/pool:hidden"
+          >
+            {credit.percent}%{credit.renewal ? " · " + credit.renewal : null}
+          </span>
+          <div
+            aria-hidden
+            className="relative hidden h-full min-w-0 items-center gap-1.5 px-2 text-xs @2xl/pool:flex"
+          >
+            <span className="shrink-0 font-semibold text-foreground tabular-nums">
+              {credit.percent}%
+            </span>
+            {credit.renewal ? (
+              <span className="ms-auto min-w-0 truncate rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs text-foreground tabular-nums">
+                {credit.renewal}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 
 function ExternalUsageMessage({ link }: { readonly link: ExternalUsageLink }) {
@@ -765,6 +847,8 @@ function PoolSection({
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
   const m = useMessages();
+  const locale = useLocale();
+  const credit = apiCreditCopy(pool.apiCredit, now, m, locale);
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-1">
@@ -796,6 +880,7 @@ function PoolSection({
           />
         );
       })}
+      {credit ? <ApiCreditCard credit={credit} color={color} /> : null}
     </section>
   );
 }
@@ -804,7 +889,7 @@ export function UsageLimitsPooled({
   presentations,
   now,
 }: {
-  readonly presentations: Parameters<typeof collectLimitAccounts>[0];
+  readonly presentations: Parameters<typeof collectUsagePools>[0];
   readonly now: number;
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
@@ -812,7 +897,7 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const pools = collectUsagePools(presentations, now);
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);

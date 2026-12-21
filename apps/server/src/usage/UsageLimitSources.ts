@@ -1,14 +1,16 @@
 import {
+  ApiCredit,
+  ForwardCompatibleArray,
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
   UsageLimitSourceError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
-  type ProviderDriverKind,
+  ProviderDriverKind,
   type ServerSettings,
   UsageLimitSourceConfig,
   settingsSecretLiteral,
-  type UsageLimitSourceId,
+  UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
@@ -18,12 +20,15 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as HttpClientError from "effect/http/HttpClientError";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -67,6 +72,7 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    readonly refreshCredits: Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
@@ -169,6 +175,57 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
 
 // Each hub read makes management calls for every account, so minute-long health checks read it less often.
 const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60_000;
+
+const decodeKalan = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    ForwardCompatibleArray(
+      Schema.Struct({
+        provider: Schema.Literals(["codex", "claude", "antigravity"]),
+        credits: ApiCredit.mapFields(
+          ({ driver: _driver, renews: _renews, observedAt, ...balance }) => ({
+            ...balance,
+            checkedAt: observedAt,
+          }),
+        ),
+        renews: ApiCredit.fields.renews,
+      }),
+    ),
+  ),
+);
+
+export const kalanCredits = (json: string) =>
+  decodeKalan(json).pipe(
+    Effect.map((reports): readonly UsageLimitSourceSnapshot[] => {
+      const apiCredits = reports
+        .filter(
+          ({ credits }) =>
+            credits.remaining <= credits.granted && Number.isFinite(Date.parse(credits.checkedAt)),
+        )
+        .map(({ provider, credits, renews }) => {
+          const { checkedAt, ...grant } = credits;
+          return {
+            ...grant,
+            observedAt: checkedAt,
+            driver: ProviderDriverKind.make(provider === "claude" ? "claudeAgent" : provider),
+            renews,
+          };
+        });
+      return apiCredits.length === 0
+        ? []
+        : [
+            {
+              id: UsageLimitSourceId.make("kalan:default"),
+              kind: "kalan",
+              label: "Kalan",
+              checkedAt: DateTime.formatIso(
+                DateTime.makeUnsafe(Math.max(...apiCredits.map((c) => Date.parse(c.observedAt)))),
+              ),
+              accounts: [],
+              apiCredits,
+            },
+          ];
+    }),
+  );
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -402,6 +459,7 @@ export const make = Effect.gen(function* () {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
+    refreshCredits: Effect.void,
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {
@@ -416,9 +474,34 @@ export const make = Effect.gen(function* () {
   } satisfies UsageLimitSources["Service"];
 });
 
-export const layer = Layer.effect(UsageLimitSources, make).pipe(
-  Layer.provide(SecretResolverLayer.layer),
-);
+export const layer = Layer.effect(
+  UsageLimitSources,
+  Effect.gen(function* () {
+    const sources = yield* make;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const credits = yield* SubscriptionRef.make<readonly UsageLimitSourceSnapshot[]>([]);
+    const readCredits = spawner
+      .string(
+        ChildProcess.make("kalan", ["--json", "--credits"], {
+          stdin: "ignore",
+          stderr: "ignore",
+          forceKillAfter: "1 second",
+        }),
+      )
+      .pipe(Effect.timeout("5 seconds"), Effect.flatMap(kalanCredits));
+    return {
+      ...sources,
+      refreshCredits: SubscriptionRef.updateEffect(credits, (previous) =>
+        readCredits.pipe(Effect.orElseSucceed(() => previous)),
+      ),
+      streamChanges: Stream.zipLatestWith(
+        sources.streamChanges,
+        SubscriptionRef.changes(credits),
+        (hubs, grants) => [...hubs, ...grants],
+      ).pipe(Stream.changesWith((before, after) => samePlainValue(before, after))),
+    };
+  }),
+).pipe(Layer.provide(SecretResolverLayer.layer));
 
 export const layerEmpty: Layer.Layer<UsageLimitSources> = Layer.succeed(
   UsageLimitSources,
@@ -426,6 +509,7 @@ export const layerEmpty: Layer.Layer<UsageLimitSources> = Layer.succeed(
     current: Effect.succeed([]),
     streamChanges: Stream.make([]),
     refresh: Effect.void,
+    refreshCredits: Effect.void,
     consumeResetCredit: Effect.fn("UsageLimitSources.consumeResetCredit")(() =>
       Effect.die("UsageLimitSources.layerEmpty does not consume reset credits"),
     ),

@@ -9982,6 +9982,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": 보고된 계정이 없습니다."],
+  "ccc9ab7606756a70": "오늘 갱신",
+  "df09a8ec6cd1f24c": [["duration"], " 후 갱신"],
+  "641b013a698ebfe0": "Google Dev 크레딧",
+  "727b8d8e05c9038b": "API 크레딧",
+  "3f87caf2fe3d47b7": [["remaining"], " / ", ["granted"]],
   "b8b564f4038a8c82": [["days"], "일 ", ["hours"], "시간"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], "개 남음 · ", ["expires"], " 후 만료"],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], "개 남음"],

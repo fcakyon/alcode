@@ -11332,6 +11332,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": Brak zgłoszonych kont."],
+  "ccc9ab7606756a70": "Odnowienie dzisiaj",
+  "df09a8ec6cd1f24c": ["Odnowienie za ", ["duration"]],
+  "641b013a698ebfe0": "Środki Google Dev",
+  "727b8d8e05c9038b": "Środki API",
+  "3f87caf2fe3d47b7": [["remaining"], " z ", ["granted"]],
   "b8b564f4038a8c82": [["days"], " d. ", ["hours"], " godz."],
   "f721d8b0131c9d36": [["label"], " · pozostało ", ["count"], " · wygasa za ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · pozostało ", ["count"]],

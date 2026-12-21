@@ -8,6 +8,7 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  collectUsagePools,
   displayLimitWindows,
   paceRemainingPercent,
   remainingPercent,
@@ -16,6 +17,8 @@ import {
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import {
+  apiCreditCopy,
+  type ApiCreditCopy,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
@@ -32,6 +35,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../state/presentation";
@@ -536,6 +540,61 @@ function PoolWindowRow({
   );
 }
 
+function ApiCreditRow({
+  credit,
+  color,
+}: {
+  readonly credit: ApiCreditCopy;
+  readonly color: string;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <View
+      accessible
+      accessibilityLabel={[
+        credit.label,
+        credit.amount,
+        gt`${{ remaining: credit.percent }}% left`,
+        credit.renewal,
+        credit.pace && m(PACE_LABEL[credit.pace]),
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      className="min-h-[44px] justify-center gap-1.5"
+    >
+      <View className="flex-row items-center gap-2">
+        <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
+          {credit.label}
+        </Text>
+        <Text className="text-base font-t3-medium tabular-nums text-foreground">
+          {credit.amount}
+        </Text>
+      </View>
+      <View className="h-2.5">
+        <PaceGap timeLeft={credit.paceRemainingPercent}>
+          <View className="absolute inset-0 overflow-hidden rounded-full bg-subtle">
+            <View
+              className="absolute top-0 bottom-0 left-0"
+              style={{ width: `${credit.percent}%`, backgroundColor: color, opacity: 0.85 }}
+            />
+          </View>
+        </PaceGap>
+      </View>
+      {credit.renewal || credit.pace ? (
+        <View className="flex-row gap-2">
+          <Text className="flex-1 text-sm tabular-nums text-foreground-muted">
+            {credit.renewal}
+          </Text>
+          {credit.pace ? (
+            <Text className="text-sm text-foreground-muted">{m(PACE_LABEL[credit.pace])}</Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function UsageLimitsSection({
   now,
   failedLabels,
@@ -556,7 +615,8 @@ export function UsageLimitsSection({
     selectedEnvironmentIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
-  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const locale = useFormattingLocale();
+  const pools = collectUsagePools(selected, now);
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m);
@@ -639,6 +699,8 @@ export function UsageLimitsSection({
             pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined,
         }));
         const inlineHeading = rows.length === 1 && rows[0]?.details?.label === null;
+        const color = colors[usageProviderKind(pool.driver) ?? "codex"];
+        const credit = apiCreditCopy(pool.apiCredit, now, m, locale);
         return (
           <View
             key={pool.driver}
@@ -649,7 +711,7 @@ export function UsageLimitsSection({
               <PoolWindowRow
                 key={`${window.kind}:${window.id}`}
                 pool={window}
-                color={colors[usageProviderKind(pool.driver) ?? "codex"]}
+                color={color}
                 now={now}
                 environmentIds={
                   selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]
@@ -661,6 +723,12 @@ export function UsageLimitsSection({
                 wide={wide}
               />
             ))}
+            {credit ? (
+              <>
+                {rows.length > 0 ? <View className="-my-1 h-px bg-separator" /> : null}
+                <ApiCreditRow credit={credit} color={color} />
+              </>
+            ) : null}
           </View>
         );
       })}

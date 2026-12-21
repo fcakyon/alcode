@@ -4,6 +4,8 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 
 ## Release & fork
 
+- feat: Match the upstream Connect sign-in layout, add Hugging Face alongside Google, Apple and GitHub, and use the navy AlCode mark ([`506446004e9`](https://github.com/fcakyon/t3code/commit/506446004e9), [`3117f496b87`](https://github.com/fcakyon/t3code/commit/3117f496b87), [`24424551bb5`](https://github.com/fcakyon/t3code/commit/24424551bb5)).
+- build: Archive Nitro iOS on manual nightly runs. Upload to TestFlight only when requested and choose the next build number from App Store Connect ([`516b56b3685`](https://github.com/fcakyon/t3code/commit/516b56b3685)).
 - feat: Brand the apps as AlCode and sign and notarize macOS nightlies ([`8f94cf02d97`](https://github.com/fcakyon/t3code/commit/8f94cf02d97)).
 - feat: Host Connect and the web client on Akyon infrastructure with separate manual deployments, a PocketBase sign-in flow and a self-hosted relay ([`516b56b3685`](https://github.com/fcakyon/t3code/commit/516b56b3685), [`f0c80b59ff5`](https://github.com/fcakyon/t3code/commit/f0c80b59ff5)).
 - feat: Dispatch-only nightly builds splitting Linux x64 CLI and Windows x64 Desktop + CLI onto public GitHub Actions (`ubuntu-latest`) and macOS arm64 Desktop + CLI onto OpenShip Actions (`m5max`), `fcakyon/t3code` update feeds, and a macOS `.zip` update swap for existing ad hoc installs in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/t3code/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/t3code/commit/aa3e7435e4)).
@@ -22,7 +24,7 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 - fix: Keep Auto offered until sign-out or an account change once an Antigravity session advertises it, because agy lists its modes without Auto while it cannot load the account (a DNS failure at sign-in), and that one session used to turn every Auto thread Supervised ([#50263](https://github.com/pingdotgg/t3code/issues/50263), covers what [PR #50528](https://github.com/pingdotgg/t3code/pull/50528) does not).
 - fix: Place running `edit_file` previews and approval diffs (`Target` and `Replacement`, or several in `Edits`) and use whole-file diffs for final line numbers ([#39051](https://github.com/pingdotgg/t3code/issues/39051), [PR #39073](https://github.com/pingdotgg/t3code/pull/39073)).
 - feat: Show Antigravity background commands in Thread Details using agy's conversation database, including commands it does not report as ACP terminals ([`e8a84f972e`](https://github.com/fcakyon/t3code/commit/e8a84f972e), [`f58a00e58b`](https://github.com/fcakyon/t3code/commit/f58a00e58b), upstream declined [#39898](https://github.com/pingdotgg/t3code/issues/39898)).
-- fix: Refresh Antigravity limits without an ACP handshake and omit rolling resets on full buckets.
+- fix: Refresh Antigravity limits without an ACP handshake, match readings to the signed-in account, discard the previous account’s quota on a switch and omit rolling resets on full buckets ([`749831f05fa`](https://github.com/fcakyon/t3code/commit/749831f05fa)).
 
 ## Approvals & UI
 
@@ -41,6 +43,7 @@ Active fork-only features, fixes, and release infrastructure on `nightly` (relat
 
 ## Usage, MCP & other providers
 
+- feat: Show saved [Kalan](https://github.com/fcakyon/kalan) API balances below the existing limits on desktop and both mobile clients. Show a renewal countdown only when Kalan reports one.
 - fix: Strip the trailing runtime block when an attachment follows the wrapped ACP prompt during replay. [Upstream #60470](https://github.com/pingdotgg/t3code/pull/60470) handles plain follow-ups.
-- feat: Share native provider usage pace with Stream Deck, expose non-Fable weekly usage windows to agents, refresh stale delegation capability data, and open selected metrics from desktop `/usage` deep links ([`f96aad41f0`](https://github.com/fcakyon/t3code/commit/f96aad41f0), [`84b933553c`](https://github.com/fcakyon/t3code/commit/84b933553c), [`abeb40096f`](https://github.com/fcakyon/t3code/commit/abeb40096f)).
+- feat: Share native provider usage pace with clients, expose non-Fable weekly usage windows to agents, refresh stale delegation capability data, and open selected metrics from desktop `/usage` deep links ([`f96aad41f0`](https://github.com/fcakyon/t3code/commit/f96aad41f0), [`84b933553c`](https://github.com/fcakyon/t3code/commit/84b933553c), [`abeb40096f`](https://github.com/fcakyon/t3code/commit/abeb40096f)).
 - fix: Let Auto threads on Auto-capable providers pass HTML paths to `html_preview` and `html_render`, and hide OpenCode Auto while it lacks automatic review ([#37077](https://github.com/pingdotgg/t3code/issues/37077), [#11458](https://github.com/pingdotgg/t3code/issues/11458), [`7beaec6580`](https://github.com/fcakyon/t3code/commit/7beaec6580)).

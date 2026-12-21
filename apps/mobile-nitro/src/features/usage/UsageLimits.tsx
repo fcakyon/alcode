@@ -5,8 +5,7 @@ import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/prov
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   collectHttpQuotaSources,
-  collectLimitAccounts,
-  collectLimitPools,
+  collectUsagePools,
   displayLimitWindows,
   paceRemainingPercent,
   remainingPercent,
@@ -16,6 +15,8 @@ import {
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import {
+  apiCreditCopy,
+  type ApiCreditCopy,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
@@ -27,7 +28,7 @@ import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
-import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
+import { type MessageResolver, useFormattingLocale, useMessages } from "../../i18n/messages.ts";
 import type { UsageRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
@@ -391,6 +392,51 @@ function PoolWindowRow(props: {
   );
 }
 
+function ApiCreditRow(props: { readonly credit: ApiCreditCopy; readonly color: string }) {
+  const { credit } = props;
+  const theme = useTheme();
+  const m = useMessages();
+  return (
+    <View layout={{ gap: 6, minHeight: 44 }}>
+      <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text fontSize={14} color={theme.foreground} layout={{ flex: 1 }} numberOfLines={0}>
+          {credit.label}
+        </Text>
+        <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
+          {credit.amount}
+        </Text>
+      </View>
+      <View
+        layout={{ height: 8, overflow: "hidden" }}
+        style={{ background: theme.subtle, cornerRadius: 4 }}
+      >
+        {credit.percent > 0 ? (
+          <View layout={{ ...FILL, flexDirection: "row" }} isUserInteractionEnabled={false}>
+            <View
+              layout={{ flex: credit.percent }}
+              style={{ background: props.color, opacity: 0.85 }}
+            />
+            {credit.percent < 100 ? <View layout={{ flex: 100 - credit.percent }} /> : null}
+          </View>
+        ) : null}
+        <PaceTick timeLeft={credit.paceRemainingPercent} />
+      </View>
+      {credit.renewal || credit.pace ? (
+        <View layout={{ flexDirection: "row", gap: 8 }}>
+          <Text fontSize={12} color={theme.secondary} layout={{ flex: 1 }} numberOfLines={0}>
+            {credit.renewal ?? ""}
+          </Text>
+          {credit.pace ? (
+            <Text fontSize={12} color={theme.secondary}>
+              {m(PACE_LABEL[credit.pace])}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const CARD_SLOT_LAYOUT = { paddingTop: 12 } as const;
 const EMPTY_PRESENTATIONS_ATOM = Atom.make<
   Atom.Type<typeof environmentPresentations.presentationsWithProvidersAtom>
@@ -429,6 +475,9 @@ const LimitPoolCard = memo(function LimitPoolCard(props: {
     details: pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined,
   }));
   const inlineHeading = rows.length === 1 && rows[0]?.details?.label === null;
+  const color = colors[usageProviderKind(pool.driver) ?? "codex"];
+  const locale = useFormattingLocale();
+  const credit = apiCreditCopy(pool.apiCredit, now, m, locale);
   return (
     <View layout={CARD_SLOT_LAYOUT}>
       <View
@@ -440,7 +489,7 @@ const LimitPoolCard = memo(function LimitPoolCard(props: {
           <PoolWindowRow
             key={`${window.kind}:${window.id}`}
             pool={window}
-            color={colors[usageProviderKind(pool.driver) ?? "codex"]}
+            color={color}
             now={now}
             environmentIds={environmentIds}
             heading={inlineHeading ? heading : null}
@@ -448,6 +497,17 @@ const LimitPoolCard = memo(function LimitPoolCard(props: {
             description={details?.description}
           />
         ))}
+        {credit ? (
+          <>
+            {rows.length > 0 ? (
+              <View
+                layout={{ height: 1, marginTop: -4, marginBottom: -4 }}
+                style={{ background: theme.separator }}
+              />
+            ) : null}
+            <ApiCreditRow credit={credit} color={color} />
+          </>
+        ) : null}
       </View>
     </View>
   );
@@ -611,7 +671,7 @@ export function useUsageLimitBlocks(props: {
   return useMemo(() => {
     if (!enabled) return [];
     const selected = selectPresentations(presentations, selectedEnvironmentIds);
-    const pools = collectLimitPools(collectLimitAccounts(selected), now);
+    const pools = collectUsagePools(selected, now);
     const quotaSources = collectHttpQuotaSources(selected);
     const notices = collectLimitNotices(selected, m);
     const externalLinks = collectExternalUsageLinks(selected, m);

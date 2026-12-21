@@ -5938,6 +5938,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": No accounts reported."],
+  "ccc9ab7606756a70": "Renews today",
+  "df09a8ec6cd1f24c": ["Renews in ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev credits",
+  "727b8d8e05c9038b": "API credits",
+  "3f87caf2fe3d47b7": [["remaining"], " of ", ["granted"]],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],
@@ -22023,6 +22028,7 @@
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% left"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "$0 cap",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " of ", ["granted"], " left"],
   "809a44f7d19a7a67": "Manage usage",
   "a00e74aaa421c524": "left",
   "79dc57b3b1a40f91": [
@@ -22043,6 +22049,27 @@
     {
       "i": 3,
       "v": "v"
+    }
+  ],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "of ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
     }
   ],
   "8bd6f07136317c8f": "No provider on the selected environments reports subscription limits.",

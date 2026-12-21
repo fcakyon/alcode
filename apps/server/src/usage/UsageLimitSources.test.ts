@@ -64,6 +64,37 @@ const layerUsageTestEnv = (
     NodeCrypto.layer,
   ).pipe(Layer.provideMerge(ServerSettings.layerTest(overrides)));
 
+it.effect("publishes Kalan balances without converting missing readings to zero", () =>
+  Effect.gen(function* () {
+    const credits = {
+      currency: "USD",
+      remaining: 0,
+      granted: 100,
+      checkedAt: "2026-09-03T12:00:00Z",
+    };
+    const snapshots = yield* UsageLimitSources.kalanCredits(
+      JSON.stringify([
+        { provider: "codex", creditsError: "missing" },
+        { provider: "claude", credits: { ...credits, remaining: 42 }, renews: "2026-10-02" },
+        { provider: "antigravity", credits },
+        { provider: "codex", credits: { ...credits, remaining: 120 } },
+      ]),
+    );
+    const { checkedAt: observedAt, ...grant } = credits;
+    expect(snapshots[0]?.apiCredits).toEqual([
+      { ...grant, observedAt, driver: "claudeAgent", remaining: 42, renews: "2026-10-02" },
+      { ...grant, observedAt, driver: "antigravity" },
+    ]);
+    expect(() =>
+      encodeConfigEvent({
+        version: 1,
+        type: "usageLimitSourcesUpdated",
+        payload: { sources: snapshots },
+      }),
+    ).not.toThrow();
+  }),
+);
+
 it.effect("keeps malformed source URLs encodable for config subscribers", () =>
   Effect.gen(function* () {
     const sources = yield* UsageLimitSources.make;
@@ -502,6 +533,7 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
             Layer.succeed(
               UsageLimitSources.UsageLimitSources,
               UsageLimitSources.UsageLimitSources.of({
+                refreshCredits: Effect.void,
                 current: Effect.sync(() => current),
                 refresh: Effect.suspend(() => refresh),
                 streamChanges: Stream.empty,

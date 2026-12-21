@@ -10549,6 +10549,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": no se informaron cuentas."],
+  "ccc9ab7606756a70": "Se renueva hoy",
+  "df09a8ec6cd1f24c": ["Se renueva en ", ["duration"]],
+  "641b013a698ebfe0": "Créditos de Google Dev",
+  "727b8d8e05c9038b": "Créditos de API",
+  "3f87caf2fe3d47b7": [["remaining"], " de ", ["granted"]],
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · quedan ", ["count"], " · caduca en ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · quedan ", ["count"]],

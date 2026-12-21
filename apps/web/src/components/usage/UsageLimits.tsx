@@ -423,9 +423,10 @@ export function UsageLimitsSection({
               providers: config.providers.filter((provider) => isVisible(provider.driver)),
               usageLimitSources: config.usageLimitSources?.flatMap((source) => {
                 const accounts = source.accounts.filter((account) => isVisible(account.driver));
+                const apiCredits = source.apiCredits?.filter((credit) => isVisible(credit.driver));
                 return accounts.length === 0 && source.accounts.length > 0
                   ? []
-                  : [{ ...source, accounts }];
+                  : [{ ...source, accounts, apiCredits }];
               }),
             },
           },

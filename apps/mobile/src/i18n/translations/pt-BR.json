@@ -10543,6 +10543,11 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": nenhuma conta informada."],
+  "ccc9ab7606756a70": "Renova hoje",
+  "df09a8ec6cd1f24c": ["Renova em ", ["duration"]],
+  "641b013a698ebfe0": "Créditos do Google Dev",
+  "727b8d8e05c9038b": "Créditos de API",
+  "3f87caf2fe3d47b7": [["remaining"], " de ", ["granted"]],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restantes · expira em ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restantes"],

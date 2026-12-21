@@ -9711,6 +9711,11 @@
     "。"
   ],
   "ae26cde57e70ff51": [["source"], "：未报告任何账户。"],
+  "ccc9ab7606756a70": "今天续期",
+  "df09a8ec6cd1f24c": [["duration"], "后续期"],
+  "641b013a698ebfe0": "Google Dev 额度",
+  "727b8d8e05c9038b": "API 额度",
+  "3f87caf2fe3d47b7": [["remaining"], " / ", ["granted"]],
   "b8b564f4038a8c82": [["days"], " 天 ", ["hours"], " 小时"],
   "f721d8b0131c9d36": [["label"], " · 剩余 ", ["count"], " 个 · ", ["expires"], " 后过期"],
   "14ee7ef93475b6cf": [["label"], " · 剩余 ", ["count"], " 次"],

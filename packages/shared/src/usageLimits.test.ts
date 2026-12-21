@@ -16,6 +16,7 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  collectUsagePools,
   elapsedShare,
   exhaustedUsageWindow,
   paceOf,
@@ -24,6 +25,7 @@ import {
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
+import { apiCreditCopy, collectLimitNotices } from "./usageLimitsCopy.ts";
 import { collectUsageLimitsSummary } from "./usageLimitsSummary.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
@@ -53,6 +55,54 @@ function provider(overrides: Partial<ServerProvider>): ServerProvider {
     ...overrides,
   };
 }
+
+it("keeps provider credits separate from quota and only counts hours for timed renewals", () => {
+  const driver = ProviderDriverKind.make("antigravity");
+  const apiCredit = {
+    driver,
+    currency: "USD",
+    remaining: 0,
+    granted: 100,
+    observedAt: "2026-09-03T12:00:00Z",
+    expires: "2027-09-03",
+  };
+  const source = {
+    kind: "kalan" as const,
+    id: UsageLimitSourceId.make("kalan:default"),
+    label: "Kalan",
+    checkedAt: apiCredit.observedAt,
+    accounts: [],
+    apiCredits: [apiCredit],
+  };
+  const selected = new Map([
+    [
+      EnvironmentId.make("local"),
+      {
+        entry: { target: { label: "local" } },
+        serverConfig: { providers: [], usageLimitSources: [source] },
+      },
+    ],
+  ]);
+  const pools = collectUsagePools(selected, now);
+  expect(pools).toHaveLength(1);
+  expect(collectLimitNotices(selected)).toEqual([]);
+  const end = Date.parse("2027-09-04T00:00:00");
+  expect(collectUsagePools(selected, end - 1)).toHaveLength(1);
+  expect(collectUsagePools(selected, end)).toHaveLength(0);
+  expect(apiCreditCopy(pools[0]?.apiCredit, now)).toMatchObject({
+    percent: 0,
+    renewal: null,
+    paceRemainingPercent: null,
+  });
+  const copy = (renews: string) => apiCreditCopy({ ...apiCredit, renews }, now);
+  expect(copy("2026-09-06T16:00:00Z")?.renewal).toBe("Renews in 3d 4h");
+  const today = new Intl.DateTimeFormat("sv-SE").format(now);
+  expect(copy(today)?.renewal).toBe("Renews today");
+  expect(copy(new Intl.DateTimeFormat("sv-SE").format(now + 3 * 86400000))?.renewal).toBe(
+    "Renews in 3d",
+  );
+  expect(copy("2026-08-01")?.renewal).toBeNull();
+});
 
 describe("new thread model fallback", () => {
   const selection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };
