@@ -16,7 +16,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 ## Release and fork maintenance
 
 - build: Archive Nitro iOS on manual nightly runs. Upload to TestFlight only when requested and choose the next build number from App Store Connect ([`516b56b3685`](https://github.com/fcakyon/t3code/commit/516b56b3685)).
-- feat: Brand the apps as AlCode and sign and notarize macOS nightlies with `com.akyonlabs.alcode` as the macOS and iOS bundle ID. Android retains `com.akyonlabs.t3code` ([`8f94cf02d97`](https://github.com/fcakyon/t3code/commit/8f94cf02d97)).
+- feat: Brand the apps as AlCode and sign and notarize macOS nightlies with `com.akyonlabs.alcode` as the shared macOS, iOS and Android app ID ([`8f94cf02d97`](https://github.com/fcakyon/t3code/commit/8f94cf02d97)).
 - feat: Dispatch-only nightly builds splitting Linux x64 CLI and Windows x64 Desktop + CLI onto public GitHub Actions (`ubuntu-latest`) and macOS arm64 Desktop + CLI onto OpenShip Actions (`m5max`), `fcakyon/t3code` update feeds, and a macOS `.zip` update swap for existing ad hoc installs in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/t3code/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/t3code/commit/aa3e7435e4)).
 - docs: Remove the root `CLAUDE.md` shim.
 - test: Keep the default Akyon relay out of browser tests that mount the app without the Connect sign-in provider.

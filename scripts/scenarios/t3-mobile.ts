@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { APP_DIR, MOBILE, MOBILE_T3_HOME } from "../e2e.config.ts";
-import { MOBILE_DEV_IDS } from "../lib/mobile-app-ids.ts";
+import { MOBILE_DEV_ID } from "../lib/mobile-app-ids.ts";
 import { run, ScenarioError } from "./shell.ts";
 import { makeState, runPromise, type T3State } from "./t3.ts";
 
@@ -52,7 +52,7 @@ export const test = base.extend<{ t3: MobileT3 }>({
     });
     // iOS asks before a link opens another app.
     const openLink = async (url: string) => {
-      await device.openLink(url, { app: MOBILE_DEV_IDS.ios });
+      await device.openLink(url, { app: MOBILE_DEV_ID });
       await device.alert("accept").catch(() => {});
     };
     await use({

@@ -2,6 +2,7 @@
 
 import * as NodePath from "node:path";
 
+import { MOBILE_DEV_ID } from "../lib/mobile-app-ids.ts";
 import {
   check,
   type Check,
@@ -97,7 +98,7 @@ export async function runJourney(
     await device.screenshot(screenshot);
     const step = {
       name,
-      checks: [...layoutChecks(snapshot, device.bundleId), ...expectations],
+      checks: [...layoutChecks(snapshot, MOBILE_DEV_ID), ...expectations],
       screenshot,
       ...extra,
     };
@@ -197,7 +198,7 @@ export async function runJourney(
     video: opening,
     ...(openLag?.frame ? { lagFrame: openLag.frame } : {}),
     checks: [
-      ...layoutChecks(thread, device.bundleId),
+      ...layoutChecks(thread, MOBILE_DEV_ID),
       check(
         "composer inside the screen",
         inside(composer(thread)?.rect, thread),
@@ -274,7 +275,7 @@ export async function runJourney(
       video: back,
       ...(backLag?.frame ? { lagFrame: backLag.frame } : {}),
       checks: [
-        ...layoutChecks(list, device.bundleId),
+        ...layoutChecks(list, MOBILE_DEV_ID),
         check("tab bar back", inside(tabBarRect(list), list), describeRect(tabBarRect(list))),
         ...(backLag ? [backLag.check] : []),
       ],

@@ -1,4 +1,4 @@
-import { MOBILE_DEV_IDS } from "./lib/mobile-app-ids.ts";
+import { MOBILE_DEV_ID } from "./lib/mobile-app-ids.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -146,7 +146,7 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: MOBILE_DEV_IDS,
+    bundleId: { ios: MOBILE_DEV_ID, android: MOBILE_DEV_ID },
     artifactNames: { ios: "AlCodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",

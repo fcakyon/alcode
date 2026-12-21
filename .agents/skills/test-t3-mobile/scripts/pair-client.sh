@@ -44,14 +44,7 @@ process.stdout.write(`t3code-dev://connections/new?${query}`);
 NODE
 )"
 
-app_id=com.akyonlabs.alcode.dev
-for arg in "$@"; do
-  case "$arg" in
-    android|--platform=android) app_id=com.akyonlabs.t3code.dev ;;
-  esac
-done
-
-if ! "$agent_device_command" open "$app_id" "$deep_link" "$@" \
+if ! "$agent_device_command" open com.akyonlabs.alcode.dev "$deep_link" "$@" \
   >/dev/null 2>&1; then
   echo "AgentDevice could not open the pairing route. Check the Device panel and retry with a fresh credential." >&2
   exit 1

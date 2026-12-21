@@ -1,7 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
-import { MOBILE_DEV_IDS, MOBILE_IDS } from "../../scripts/lib/mobile-app-ids.ts";
+import { MOBILE_APP_ID, MOBILE_DEV_ID } from "../../scripts/lib/mobile-app-ids.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -73,22 +73,19 @@ const VARIANT_CONFIG = {
   development: {
     appName: "AlCode Dev",
     scheme: "t3code-dev",
-    iosBundleIdentifier: MOBILE_DEV_IDS.ios,
-    androidPackage: MOBILE_DEV_IDS.android,
+    appId: MOBILE_DEV_ID,
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
     appName: "AlCode Preview",
     scheme: "t3code-preview",
-    iosBundleIdentifier: `${MOBILE_IDS.ios}.preview`,
-    androidPackage: `${MOBILE_IDS.android}.preview`,
+    appId: `${MOBILE_APP_ID}.preview`,
     assets: PREVIEW_ASSETS,
   },
   production: {
     appName: "AlCode",
     scheme: "t3code",
-    iosBundleIdentifier: MOBILE_IDS.ios,
-    androidPackage: MOBILE_IDS.android,
+    appId: MOBILE_APP_ID,
     assets: RELEASE_ASSETS,
   },
 } as const;
@@ -108,9 +105,7 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
 const HOSTED_APP_HOST = "t3.akyonlabs.com";
-const iosBundleIdentifier = isIosPersonalTeamBuild
-  ? personalTeamBundleIdentifier!
-  : variant.iosBundleIdentifier;
+const iosBundleIdentifier = isIosPersonalTeamBuild ? personalTeamBundleIdentifier! : variant.appId;
 
 const dmSansFonts = {
   regular: "@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf",
@@ -288,7 +283,7 @@ const config: ExpoConfig = {
   },
   android: {
     icon: variant.assets.appIcon,
-    package: variant.androidPackage,
+    package: variant.appId,
     ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
       ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
       : {}),

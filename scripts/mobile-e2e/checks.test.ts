@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 
+import { MOBILE_DEV_ID } from "../lib/mobile-app-ids.ts";
 import { layoutChecks, type Snapshot, type SnapshotNode } from "./checks.ts";
 
-const APP = "com.akyonlabs.t3code.dev";
 const node = (index: number, fields: Omit<SnapshotNode, "index">): SnapshotNode => ({
   index,
   hittable: true,
@@ -12,7 +12,7 @@ const node = (index: number, fields: Omit<SnapshotNode, "index">): SnapshotNode 
 
 const failing = (snapshot: Snapshot) =>
   Object.fromEntries(
-    layoutChecks(snapshot, APP)
+    layoutChecks(snapshot, MOBILE_DEV_ID)
       .filter((item) => !item.pass)
       .map((item) => [item.name, item.detail]),
   );
@@ -20,7 +20,7 @@ const failing = (snapshot: Snapshot) =>
 describe("layoutChecks", () => {
   it("flags broken chrome but not scrolled content, nested controls or duplicates", () => {
     const snapshot: Snapshot = {
-      appBundleId: APP,
+      appBundleId: MOBILE_DEV_ID,
       viewport: { width: 400, height: 800 },
       nodes: [
         node(0, {

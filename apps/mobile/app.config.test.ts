@@ -34,7 +34,7 @@ it.each([
   const identifier = `com.akyonlabs.alcode${suffix}`;
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
-  expect(config.android?.package).toBe(`com.akyonlabs.t3code${suffix}`);
+  expect(config.android?.package).toBe(identifier);
   expect(config.updates?.enabled).toBe(false);
   const host = new URL(DEFAULT_HOSTED_APP_URL).host;
   expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);

@@ -11,7 +11,7 @@ import * as Path from "effect/Path";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schedule from "effect/Schedule";
 
-import { MOBILE_DEV_IDS } from "./lib/mobile-app-ids.ts";
+import { MOBILE_DEV_ID } from "./lib/mobile-app-ids.ts";
 import { run, ScenarioError } from "./scenarios/shell.ts";
 
 // e2e loads this module for its values, so the paths and the host are resolved once, here.
@@ -178,7 +178,7 @@ export default {
         session: "t3-scenarios",
       }),
       app: {
-        bundleId: MOBILE_DEV_IDS.ios,
+        bundleId: MOBILE_DEV_ID,
         // Metro starts after the server listens, so it answering means both are up.
         readyUrl: `http://127.0.0.1:${MOBILE.metroPort}/status`,
         command: {
