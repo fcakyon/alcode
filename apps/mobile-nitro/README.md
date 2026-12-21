@@ -20,7 +20,7 @@ Native modules in `Modules/`:
   delegate's opened URLs, APNs token and notification taps (`ios/T3AppEvents.swift`, held until
   JavaScript listens so a cold-start link or tap still lands). The relay uses the bundle id this app
   registers as the APNs topic, so pushes need the Push Notifications capability on the
-  `com.akyonlabs.nitrotrial` App IDs and a relay APNs key from the same team. Thread links use the Apple association file at
+  `com.akyonlabs.alcode` App IDs and a relay APNs key from the same team. Thread links use the Apple association file at
   `https://t3.akyonlabs.com/.well-known/apple-app-site-association`.
   `src/connection/cache.ts` keeps client-runtime's shell, thread and server-config records as files
   under `Library/Caches` (the RN app keeps them in SQLite), so a thread opened after a relaunch
@@ -29,8 +29,6 @@ Native modules in `Modules/`:
   `apps/mobile`: an `AVAudioRecorder` (16 kHz mono AAC) and Apple's on-device `SpeechTranscriber`
   (iOS 26+), copied from `apps/mobile/modules/t3-voice-transcription`. There is no server
   transcription fallback yet, and pool simulators cannot record (the host has no microphone).
-- `T3Clerk`: clerk-ios 1.8.1, the version `@clerk/expo-native-components` pins, with its native
-  `AuthView`.
 - `T3UIKit`: keyboard avoidance, sheets and scroll edge effects, none of which alpha.17 exposes.
   `presentSheet` wraps a Nitro `ViewController` (a separate `renderRoot`, given the app's atom
   registry) in a navigation controller page sheet with a native search field;
@@ -82,7 +80,7 @@ whose native inputs match. Install it instead of building:
 vp run mobile:install ios [simulator-udid] --app nitro
 # Or: vp run mobile:install android [emulator-or-phone-serial] --app nitro
 vp run start   # in apps/mobile-nitro
-xcrun simctl launch <udid> com.akyonlabs.nitrotrial.dev -NitroUIDevServerURL http://localhost:8081
+xcrun simctl launch <udid> com.akyonlabs.alcode.dev -NitroUIDevServerURL http://localhost:8081
 ```
 
 It works like `apps/mobile`'s `mobile:install` (see that README for the cache, `--session`,
@@ -104,7 +102,7 @@ Release builds compile part of the JavaScript into the binary, so they are not s
 - Swift receives JS callbacks as `any Callback<(Args), Return>` and calls them with
   `callAndForget`, not as closures. Don't name a spec parameter after a C++ keyword such as
   `template`.
-- Clerk needs iOS 17. `patches/nitro-ui-cli@0.6.1.patch` raises the iOS 16 that the
+- AlCode targets iOS 17. `patches/nitro-ui-cli@0.6.1.patch` raises the iOS 16 that the
   CLI writes into its generated app package.
 - `patches/nitro-ui-renderer@0.6.1.patch` makes `List` re-measure a cell whose
   content changed height (flow layout keeps a cell's first size otherwise) and caches text
@@ -122,7 +120,7 @@ Release builds compile part of the JavaScript into the binary, so they are not s
     CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
   ```
 
-- Android: the modules have Kotlin implementations, but secure storage and Clerk are stubs.
+- Android: the modules have Kotlin implementations, but secure storage is a stub.
 
 ## Running against a dev server on another machine
 

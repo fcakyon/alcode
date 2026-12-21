@@ -5,9 +5,7 @@
         "appIDs": [
           "UW39F529H5.com.akyonlabs.alcode",
           "UW39F529H5.com.akyonlabs.alcode.preview",
-          "UW39F529H5.com.akyonlabs.alcode.dev",
-          "UW39F529H5.com.akyonlabs.nitrotrial",
-          "UW39F529H5.com.akyonlabs.nitrotrial.dev"
+          "UW39F529H5.com.akyonlabs.alcode.dev"
         ],
         "components": [{ "/": "/threads/*" }]
       }

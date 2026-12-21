@@ -117,7 +117,7 @@ NodeTest.test(
     };
 
     const versions = await fetchAscBuildNumbers({
-      bundleId: "com.akyonlabs.nitrotrial",
+      bundleId: "com.akyonlabs.alcode",
       token: "test-jwt",
       fetchImpl,
     });
@@ -125,7 +125,7 @@ NodeTest.test(
     NodeAssert.equal(requested.length, 2);
     NodeAssert.equal(
       requested[0].url,
-      "https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.akyonlabs.nitrotrial",
+      "https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.akyonlabs.alcode",
     );
     NodeAssert.equal(requested[0].auth, "Bearer test-jwt");
     NodeAssert.equal(
@@ -148,7 +148,7 @@ NodeTest.test(
     );
     await NodeAssert.rejects(
       fetchAscBuildNumbers({
-        bundleId: "com.akyonlabs.nitrotrial",
+        bundleId: "com.akyonlabs.alcode",
         token: "test-jwt",
         fetchImpl: async () => new Response("unauthorized", { status: 401 }),
       }),
@@ -176,13 +176,12 @@ NodeTest.test(
       const pbxprojPath = NodePath.join(dir, "project.pbxproj");
       NodeFS.writeFileSync(pbxprojPath, "CURRENT_PROJECT_VERSION = 47;\n");
       const next = await resolveNextBuildNumber({
-        bundleId: "com.akyonlabs.nitrotrial",
         pbxprojPath,
         keyId: "KEY1234567",
         issuerId: "11111111-2222-3333-4444-555555555555",
         privateKeyPem: TEST_PRIVATE_PEM,
         fetchImpl: async (url) => {
-          if (url.includes("/v1/apps")) {
+          if (url.includes("/v1/apps?filter[bundleId]=com.akyonlabs.alcode")) {
             return new Response(JSON.stringify({ data: [{ id: "app-99" }] }), { status: 200 });
           }
           return new Response(

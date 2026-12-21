@@ -241,7 +241,7 @@ jobs:
 
           {
             echo "### Nitro iOS TestFlight upload"
-            echo "- Bundle ID: \`com.akyonlabs.nitrotrial\`"
+            echo "- Bundle ID: \`com.akyonlabs.alcode\`"
             echo "- Build number: \`$NEXT_BUILD\`"
             echo "- Commit: \`$GITHUB_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"

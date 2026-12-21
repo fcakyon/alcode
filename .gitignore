@@ -47,6 +47,7 @@ node_modules/
 .env*
 !.env.example
 !infra/connect/.env.template
+!apps/mobile-nitro/.env.template
 
 # pnpm content-addressable store; never belongs in the repo.
 .pnpm-store/

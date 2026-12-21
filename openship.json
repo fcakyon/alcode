@@ -128,7 +128,7 @@
         "TUNNEL_DOMAIN": "akyonlabs.com",
         "APNS_ENABLED": "false",
         "APNS_ENVIRONMENT": "production",
-        "APNS_BUNDLE_ID": "com.akyonlabs.nitrotrial",
+        "APNS_BUNDLE_ID": "com.akyonlabs.alcode",
         "APNS_TEAM_ID": "UW39F529H5",
         "PGPASSWORD": {
           "value": "",
