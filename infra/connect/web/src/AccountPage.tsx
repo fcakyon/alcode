@@ -12,7 +12,7 @@ export function AccountPage() {
       <AuthCard
         client={auth}
         brand={<BrandMark />}
-        title="Sign in to Akyon Connect"
+        title="Sign in to AlCode Connect"
         returnTo="/"
         verifyToken={query.get("verify") ?? undefined}
         resetToken={query.get("reset") ?? undefined}

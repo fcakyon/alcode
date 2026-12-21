@@ -1,25 +1,14 @@
 import type { ReactNode } from "react";
 
-/** BrandMark draws the Akyon Connect mark: two linked nodes on the brand tile. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
-    <svg className="connect-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--connect-brand)" />
+    <svg className="connect-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#101113" />
       <path
-        d="M12.5 16h7"
-        stroke="var(--connect-brand-ink)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
+        transform="translate(6 13) scale(.18)"
+        d="M8 198 103 12h44L49 198Z M158 12h8v186h-38v-38H83l19-38h26V71Z M184 12h39v186h-39Z M235 161h51v37h-51Z"
+        fill="#f4f4f5"
       />
-      <circle
-        cx="10"
-        cy="16"
-        r="4.2"
-        fill="none"
-        stroke="var(--connect-brand-ink)"
-        strokeWidth="2.4"
-      />
-      <circle cx="22" cy="16" r="4.2" fill="var(--connect-brand-ink)" />
     </svg>
   );
 }
@@ -31,7 +20,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <a className="connect__brand" href="/" translate="no">
           <BrandMark />
           <span>
-            Akyon <strong>Connect</strong>
+            AlCode <strong>Connect</strong>
           </span>
         </a>
       </header>

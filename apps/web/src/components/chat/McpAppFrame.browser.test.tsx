@@ -122,7 +122,7 @@ describe("McpAppFrame", () => {
     await expect
       .element(
         screen.getByText(
-          "The Demo app needs a newer T3 Code server on this environment. Update the server to use it.",
+          "The Demo app needs a newer AlCode server on this environment. Update the server to use it.",
         ),
       )
       .toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("McpAppFrame", () => {
     );
   });
 
-  it("opens a same-environment thread link in T3 instead of a browser tab", async () => {
+  it("opens a same-environment thread link in AlCode instead of a browser tab", async () => {
     const target = "https://t3.akyonlabs.com/threads/environment/other-thread";
     setup(
       injectMcpAppDocumentBootstrap(

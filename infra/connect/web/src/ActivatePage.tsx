@@ -42,7 +42,7 @@ function messageOf(error: unknown): string {
     case "temporarily_unavailable":
       return "Too many attempts. Wait a minute, then try again.";
     default:
-      return "Couldn't reach Akyon Connect. Check your connection and try again.";
+      return "Couldn't reach AlCode Connect. Check your connection and try again.";
   }
 }
 
@@ -257,7 +257,7 @@ export function DeviceApproval({
               Approve <span translate="no">{request.client_name}</span>?
             </>
           }
-          subtitle="A device is asking to sign in to your Akyon Connect account."
+          subtitle="A device is asking to sign in to your AlCode Connect account."
         >
           <div className="connect-code-panel">
             <span className="connect-code-panel__label">Code</span>

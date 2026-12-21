@@ -91,7 +91,7 @@ export async function signInToAkyon(
   open: (url: string, code: string) => void | Promise<void>,
   signal: AbortSignal,
 ): Promise<void> {
-  if (!session) throw new Error("This build has no Akyon Connect issuer.");
+  if (!session) throw new Error("This build has no AlCode Connect issuer.");
   publish(await session.signIn(open, signal));
 }
 

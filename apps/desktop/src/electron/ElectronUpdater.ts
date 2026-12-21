@@ -48,24 +48,14 @@ function resolveMacAppBundlePath(execPath: string): string | null {
   return execPath.slice(0, index + 4);
 }
 
-function isMacAppDeveloperIdSigned(appBundlePath: string): boolean {
-  try {
-    const output = NodeChildProcess.execFileSync(
-      "codesign",
-      ["-dv", "--verbose=2", appBundlePath],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    return output.includes("Authority=Developer ID Application:");
-  } catch (error) {
-    const stderr =
-      typeof error === "object" && error !== null && "stderr" in error
-        ? String((error as { readonly stderr?: unknown }).stderr ?? "")
-        : "";
-    return stderr.includes("Authority=Developer ID Application:");
-  }
+function isAdHocMacApp(appBundlePath: string): boolean {
+  // codesign writes its report to stderr. Only known ad hoc installs need the legacy swap.
+  const result = NodeChildProcess.spawnSync(
+    "/usr/bin/codesign",
+    ["-dv", "--verbose=2", appBundlePath],
+    { encoding: "utf8" },
+  );
+  return result.status === 0 && result.stderr.split("\n").includes("Signature=adhoc");
 }
 
 function resolveDownloadedUpdateZipPath(): string | null {
@@ -96,7 +86,7 @@ function resolveUnsignedMacUpdateTarget(): {
   const appBundlePath = resolveMacAppBundlePath(Electron.app.getPath("exe"));
   if (!appBundlePath) return null;
   const zipFilePath = resolveDownloadedUpdateZipPath();
-  if (!zipFilePath || isMacAppDeveloperIdSigned(appBundlePath)) return null;
+  if (!zipFilePath || !isAdHocMacApp(appBundlePath)) return null;
   return { appBundlePath, zipFilePath };
 }
 

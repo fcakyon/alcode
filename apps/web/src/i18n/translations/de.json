@@ -23,10 +23,10 @@
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
-  "1c0b60942485e277": [["organization"], " verwaltet die Updates von T3 Code."],
-  "3790963245580be2": [
+  "87e28ff79fc4f43c": [["organization"], " verwaltet die Updates von AlCode."],
+  "d564004d957385d8": [
     ["organization"],
-    " verwaltet die Updates von T3 Code. Nur stabile Versionen können installiert werden."
+    " verwaltet die Updates von AlCode. Nur stabile Versionen können installiert werden."
   ],
   "78f24f0bffc911e5": [["organization"], " beschränkt Threads auf „Beaufsichtigt“."],
   "3d01047596ba4f86": [
@@ -44,7 +44,7 @@
     ["organization"],
     " erlaubt keine Verbindungen von anderen Geräten."
   ],
-  "9f63780fba436eaf": ["Die Richtlinie von ", ["organization"], " erlaubt T3 Connect nicht."],
+  "aa89e19a3f0b268e": ["Die Richtlinie von ", ["organization"], " erlaubt AlCode Connect nicht."],
   "ce3cd163937e0408": ["Die Richtlinie von ", ["organization"], " erlaubt keine Webhook-Aufgaben."],
   "dd55ffa14363ed2b": [
     "Die Richtlinie von ",
@@ -61,12 +61,12 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
-  "b13dfb8a465528df": [
+  "a9651e4566ba31ac": [
     "Kontext vorbereiten, während der Agent mit ",
     ["providers"],
     " arbeitet. Für ",
     ["openCode"],
-    " werden Änderungen beim nächsten Start des Servers durch T3 Code wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+    " werden Änderungen beim nächsten Start des Servers durch AlCode wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
   ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
@@ -75,7 +75,7 @@
   "173fdc5b4643db9d": "Auf diesem Rechner nicht installiert.",
   "844111bf06abda7b": "Benötigt Zugriff auf den Schlüsselbund, um die Cookies zu lesen.",
   "5200d1e06ba2b6af": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
-  "5ca851d41763ed6e": "Gib T3 Code in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
+  "f80197edccfc3be3": "Gib AlCode in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "0014fd338f658c7e": "Beende zuerst den Browser, damit seine Cookie-Datenbank gelesen werden kann.",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "d8429a8868b599d8": "Auf den System-Schlüsselbund konnte nicht zugegriffen werden. Stelle sicher, dass der Schlüsselbund deines Desktops läuft und entsperrt ist, und versuche es dann erneut.",
@@ -229,11 +229,11 @@
   "883d489d2c10e9c0": ["Für ", ["machine"], " angenommen"],
   "9438f05ee269d191": "Abgelehnt",
   "d507ee6caf81d7fd": "Geschlossen",
-  "127f416f5b8ac336": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von T3 Code zählen.",
-  "0720c6a62e83b5b4": [
+  "746de7386cd65c98": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von AlCode zählen.",
+  "edbef9b0c73e766e": [
     "Lokale Agenten und ihre Tools nutzen etwa ",
     ["usage"],
-    ". macOS kann diesen Speicher zu T3 Code zählen."
+    ". macOS kann diesen Speicher zu AlCode zählen."
   ],
   "cd1f04ec5213bc69": ["hat dies als ", ["reason"], " geschlossen"],
   "37e7b53aa3d58048": "hat dies geschlossen",
@@ -2697,9 +2697,9 @@
   "01072a167f10eb08": "Wird komprimiert…",
   "cd7b04b6cf312a8e": "Vor Ablauf des Caches automatisch komprimiert",
   "29996e99c60908c9": "Kontext vor dem Senden komprimiert",
-  "b4dc01021faf4127": "Verknüpfe diese Umgebung mit T3 Connect, um eine öffentliche URL zu erhalten.",
-  "c197c95f5ed66584": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe T3 Connect für eine öffentliche URL.",
-  "656bc2938fa43ab7": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe T3 Connect für eine öffentliche URL.",
+  "eb31ea6bef1e9eaa": "Verknüpfe diese Umgebung mit AlCode Connect, um eine öffentliche URL zu erhalten.",
+  "79f491c209951d32": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe AlCode Connect für eine öffentliche URL.",
+  "f00655c3735fbbb9": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe AlCode Connect für eine öffentliche URL.",
   "50bf2c8a1914d74d": "Auf diesem Server nicht mehr registriert",
   "ff740b9a85183f7a": "Läuft als Teil anderer Workflows",
   "3a22d6e521b377c5": "Wird von Hand gestartet",
@@ -2746,7 +2746,7 @@
   ],
   "f2364cf2e915fb11": "Der Autorisierungsnachweis für die WebSocket-Verbindung konnte nicht erstellt werden.",
   "fa218ed09d743bea": "Deine Cloud-Anmeldung hat sich geändert. Melde dich erneut an, um die Umgebung zu autorisieren.",
-  "b333695edbedd54d": "Warte, bis die Anmeldung bei T3 Connect geladen ist.",
+  "80279089be181273": "Warte, bis die Anmeldung bei AlCode Connect geladen ist.",
   "84d2e00915e85ac4": "Der Autorisierungsnachweis für die Umgebung konnte nicht erstellt werden.",
   "bb92b468263bf828": "Der Autorisierungsschlüssel der Umgebung konnte nicht geladen werden.",
   "10a08bee0ec77b65": "Zeitüberschreitung beim Erneuern der Zugangsdaten der Umgebung.",
@@ -2755,46 +2755,46 @@
     ["host"],
     " zu verbinden."
   ],
-  "c74f5d4944999841": [
-    "Dieser Client benötigt einen neueren Server. Aktualisiere T3 Code auf ",
+  "72de2f041b970348": [
+    "Dieser Client benötigt einen neueren Server. Aktualisiere AlCode auf ",
     ["host"],
     ", um dich zu verbinden."
   ],
   "061db4286660c980": "Dieses Gerät ist offline",
-  "7ada273df5553bca": "Dieses Gerät lädt noch seine T3-Connect-Anmeldung",
+  "ce58732a09c84ddd": "Dieses Gerät lädt noch seine AlCode-Connect-Anmeldung",
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
-  "48914c27b7c236c1": [["host"], " verwendet eine ältere T3-Code-Version"],
+  "d53a7156a43e7f5b": [["host"], " verwendet eine ältere AlCode-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
-  "7f1fbbeca06af652": [["host"], " ist nicht mit deinem T3-Connect-Konto verknüpft"],
-  "a74cb03733de05dd": "T3 Connect hat einen Fehler zurückgegeben",
+  "2b490801140d9a8e": [["host"], " ist nicht mit deinem AlCode-Connect-Konto verknüpft"],
+  "aa1458f5a2920670": "AlCode Connect hat einen Fehler zurückgegeben",
   "9cb566bb725d2984": ["Der Tunnel von ", ["host"], " wird noch eingerichtet"],
-  "57dea97fc7fb406f": ["T3 Connect ist für ", ["host"], " nicht aktiviert"],
+  "4ebce748f09ab21e": ["AlCode Connect ist für ", ["host"], " nicht aktiviert"],
   "ec84381209552a7a": ["Der Tunnel von ", ["host"], " ist offline"],
-  "ff7dd3aab2eb7853": [
-    "Der Tunnel funktioniert, aber T3 Code auf ",
+  "ca36c89ec0470aa6": [
+    "Der Tunnel funktioniert, aber AlCode auf ",
     ["host"],
     " hat nicht geantwortet"
   ],
-  "d5e292bd317ce0f5": ["T3 Code auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
+  "c98bdbfe7cfacae7": ["AlCode auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
   "1eaee247ae41504e": ["Die Tunneladresse von ", ["host"], " konnte nicht aufgelöst werden"],
   "e10f24b8aaffb6cc": ["Sichere Verbindung zum Tunnel von ", ["host"], " fehlgeschlagen"],
   "89afd6fd3f7e1da0": ["Der Tunnel von ", ["host"], " hat die Verbindung abgelehnt"],
   "b55a208cde6310e5": [["host"], " hat nicht rechtzeitig geantwortet"],
   "0e7c41f9168ff3d4": "Dieses Gerät konnte die Verbindung nicht vorbereiten",
-  "232d79ff914c910d": "T3 Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
-  "c987a6d0235cc6c4": "Dieses Gerät kann T3 Connect nicht erreichen",
+  "c478ba34d5b249e7": "AlCode Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
+  "3e36bf85447d6bba": "Dieses Gerät kann AlCode Connect nicht erreichen",
   "8f820ec6dbabefd2": ["Dieses Gerät kann den Tunnel von ", ["host"], " nicht erreichen"],
-  "5ec39810fe974f5c": ["T3 Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
-  "51ae508ed80acee6": ["T3 Code auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
-  "0bdc021cb93821d7": ["T3 Code auf ", ["host"], " hat nicht geantwortet"],
+  "9121c6e42b099ba2": ["AlCode Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
+  "afd23067e769fb90": ["AlCode auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
+  "8dd18bbafbef0785": ["AlCode auf ", ["host"], " hat nicht geantwortet"],
   "bb54c41bcdcd711b": [
     "Prüfe auf ",
     ["host"],
     " Einstellungen > Freigabe & Zugriff oder führe `t3 connect status` aus."
   ],
-  "b3fb340aca1c3cf1": "Verbinde dieses Gerät mit dem Internet. T3 Code verbindet sich von selbst neu.",
-  "6c121f1343c70355": "Warte einen Moment. T3 Code versucht es von selbst erneut.",
-  "50aa3d832d08ed63": "Wenn es weiter wartet, lade T3 Code auf diesem Gerät neu oder starte es neu.",
+  "6db7b0d2d19b3399": "Verbinde dieses Gerät mit dem Internet. AlCode verbindet sich von selbst neu.",
+  "64a46c412d7fd6be": "Warte einen Moment. AlCode versucht es von selbst erneut.",
+  "b8b8a6ad867b6a5e": "Wenn es weiter wartet, lade AlCode auf diesem Gerät neu oder starte es neu.",
   "d8acbd125d2486c5": [
     "Öffne auf einem Gerät, das bereits mit ",
     ["host"],
@@ -2814,38 +2814,38 @@
     ["host"],
     " aus."
   ],
-  "2cdb53a074eaf3e2": ["Aktualisiere T3 Code auf ", ["host"], "."],
+  "dbee13c8c467f185": ["Aktualisiere AlCode auf ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf ",
     ["host"],
     " und versuche es dann erneut."
   ],
-  "959db46811a67482": "Prüfe, ob dieses Gerät beim selben T3-Connect-Konto angemeldet ist wie der Host.",
-  "08623649139481e8": [
+  "3f3571331de2b34f": "Prüfe, ob dieses Gerät beim selben AlCode-Connect-Konto angemeldet ist wie der Host.",
+  "67423b8b5d09859e": [
     "Öffne auf ",
     ["host"],
-    " Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect."
+    " Einstellungen > Freigabe & Zugriff und aktiviere AlCode Connect."
   ],
-  "5aa542d96a0586e4": "Warte eine Minute. T3 Code versucht es von selbst erneut.",
-  "da20a85d67fc4a71": "Warte ein paar Minuten. T3 Code versucht es von selbst erneut.",
+  "15e1ae177c2bfcd1": "Warte eine Minute. AlCode versucht es von selbst erneut.",
+  "dc15254991bce428": "Warte ein paar Minuten. AlCode versucht es von selbst erneut.",
   "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
-  "22c061bbf746d551": ["Stelle sicher, dass ", ["host"], " wach ist und T3 Code darauf läuft."],
+  "6b76321f32fbdab6": ["Stelle sicher, dass ", ["host"], " wach ist und AlCode darauf läuft."],
   "39eb7a38b5f05efa": [
     "Ein VPN oder Tailscale-Exit-Node auf ",
     ["host"],
     " kann den Tunnel blockieren (Port 7844). Deaktiviere ihn oder lass den Tunnel zu."
   ],
-  "3819e28f9f4791d8": ["Öffne T3 Code auf ", ["host"], " oder starte es neu."],
+  "d059d83243ec4413": ["Öffne AlCode auf ", ["host"], " oder starte es neu."],
   "9bf7e48e6694d2cf": ["Stelle sicher, dass ", ["host"], " wach und online ist."],
-  "66be29976146fa46": "Starte T3 Code auf diesem Gerät neu.",
+  "cde4ac4fce21bfb8": "Starte AlCode auf diesem Gerät neu.",
   "a06bdd94d9a766d7": [
     "Wenn es weiter fehlschlägt, entferne ",
     ["host"],
     " von diesem Gerät und füge es erneut hinzu."
   ],
-  "a300aff809415eee": "Melde dich bei T3 Connect ab und wieder an.",
+  "a8c27237117e8642": "Melde dich bei AlCode Connect ab und wieder an.",
   "e074b845dd506894": "Prüfe die Internetverbindung dieses Geräts.",
-  "886730f4461ac81a": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann T3 Connect blockieren.",
+  "a97d9e688064678f": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann AlCode Connect blockieren.",
   "78e71c35396e1200": "Ein VPN, eine Firewall oder ein DNS-Filter auf diesem Gerät kann den Tunnel blockieren.",
   "1a91e028fcc66d25": "Versuche ein anderes Netzwerk oder füge eine direkte Route hinzu, etwa eine Tailscale-Adresse.",
   "a13e24621d73dee1": [
@@ -2855,11 +2855,11 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Stelle sicher, dass T3 Code auf ", ["host"], " läuft."],
+  "92743f19e11427c4": ["Stelle sicher, dass AlCode auf ", ["host"], " läuft."],
   "908211dc25baaa25": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
   "d794ec1b0592d85a": "Dieses Gerät",
   "febd60fc49e52e52": ["Tunnel von ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code auf ", ["host"]],
+  "12aa3014e824f61a": ["AlCode auf ", ["host"]],
   "19525502f7f9d83d": "Ursache",
   "142615b813f083e3": "HTTP-Status",
   "5097e97ca9105f0b": "Versuche",
@@ -2873,8 +2873,8 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
-  "14c3786a3f156c23": [
-    "Unter dieser Adresse läuft jetzt eine andere T3 Code-Installation (",
+  "2b64cd43ee60ae74": [
+    "Unter dieser Adresse läuft jetzt eine andere AlCode-Installation (",
     ["actual"],
     ", nicht ",
     ["expected"],
@@ -2901,7 +2901,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code auf ", ["host"], " war zu beschäftigt, um zu antworten."],
+  "8a149aa622e50d08": ["AlCode auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
   "f0d1a3ad1f6a872f": [
     "Diese Adresse führt zu ",
@@ -2911,15 +2911,12 @@
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
-  "b621c5f18bf15dbe": [
-    "Aktualisiere T3 Code auf ",
+  "c4028a4bc2b058b5": [
+    "Aktualisiere AlCode auf ",
     ["host"],
     " manuell; es kann sich nicht selbst aktualisieren."
   ],
-  "eb5348123c451d7e": [
-    ["host"],
-    " ist nicht mit einer kompatiblen T3-Code-Version zurückgekommen."
-  ],
+  "61797ba1cc28dbd5": [["host"], " ist nicht mit einer kompatiblen AlCode-Version zurückgekommen."],
   "967e098b5f1cd486": "Verfügbar",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Verbinde...",
@@ -2985,7 +2982,7 @@
   "4f334daae8d6f5fd": "Dieser Browser kann den WebRTC-Stream des Geräts nicht empfangen.",
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
-  "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
+  "4b1227cd2ea0b5de": "Dein DNS oder deine Firewall blockiert möglicherweise AlCode Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
@@ -3026,9 +3023,9 @@
     ["reason"],
     ")."
   ],
-  "f1d9007e232392b0": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei T3 Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
-  "8589743dd6d95593": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
-  "7ce2293d65777d54": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect.",
+  "6b7109731adf1927": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei AlCode Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
+  "3cd22696df882f2c": "Der AlCode-Connect-Tunnel der Umgebung wird noch eingerichtet.",
+  "c8e8095e25359c51": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere AlCode Connect.",
   "0185144978496216": [
     "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (",
     ["reason"],
@@ -3054,10 +3051,10 @@
     ["reason"],
     ")."
   ],
-  "9d908d3bc33e3492": [
+  "975fce44c427475d": [
     "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
     ["maxTunnels"],
-    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen T3-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
+    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen AlCode-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
     ["pro"],
     " an, Premier auf ",
     ["premier"],
@@ -3077,7 +3074,7 @@
   "95690dfe04bff138": ["Im Relay ist ein interner Fehler aufgetreten (", ["reason"], ")."],
   "451052f59781a678": "Zeitüberschreitung des Relays vor Abschluss der Anfrage (HTTP 504). Versuche es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere beim Melden die Trace-ID.",
   "cd1b7f7fe4209f60": ["Das Relay hat unerwartet HTTP ", ["status"], " zurückgegeben."],
-  "9aaa21da01497d8d": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte T3 Code auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
+  "576adf918281f8a3": "Eine Weile offline, daher wurde der AlCode-Connect-Tunnel entfernt. Starte AlCode auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "2047a3b7ca77f365": "Der DPoP-Nachweisschlüssel des Relays konnte nicht geladen werden.",
   "9516251633488486": "Zeitüberschreitung beim Austausch des DPoP-Zugriffstokens des Relays.",
   "1860144bdea16f13": "Zeitüberschreitung beim Auflisten der Relay-Umgebungen.",
@@ -3128,14 +3125,14 @@
   "732a89aba392f0e2": "Das Relay hat unerwartete Berechtigungen für das DPoP-Zugriffstoken gewährt.",
   "5f452876d6f22e93": "Der DPoP-Nachweis für das Relay-Token konnte nicht erstellt werden.",
   "5ccb5d6ac62fb4c4": "Der DPoP-Nachweis für die Relay-Anfrage konnte nicht erstellt werden.",
-  "6901989f53524711": "Das Sitzungstoken für T3 Connect konnte nicht abgerufen werden.",
-  "33a1468c910c1c59": "Zeitüberschreitung beim Abrufen des Sitzungstokens für T3 Connect.",
-  "8d8c6560ae7c6983": "Das Sitzungstoken für T3 Connect ist nicht verfügbar.",
-  "5dcd1920bf4390e5": "Melde dich bei T3 Connect an, bevor du eine Umgebung abmeldest.",
-  "90eecee7de5a621f": "Melde dich bei T3 Connect an, bevor du T3 Chat verknüpfst.",
-  "165d0f587b040a74": "Melde dich bei T3 Connect an, bevor du T3 Chat trennst.",
-  "4ab74e5b04bcbbdb": "Melde dich bei T3 Connect an, bevor du Relay-Daten lädst.",
-  "f50c2c167df8c59e": "T3-Connect-Daten konnten nicht geladen werden.",
+  "a0c996cdd07734c5": "Das Sitzungstoken für AlCode Connect konnte nicht abgerufen werden.",
+  "a8906f5e9a7981fa": "Zeitüberschreitung beim Abrufen des Sitzungstokens für AlCode Connect.",
+  "55096726d3f96d24": "Das Sitzungstoken für AlCode Connect ist nicht verfügbar.",
+  "c6f2c4544ccefd59": "Melde dich bei AlCode Connect an, bevor du eine Umgebung abmeldest.",
+  "db1b728a83e3009b": "Melde dich bei AlCode Connect an, bevor du T3 Chat verknüpfst.",
+  "f03fa76699f5828b": "Melde dich bei AlCode Connect an, bevor du T3 Chat trennst.",
+  "b6bcff24bec1afb7": "Melde dich bei AlCode Connect an, bevor du Relay-Daten lädst.",
+  "f16989550c6a8134": "AlCode-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": ["Diese Verbindung erfordert ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " ist nicht verbunden."],
   "0521142bfed308ba": [
@@ -3191,7 +3188,7 @@
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
   "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
-  "7a852a806bf97a90": "Diese Umgebung war mit diesem Konto über T3 Connect nicht erreichbar.",
+  "6df2a9cab2ccd1b5": "Diese Umgebung war mit diesem Konto über AlCode Connect nicht erreichbar.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "faf9a54c3da0cfa0": "Geräte-Hub",
   "dd60f32ec278b01d": "Agenten-Tools",
@@ -3217,7 +3214,7 @@
   "805d4132c9755233": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "ee8f10f9673d9aa2": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "97ecf466ac79272d": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
-  "6f99299bcc321604": "Der T3-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "5e95dbb6f298bb9f": "Der AlCode-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "eb6ece736b73c30b": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "1cc3606699b32265": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
   "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
@@ -3473,12 +3470,12 @@
   "94e485621988ab44": ["Pfad: ", ["path"]],
   "ff56417bdb195448": ["Umgebung: ", ["environment"]],
   "d4c2ae84e841347e": ["Dadurch werden ", ["count"], " gruppierte Projekteinträge entfernt."],
-  "883dcb0264d65bf1": "Diese Threads und alle archivierten Threads werden aus T3 Code gelöscht. Anbietersitzungen bleiben erhalten.",
-  "f8991a490732b907": "Alle archivierten Threads werden aus T3 Code gelöscht. Anbietersitzungen bleiben erhalten.",
+  "2e3193cc01916837": "Diese Threads und alle archivierten Threads werden aus AlCode gelöscht. Anbietersitzungen bleiben erhalten.",
+  "81207b4e5596c580": "Alle archivierten Threads werden aus AlCode gelöscht. Anbietersitzungen bleiben erhalten.",
   "bebcd316dae945d9": "Dadurch werden nur die Projekteinträge entfernt, nicht die Dateien auf der Festplatte.",
   "35dbd4fa0d95b57e": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "0e54bead1984a4c7": "Diese Aktion kann nicht rückgängig gemacht werden.",
-  "fc2ffe5f298d89fa": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende T3 Code und öffne es erneut.",
+  "a4b3a14d2d9fb249": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende AlCode und öffne es erneut.",
   "f35ed412353e4761": "Die Umgebung hat nicht auf die PR-Anfrage geantwortet.",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
   "d08ccb18ce9f350f": "Die HTTP-Verbindung der Umgebung ist nicht bereit.",
@@ -3540,7 +3537,7 @@
     " erneut zu versuchen."
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
-  "806f44c2bf6a1aa6": "T3 Code-Tools",
+  "664f1dfb8e1d979c": "AlCode-Tools",
   "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "1f18ce565b54190e": [
@@ -3736,7 +3733,7 @@
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
-  "ec72bcb7a2beb08b": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "dbd50c521fc44600": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. AlCode kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "1c7d050a23500052": [
     [
       "count",
@@ -4552,87 +4549,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "5b2a8e759fdaf420": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Threads erstellt",
-        "declined": "Erstellen von T3-Threads abgelehnt",
-        "failed": "T3-Threads konnten nicht erstellt werden",
-        "inProgress": "T3-Threads werden erstellt",
-        "other": "T3-Threads werden erstellt",
-        "stopped": "Erstellen von T3-Threads abgebrochen"
+        "completed": "AlCode-Threads erstellt",
+        "declined": "Erstellen von AlCode-Threads abgelehnt",
+        "failed": "AlCode-Threads konnten nicht erstellt werden",
+        "inProgress": "AlCode-Threads werden erstellt",
+        "other": "AlCode-Threads werden erstellt",
+        "stopped": "Erstellen von AlCode-Threads abgebrochen"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "716f56540ae1bb21": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Thread gestartet",
-        "declined": "Starten eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht gestartet werden",
-        "inProgress": "T3-Thread wird gestartet",
-        "other": "T3-Thread wird gestartet",
-        "stopped": "Starten eines T3-Threads abgebrochen"
+        "completed": "AlCode-Thread gestartet",
+        "declined": "Starten eines AlCode-Threads abgelehnt",
+        "failed": "AlCode-Thread konnte nicht gestartet werden",
+        "inProgress": "AlCode-Thread wird gestartet",
+        "other": "AlCode-Thread wird gestartet",
+        "stopped": "Starten eines AlCode-Threads abgebrochen"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "4d449a20272ec253": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Threads aufgelistet",
-        "declined": "Auflisten von T3-Threads abgelehnt",
-        "failed": "T3-Threads konnten nicht aufgelistet werden",
-        "inProgress": "T3-Threads werden aufgelistet",
-        "other": "T3-Threads werden aufgelistet",
-        "stopped": "Auflisten von T3-Threads abgebrochen"
+        "completed": "AlCode-Threads aufgelistet",
+        "declined": "Auflisten von AlCode-Threads abgelehnt",
+        "failed": "AlCode-Threads konnten nicht aufgelistet werden",
+        "inProgress": "AlCode-Threads werden aufgelistet",
+        "other": "AlCode-Threads werden aufgelistet",
+        "stopped": "Auflisten von AlCode-Threads abgebrochen"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "fd1ae3bea51f0c3f": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Thread gelesen",
-        "declined": "Lesen eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht gelesen werden",
-        "inProgress": "T3-Thread wird gelesen",
-        "other": "T3-Thread wird gelesen",
-        "stopped": "Lesen eines T3-Threads abgebrochen"
+        "completed": "AlCode-Thread gelesen",
+        "declined": "Lesen eines AlCode-Threads abgelehnt",
+        "failed": "AlCode-Thread konnte nicht gelesen werden",
+        "inProgress": "AlCode-Thread wird gelesen",
+        "other": "AlCode-Thread wird gelesen",
+        "stopped": "Lesen eines AlCode-Threads abgebrochen"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "089378a62f59fc83": [
     [
       "status",
       "select",
       {
-        "completed": "An einen T3-Thread gesendet",
-        "declined": "Senden an einen T3-Thread abgelehnt",
-        "failed": "Senden an einen T3-Thread fehlgeschlagen",
-        "inProgress": "Wird an einen T3-Thread gesendet",
-        "other": "Wird an einen T3-Thread gesendet",
-        "stopped": "Senden an einen T3-Thread abgebrochen"
+        "completed": "An einen AlCode-Thread gesendet",
+        "declined": "Senden an einen AlCode-Thread abgelehnt",
+        "failed": "Senden an einen AlCode-Thread fehlgeschlagen",
+        "inProgress": "Wird an einen AlCode-Thread gesendet",
+        "other": "Wird an einen AlCode-Thread gesendet",
+        "stopped": "Senden an einen AlCode-Thread abgebrochen"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "2f7ae63e72abd6af": [
     [
       "status",
       "select",
       {
-        "completed": "Auf einen T3-Thread gewartet",
-        "declined": "Warten auf einen T3-Thread abgelehnt",
-        "failed": "Warten auf einen T3-Thread fehlgeschlagen",
-        "inProgress": "Wartet auf einen T3-Thread",
-        "other": "Wartet auf einen T3-Thread",
-        "stopped": "Warten auf einen T3-Thread abgebrochen"
+        "completed": "Auf einen AlCode-Thread gewartet",
+        "declined": "Warten auf einen AlCode-Thread abgelehnt",
+        "failed": "Warten auf einen AlCode-Thread fehlgeschlagen",
+        "inProgress": "Wartet auf einen AlCode-Thread",
+        "other": "Wartet auf einen AlCode-Thread",
+        "stopped": "Warten auf einen AlCode-Thread abgebrochen"
       }
     ]
   ],
@@ -4664,17 +4661,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "84ed8d69cf1920fd": [
     [
       "status",
       "select",
       {
-        "completed": "Unterbrechung eines T3-Threads angefordert",
-        "declined": "Unterbrechen eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht unterbrochen werden",
-        "inProgress": "T3-Thread wird unterbrochen",
-        "other": "T3-Thread wird unterbrochen",
-        "stopped": "Unterbrechen eines T3-Threads abgebrochen"
+        "completed": "Unterbrechung eines AlCode-Threads angefordert",
+        "declined": "Unterbrechen eines AlCode-Threads abgelehnt",
+        "failed": "AlCode-Thread konnte nicht unterbrochen werden",
+        "inProgress": "AlCode-Thread wird unterbrochen",
+        "other": "AlCode-Thread wird unterbrochen",
+        "stopped": "Unterbrechen eines AlCode-Threads abgebrochen"
       }
     ]
   ],
@@ -5322,17 +5319,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "1eb530ce23aa1435": [
     [
       "status",
       "select",
       {
-        "completed": "Metadaten des T3-Threads aktualisiert",
-        "declined": "Aktualisieren der Metadaten des T3-Threads abgelehnt",
-        "failed": "Metadaten des T3-Threads konnten nicht aktualisiert werden",
-        "inProgress": "Metadaten des T3-Threads werden aktualisiert",
-        "other": "Metadaten des T3-Threads werden aktualisiert",
-        "stopped": "Aktualisieren der Metadaten des T3-Threads abgebrochen"
+        "completed": "Metadaten des AlCode-Threads aktualisiert",
+        "declined": "Aktualisieren der Metadaten des AlCode-Threads abgelehnt",
+        "failed": "Metadaten des AlCode-Threads konnten nicht aktualisiert werden",
+        "inProgress": "Metadaten des AlCode-Threads werden aktualisiert",
+        "other": "Metadaten des AlCode-Threads werden aktualisiert",
+        "stopped": "Aktualisieren der Metadaten des AlCode-Threads abgebrochen"
       }
     ]
   ],
@@ -5719,7 +5716,7 @@
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
-  "40a7e6fe2f6fce24": "Feedback für das T3-Team",
+  "40a7e6fe2f6fce24": "Feedback für das AlCode-Team",
   "fd895c390f33d87d": "Diesen Thread verschieben",
   "804788512db53b4b": [["target"], " verknüpfen"],
   "3731506899160dae": "Tool-Aufruf",
@@ -5796,9 +5793,9 @@
   "db5c97ba37b447fc": "Relay ansehen",
   "ab1791be94df42b5": "Die Konnektivität des verwalteten Relays prüfen.",
   "c4753af3e09f2b90": "Relay verwalten",
-  "33b60e0f1fb5dd0a": "Relay-Einstellungen ändern oder T3 Connect trennen.",
+  "8d9cc75d51cb7d39": "Relay-Einstellungen ändern oder AlCode Connect trennen.",
   "131302c65dab486f": "Relay konfigurieren (Admin)",
-  "e1b7c11173f4c01a": "T3 Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
+  "7762b1e5ccd60fb7": "AlCode Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
   "b71c623f6b725126": "Verbinde dich mit dieser Umgebung, um die Berechtigungen dieser Sitzung zu sehen.",
   "e15223b5e89cdd51": "Diese Umgebung hat deine Sitzung nicht akzeptiert. Verbinde dich erneut, um es noch einmal zu versuchen.",
   "599f8a0035749616": "Deine Berechtigungen konnten nicht überprüft werden. Wird automatisch erneut versucht.",
@@ -5825,19 +5822,19 @@
   "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
   "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
-  "1d532ae8b2574e59": [
+  "84678782ed81641e": [
     "Dieser Prompt ist länger als ",
     ["maxLength"],
-    " Zeichen, daher hat T3 Code ihn nicht geöffnet."
+    " Zeichen, daher hat AlCode ihn nicht geöffnet."
   ],
-  "6c259b0d84925fb1": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. T3 Code hat ihn nicht geöffnet.",
-  "5ce2e1997e265e92": "Dieser Link verweist auf einen Pull Request, den T3 Code nicht lesen kann.",
+  "a7ae5d0cc8ec08e0": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. AlCode hat ihn nicht geöffnet.",
+  "dea196e7571aa1d9": "Dieser Link verweist auf einen Pull Request, den AlCode nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
-  "a1c2c8fb58478ef7": "Dieser Link verweist auf ein Repository, das T3 Code nicht lesen kann.",
-  "f6dd82054d2c8b75": [
+  "2a869723433f6088": "Dieser Link verweist auf ein Repository, das AlCode nicht lesen kann.",
+  "8c0bc3cba803a462": [
     "Wenn du stoppst, sendet ",
     ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. T3 fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. AlCode fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
   ],
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
@@ -5882,15 +5879,15 @@
   "40c8e225eed10ca7": "Geplante Aufgabe aktualisieren",
   "0e50139ae52e8574": "Geplante Aufgabe löschen",
   "426e688beafeafb5": "Nach einem Geheimnis fragen",
-  "65c6ae1b8c479bd9": "T3-Threads erstellen",
-  "0bf893cf81f4d690": "T3-Thread starten",
-  "991645bf3b64de7e": "T3-Threads auflisten",
-  "fd3ad10da61be23e": "T3-Thread lesen",
-  "a4ec28193a956093": "An einen T3-Thread senden",
-  "aff5dac41c1f2c66": "Auf einen T3-Thread warten",
+  "3b455558f7d82d14": "AlCode-Threads erstellen",
+  "440a15a992d35c36": "AlCode-Thread starten",
+  "42a6e6663b49ac13": "AlCode-Threads auflisten",
+  "3d5b9a42c168259b": "AlCode-Thread lesen",
+  "695bcaa134ea79ac": "An einen AlCode-Thread senden",
+  "f8857d2b8cd43103": "Auf einen AlCode-Thread warten",
   "6c0f36e93d8e8707": "Workflow stoppen",
   "ad9eee7524568002": "Hintergrund-Wartevorgänge aktualisieren",
-  "19b48fcc52328f1a": "T3-Thread unterbrechen",
+  "525bcaa06c5f70ca": "AlCode-Thread unterbrechen",
   "c2df5bdda884d8bc": "Thread an einen Git-Worktree übergeben",
   "d27ed5407327d529": "Worktree-Status des Threads abrufen",
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",
@@ -5937,7 +5934,7 @@
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
-  "aabc7679b1936396": "Metadaten des T3-Threads aktualisieren",
+  "1f0cdbc726eda84f": "Metadaten des AlCode-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
   "289a225a6b746ff3": "Vorschau-Tab schließen",
@@ -6317,7 +6314,7 @@
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "33097b99f6ffff3b": "Die Datei ist auf diesem Computer nicht verfügbar.",
   "5e082ee6394012c0": "Datei kann nicht gezogen werden",
-  "e053282fe38fdc95": "Versionskonflikt. Bringe Client und Server auf dieselbe T3-Code-Version.",
+  "8a607a04059b1e6b": "Versionskonflikt. Bringe Client und Server auf dieselbe AlCode-Version.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
@@ -6380,7 +6377,7 @@
     ["port"],
     " läuft auf einem anderen Rechner, und Portweiterleitung ist dafür gerade nicht verfügbar."
   ],
-  "fe1dd442722d35a9": "Der Verknüpfungsstatus von T3 Connect konnte nicht gelesen werden.",
+  "87343fbdfe4b6456": "Der Verknüpfungsstatus von AlCode Connect konnte nicht gelesen werden.",
   "1bd3d2043eeca3bf": "Der DPoP-Schlüsselspeicher konnte nicht geöffnet werden.",
   "2921b05cd53a6a10": "Der DPoP-Schlüssel konnte nicht gelesen werden.",
   "5794512fbf5eb6cb": "Der DPoP-Schlüssel konnte nicht geschrieben werden.",
@@ -6392,8 +6389,8 @@
   "71ef516a6e88d519": "Der DPoP-Nachweisschlüssel konnte nicht geladen werden.",
   "3f9563182b529c14": "Der DPoP-Nachweis konnte nicht signiert werden.",
   "ff1dd4ea3170126c": "Die Verfügbarkeit des Relay-Clients konnte nicht geprüft werden.",
-  "a70625f38285bc8f": [
-    "T3 Code kann den Relay-Client unter ",
+  "63171720d6160e33": [
+    "AlCode kann den Relay-Client unter ",
     ["platform"],
     "-",
     ["arch"],
@@ -6414,8 +6411,8 @@
     "Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden: ",
     ["detail"]
   ],
-  "f99a177868fc0817": "T3 Connect konnte nicht geprüft werden.",
-  "06a651fec1e45057": ["T3 Connect konnte nicht geprüft werden: ", ["detail"]],
+  "f0c2b55852c36caf": "AlCode Connect konnte nicht geprüft werden.",
+  "4adc992721c6ffa0": ["AlCode Connect konnte nicht geprüft werden: ", ["detail"]],
   "b2c710b504122c28": "Die Cloud-Einstellungen der Umgebung konnten nicht aktualisiert werden.",
   "8a14edbbeff4ced8": [
     "Cloud-Einstellungen der Umgebung konnten nicht aktualisiert werden: ",
@@ -6426,7 +6423,7 @@
     "Die Cloud-Verknüpfung der Umgebung konnte nicht aufgehoben werden: ",
     ["detail"]
   ],
-  "df6ab8940d546eec": "Lokal getrennt, aber T3 Connect hat nicht bestätigt, dass diese Umgebung entfernt wurde",
+  "44a17e41c5be54fb": "Lokal getrennt, aber AlCode Connect hat nicht bestätigt, dass diese Umgebung entfernt wurde",
   "49976d69bc531856": [["name"], " ist nicht konfiguriert."],
   "8644905e6409f91f": [["url"], " fehlgeschlagen"],
   "f8df23da823ee450": "Der Nachweis für die Umgebungsverknüpfung konnte nicht abgerufen werden.",
@@ -6436,19 +6433,19 @@
   ],
   "e2899c8054fbb173": "Der Relay-Zugriff der Umgebung konnte nicht konfiguriert werden.",
   "c378c8beacc25fb8": ["Relay-Zugriff der Umgebung konnte nicht konfiguriert werden: ", ["detail"]],
-  "e8ff40bafb2c5f3f": "Zeitüberschreitung bei T3 Connect. Versuche es erneut.",
-  "a5caf3bdb8b7f889": "T3 Connect ist nicht erreichbar. Prüfe dein Netzwerk.",
-  "f8dffda1d3226be0": "T3 Connect ist nicht verfügbar. Versuche es erneut.",
-  "23b3f2a1a09d7f81": "Der Zugriff auf T3 Connect konnte nicht aktualisiert werden.",
+  "0b1249f905b55c83": "Zeitüberschreitung bei AlCode Connect. Versuche es erneut.",
+  "248e15d6d4bf2643": "AlCode Connect ist nicht erreichbar. Prüfe dein Netzwerk.",
+  "d4f7273c98b12d16": "AlCode Connect ist nicht verfügbar. Versuche es erneut.",
+  "b50c83ac2ee09f7c": "Der Zugriff auf AlCode Connect konnte nicht aktualisiert werden.",
   "385a9f8ad88f5675": [["message"], " Trace-ID: ", ["traceId"]],
-  "ebd5f3f3d85b74f5": "T3 Connect konnte nicht aktualisiert werden",
+  "6f7dae5a51fb4f03": "AlCode Connect konnte nicht aktualisiert werden",
   "2ca15ba9ec14d00b": "Trace-ID kopieren",
   "a5f88f29cfa6eec8": "Wähle zuerst eine Umgebung.",
-  "1bd57949b37ef271": "Diese Verbindung braucht die Berechtigung, T3-Connect-Einstellungen anzuzeigen und zu verwalten.",
-  "5bc460c4c96a778f": "Warte, bis die aktuellen T3-Connect-Einstellungen gelesen werden können.",
-  "835eef455a42162d": "Hier getrennt, aber T3 Connect führt sie noch. Entferne sie unter Konto.",
-  "05b23bfec4b2894d": "Melde dich bei T3 Connect an, bevor du dies aktivierst.",
-  "36d30c17a8318d98": "Diese Verbindung benötigt die Berechtigung zur Relay-Konfiguration, um T3 Connect einzurichten.",
+  "e8a1b06ac63718f3": "Diese Verbindung braucht die Berechtigung, AlCode-Connect-Einstellungen anzuzeigen und zu verwalten.",
+  "422b3eb6d41a294d": "Warte, bis die aktuellen AlCode-Connect-Einstellungen gelesen werden können.",
+  "7abc7c29b461540f": "Hier getrennt, aber AlCode Connect führt sie noch. Entferne sie unter Konto.",
+  "139c3a0167539713": "Melde dich bei AlCode Connect an, bevor du dies aktivierst.",
+  "486432fad5720eb8": "Diese Verbindung benötigt die Berechtigung zur Relay-Konfiguration, um AlCode Connect einzurichten.",
   "4dab407e4b5bb516": "Wähle einen Ordner auf dem anderen Rechner.",
   "36ece9a6a959f73c": "Das Klonen konnte nicht gestartet werden.",
   "26ae99e654c28a70": "Dieser Rechner",
@@ -6716,7 +6713,7 @@
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
-  "d8eefaa63f4e7c6d": "Aktualisiere den T3-Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
+  "d3f0ae7c05bfa088": "Aktualisiere den AlCode-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "7ce4baaec52762dd": "Kehre zum Hauptfenster zurück, um einen Nebenchat zu starten.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
@@ -6783,7 +6780,7 @@
   "7ad1ff3a368cfe88": "Neuer Thread in...",
   "571ffaa4bc0b1432": "Neuer Thread ohne Projekt",
   "9a9813c9ac981d18": "Ein Issue einordnen",
-  "e11e974339bb75ad": "Ein Agent untersucht ein Problem mit T3 Code und hilft beim Erstellen eines Issues",
+  "286c84da98ef94f1": "Ein Agent untersucht ein Problem mit AlCode und hilft beim Erstellen eines Issues",
   "f6386ab1adfc0f0a": "Im aktuellen Thread suchen",
   "0a11016604287688": "Auf der Seite im Browser suchen",
   "1e4799a24780496c": "Prompt-Link kopieren",
@@ -6800,7 +6797,7 @@
   "5e80a98bcdfca4b7": "WSL-Ordner öffnen",
   "62b66356b58cb841": "Pull Requests öffnen",
   "6e63446be265174c": "Issues öffnen",
-  "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
+  "6d13a16c2f5bdea3": "AlCode in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
@@ -7115,7 +7112,7 @@
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
-  "6d1ddb14a32cd331": "T3-Code-Umgebung",
+  "1e3dbcb76ef87c98": "AlCode-Umgebung",
   "6f06b922ea9c03e7": "Rechner nicht in dieser App",
   "ad68fc61081a248e": "Cloud-VM",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -7444,9 +7441,9 @@
   "809d74fd98dd8b0f": "Feature-Branch auschecken & fortfahren",
   "cfb1a85746fe42a4": "Stern wird vergeben…",
   "567b7f461cf778d0": "Danke für den Stern!",
-  "db949852ac5b4c41": "Das hilft T3 Code wirklich beim Wachsen.",
+  "ed0744816fadc6a8": "Das hilft AlCode wirklich beim Wachsen.",
   "3c5be802ccc64b05": "GitHub öffnen",
-  "dd3a8796f47ecdb8": "Gefällt dir T3 Code?",
+  "1c97fd56fe572a13": "Gefällt dir AlCode?",
   "99020a2649fd8ba8": "Gib uns einen Stern auf GitHub und lass es uns wissen!",
   "0bd1b8f50cb4b363": "Stern auf GitHub",
   "a9c009ddc444e832": "Verwerfen",
@@ -7454,7 +7451,7 @@
   "ae659281075cedc6": "Kein Computer verbunden",
   "3ad17519c118edf8": "Schalte ihn wieder ein oder verbinde einen anderen Computer.",
   "1fa714c0c7855545": "Deine Agenten laufen auf deinem Computer.",
-  "5ba39b13f1bfe4f5": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst T3 Code.",
+  "3fbdd424fc6b25a1": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst AlCode.",
   "0e2f68b7c6915c72": "Umgebungen öffnen",
   "6b4bbecf3df324fa": "Anmeldung wiederholen",
   "83be7aade7ff6360": "Angemeldet",
@@ -7795,7 +7792,7 @@
   "d71dae2d1974f886": ["Drücke ", ["shortcut"], " erneut zum Beenden"],
   "95edd468c7119d8f": "Ansicht konnte nicht wieder geöffnet werden",
   "158a785cabe10dda": "Arbeitsbereichspanel",
-  "bd64f274f3a7c225": "Browservorschauen sind nur in der T3-Code-Desktop-App verfügbar.",
+  "7d14db2cf2fec32d": "Browservorschauen sind nur in der AlCode-Desktop-App verfügbar.",
   "0391227db64b87f9": "Terminals sind nur aus einem Projekt-Thread verfügbar.",
   "102c7f0fb471514a": "Dateien sind nur verfügbar, wenn ein Projekt geöffnet ist.",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
@@ -7912,8 +7909,8 @@
   "a44c52a5872e5f6a": "Der Update-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-  "5212684812814585": [
-    "Die T3-Code-Desktop-Apps auf ",
+  "e8d4a7791332538e": [
+    "Die AlCode-Desktop-Apps auf ",
     ["servers"],
     " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
   ],
@@ -7935,8 +7932,8 @@
     "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
   ],
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
-  "1b9a7ec8537ef018": [
-    "Die T3-Code-Desktop-App aktualisieren, auf der ",
+  "4ad271e0532625ae": [
+    "Die AlCode-Desktop-App aktualisieren, auf der ",
     ["serverLabel"],
     " läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet."
   ],
@@ -8606,9 +8603,9 @@
   "d8b012879dd4aea8": ["Bildanhang, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Nicht verfügbarer Kontext, ", ["label"]],
   "37f1cbba3275d771": "Diese Installation verwendet die richtige Architektur.",
-  "0a9ab095e055f9f1": "Dieser Mac hat Apple Silicon, aber T3 Code läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
-  "f7fa423b8e364a86": "Dieser Mac hat Apple Silicon, aber T3 Code läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
-  "8f474b265b1c1c18": "Dieser Mac hat Apple Silicon, aber T3 Code läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
+  "e17f328e9ae70342": "Dieser Mac hat Apple Silicon, aber AlCode läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
+  "b723465065708c3f": "Dieser Mac hat Apple Silicon, aber AlCode läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
+  "425e19e56346f636": "Dieser Mac hat Apple Silicon, aber AlCode läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
   "58403ab5a809153d": [
     "Update ",
     ["version"],
@@ -8645,12 +8642,12 @@
   "da7dbb06eb0521bc": "Auf dem neuesten Stand",
   "1d45e88138b4a837": "Update bereit zum Herunterladen",
   "f44a122983fb1952": "Update bereit zum Installieren",
-  "3ac5c5f3a546423a": [
+  "e2008eb8849ae385": [
     "Update ",
     ["version"],
-    " installieren und T3 Code neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
+    " installieren und AlCode neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
   ],
-  "3675d866837f3ca0": "Update installieren und T3 Code neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
+  "765490cb33c7dddd": "Update installieren und AlCode neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
   "592fa6b64e637926": "Automatische Updates sind in diesem Build nicht verfügbar.",
   "21f3082feec7a4a3": "Updates nicht verfügbar",
   "785d723afe13e35d": "Nach Updates suchen",
@@ -8782,20 +8779,20 @@
     ["label"],
     ", einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu."
   ],
-  "5931f5f876e1383d": [
+  "19fb7fba107f0728": [
     ["label"],
-    " verwendet T3 Code ",
+    " verwendet AlCode ",
     ["serverVersion"],
     ", dieser Desktop aber ",
     ["appVersion"],
-    ", und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf ",
+    ", und der Server konnte die Kopplung nicht annehmen. Starte den AlCode-Server auf ",
     ["label"],
     " neu, damit er ",
     ["appVersion"],
     " verwendet, und versuche es dann erneut."
   ],
-  "c491de1edb2de01a": "Melde dich bei T3 Connect an, um diese Umgebung zu verbinden.",
-  "1ffd2114f5398807": "Die T3-Connect-Sitzung ist nicht verfügbar.",
+  "33b5e2475db205aa": "Melde dich bei AlCode Connect an, um diese Umgebung zu verbinden.",
+  "16684f691931da78": "Die AlCode-Connect-Sitzung ist nicht verfügbar.",
   "584160a2f4e6cbc8": [
     "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: ",
     ["cause"]
@@ -8988,7 +8985,7 @@
     ["error"],
     " Es erscheint in der Seitenleiste, sobald dieser Client aufgeholt hat."
   ],
-  "d2c9a067a5175e4c": "T3 Code konnte das Projekt nicht hinzufügen.",
+  "118bbc127caff68d": "AlCode konnte das Projekt nicht hinzufügen.",
   "fb68ae7ea4686b5e": "Verbinde die ausgewählte Umgebung und versuche es erneut.",
   "12c17fc60b42a941": ["Verbinde ", ["environment"], " und versuche es erneut."],
   "03a98c96b3759e56": [["title"], " in der aktuellen Umgebung"],
@@ -9026,7 +9023,7 @@
     ["command"],
     " in einem Terminal auf diesem Rechner aus."
   ],
-  "540d71acaee1e158": "T3 Code konnte keinen neuen Thread öffnen.",
+  "eeb3f85d81f852f4": "AlCode konnte keinen neuen Thread öffnen.",
   "6e01e12de3f3f856": "Dieser Rechner kann keine Threads ohne Projekt starten.",
   "2154e532c4f5d9e7": "Einordnung wird gestartet…",
   "73a5d7d37a9886ae": "Thread-Aktionen nicht verfügbar",
@@ -9267,7 +9264,7 @@
     " neu, um die Einstellungen zu ändern."
   ],
   "886648d451e3a22e": "Vorschau nur auf dem Desktop",
-  "5941315e5a7107f4": "Öffne T3 Code in der Desktop-App, um die App-Vorschau zu nutzen.",
+  "5bdf7765e80da65f": "Öffne AlCode in der Desktop-App, um die App-Vorschau zu nutzen.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -9346,12 +9343,12 @@
   "47ab21883dc618d5": "Diese Seite in einem eigenen Fenster öffnen",
   "9da717fbc5b08a6d": "Zu deiner Sicherheit können Agenten-Anmeldungen nicht innerhalb einer anderen Website genehmigt werden.",
   "292e4d639a9c548c": "Anmeldung konnte nicht geladen werden",
-  "a8a2b3f10923f3d5": "Die T3-Connect-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
+  "0e6aa3351a4be69c": "Die AlCode-Connect-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "8083855caa76e0e9": "Agenten-Anmeldung",
-  "d932b7ebd3eaf0d5": "Verbindung mit T3 Connect",
+  "5db1d7d8886c14a6": "Verbindung mit AlCode Connect",
   "c676da8becd21c5a": "Einen Moment, dein Konto wird geladen.",
   "d6c43dfe20214413": "Zum Genehmigen anmelden",
-  "28febb238a1a8954": "Melde dich bei T3 Connect mit dem Konto an, mit dem diese Umgebung verknüpft ist.",
+  "cb3aa05c01d2fa57": "Melde dich bei AlCode Connect mit dem Konto an, mit dem diese Umgebung verknüpft ist.",
   "f1002e7e5d33605c": "Stattdessen einen Anmeldecode verwenden",
   "5913b58cf86d9b58": "Anderes Konto verwenden",
   "cbb0ab0547a749c5": "Nur lesen",
@@ -9438,8 +9435,8 @@
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
   "e9f4b93c4ec30453": "Anmeldecode",
-  "33194f3e1b80f838": [
-    "Hol dir einen über „T3 Code in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
+  "f9112c523b72d562": [
+    "Hol dir einen über „AlCode in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
     " ",
     {
       "t": "code",
@@ -9977,7 +9974,7 @@
   "2b36dc7c5be8ad4e": "Nächstes Medium",
   "49e543f73bb88d18": "Verbinde dich erneut mit dieser Umgebung und öffne das Medium noch einmal.",
   "d6b607cda6d4b09c": "Die Umgebung hat eine ungültige Medien-URL zurückgegeben.",
-  "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
+  "4e0710d19dfc2e7e": "Diesen Bericht an das AlCode-Team senden?",
   "87d0ae0723ba75d1": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden klickst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -10216,13 +10213,13 @@
   "247271111f0b1553": ["Bei ", ["server"], " anmelden"],
   "44217ed844aab32e": ["Nicht mehr nach der Anmeldung bei ", ["server"], " fragen"],
   "7833bb766b06f6d4": "Nicht mehr fragen",
-  "6a8ce5846e51d3bd": [["server"], " für Agenten in T3 Code deaktivieren"],
+  "ee15a3b915789493": [["server"], " für Agenten in AlCode deaktivieren"],
   "34866ffe6c166212": "Deaktivieren",
   "f43fa890850a3e27": "Deaktiviert",
-  "2354a8fa6832f30f": [["server"], " für Agenten in T3 Code wieder aktivieren"],
+  "4525e5058cbae265": [["server"], " für Agenten in AlCode wieder aktivieren"],
   "6e033e6754f40bdd": "Aktivieren",
   "03266c0790a8be16": ["Bei ", ["server"], " angemeldet"],
-  "f52e87345a345e4a": [["server"], " braucht eine Anmeldung in T3 Code"],
+  "1a5dc09bf3815302": [["server"], " braucht eine Anmeldung in AlCode"],
   "40444c5493b45927": "Der Agent braucht diese Anmeldung, um den Server zu nutzen. Du schließt sie in deinem Browser ab.",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "2281dc87b05d4a4c": "Anmeldung wird gestartet…",
@@ -10517,13 +10514,13 @@
   "0a390286be34ef82": "Wird gespeichert",
   "aa48b4d278b7fae5": "Wird im Eingabefeld bearbeitet",
   "49414ffb9aed57ab": "Aus der Warteschlange entfernen",
-  "de5c52c3f47ff209": "Von T3 Code gesendet",
+  "1bd2edd68034d23c": "Von AlCode gesendet",
   "ded43a280aed9f20": "Thread öffnen",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
   "6f0e108a57a89d78": "Pull Requests nicht verfügbar",
-  "41a63028636d3638": "Aktualisiere den T3-Code-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
+  "5ca1421d4a2844b7": "Aktualisiere den AlCode-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
-  "c9036646186708d6": "Aktualisiere den T3-Code-Server dieser Umgebung, um Issues zu durchsuchen.",
+  "64a81a3f004bef6f": "Aktualisiere den AlCode-Server dieser Umgebung, um Issues zu durchsuchen.",
   "d11234c744676a1e": [["label"], " anzeigen"],
   "fe7cbb7c366db384": "Der vollständige Schlüssel erscheint im Entwurf und nach dem Senden im Chatverlauf.",
   "993dcd04611f9571": "Sicher speichern",
@@ -11284,7 +11281,7 @@
   "75cdbffdefbbae3a": "Ultrafast-Modus an",
   "79c3a186139f8c86": "Fast-Modus an",
   "a772b49a38a3db40": "Was ist schiefgelaufen?",
-  "0cb5a221e9e13a4e": "Der Agent liest hier die Logs und den Quellcode von T3 Code und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
+  "3af0e51cdd93ca28": "Der Agent liest hier die Logs und den Quellcode von AlCode und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
   "b29e1856c4aab31f": "Dieser Rechner",
   "275a97b4af3c6482": "Befehl für ein Terminal kopieren",
   "e7588632064e0364": "Kopiert",
@@ -11845,7 +11842,7 @@
   "491887c4084c9d9a": "Server konnte nicht getrennt werden",
   "edf6969e56e3b571": "Trennen fehlgeschlagen.",
   "bc57fdef2cf44507": ["Server ", ["environment"]],
-  "b83f5703f97a76a1": "Server",
+  "9857547ec01bf331": "Server",
   "d64269d2c1506700": "Threads dieses Servers ausblenden. Schalte ihn unter Umgebungen wieder ein.",
   "b06850d51cab5711": [["environment"], " wartet darauf, dieses Gerät zu genehmigen"],
   "a6528cf818473317": [["environment"], " verbindet sich neu"],
@@ -11894,11 +11891,11 @@
   "5f22769ea6e0ca23": "Mobile Clients",
   "e3fdf96d0915cc82": "Mobilgeräte, die Benachrichtigungen von deinen Umgebungen erhalten.",
   "fe4e834cd36123fe": "Keine mobilen Clients",
-  "3260726e13a6882b": "Installiere T3 Code auf deinem Smartphone und melde dich bei T3 Connect an, um Push-Benachrichtigungen und Live-Aktivitäten zu erhalten.",
+  "09abc034e4075eb7": "Installiere AlCode auf deinem Smartphone und melde dich bei AlCode Connect an, um Push-Benachrichtigungen und Live-Aktivitäten zu erhalten.",
   "de111af2fe5653a6": "Mobile Clients konnten nicht geladen werden",
-  "789f6d23627d33da": "T3-Connect-Einstellungen",
-  "095fd3460c161958": "Es ist nicht mehr in deinem T3-Connect-Konto.",
-  "fba00de8e861f8c1": "T3-Connect-Einstellungen",
+  "274fd72c1ccede51": "AlCode-Connect-Einstellungen",
+  "63572a08144cd254": "Es ist nicht mehr in deinem AlCode-Connect-Konto.",
+  "b18f2e1395aacee2": "AlCode-Connect-Einstellungen",
   "9bcc27e193d36027": [
     {
       "i": 1,
@@ -11907,8 +11904,8 @@
     " von diesem Gerät entfernen?"
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
-  "eb464eca3db75e1b": [
-    "Es bleibt in deinem T3-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
+  "16d58f465d932806": [
+    "Es bleibt in deinem AlCode-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
     " ",
     {
       "i": 1,
@@ -11916,8 +11913,8 @@
     },
     " ab, um ihn freizugeben."
   ],
-  "2addce828118b02b": [
-    "Dein T3-Connect-Konto bleibt unverändert. Um es dort abzumelden, verwende",
+  "128e264660c6eccd": [
+    "Dein AlCode-Connect-Konto bleibt unverändert. Um es dort abzumelden, verwende",
     " ",
     {
       "i": 1,
@@ -11926,8 +11923,8 @@
     "."
   ],
   "3bd17825c03a079e": "Von diesem Gerät entfernen",
-  "16a86ee8ddca9ea4": [
-    "Verknüpfe ein kostenpflichtiges T3-Chat-Konto für mehr T3-Connect-Tunnel: bis zu ",
+  "5e9f376a456bfb6a": [
+    "Verknüpfe ein kostenpflichtiges T3-Chat-Konto für mehr AlCode-Connect-Tunnel: bis zu ",
     ["pro"],
     " mit Pro, ",
     ["premier"],
@@ -11978,7 +11975,7 @@
     "für mehr Tunnel"
   ],
   "c62b030942233a2e": "T3-Chat-Verknüpfung konnte nicht geladen werden",
-  "2b1386a3500f4e07": "Dieser T3-Connect-Server unterstützt keine T3-Chat-Verknüpfung.",
+  "ee511bc9279a0add": "Dieser AlCode-Connect-Server unterstützt keine T3-Chat-Verknüpfung.",
   "ac298836b1483a1a": [
     "Bestätige auf",
     " ",
@@ -11989,8 +11986,8 @@
     },
     " und wähle dann „Aktualisieren“."
   ],
-  "cf09d31e268af127": "T3 Connect erneut versuchen",
-  "6fa695d3a822bb9e": "Bei T3 Connect anmelden",
+  "1129cfbe12a441f2": "AlCode Connect erneut versuchen",
+  "fbc30e1bfab83e81": "Bei AlCode Connect anmelden",
   "e6c774f715d65012": "Verknüpfungsdatum nicht verfügbar",
   "94faa9bf76c95da8": ["Verknüpft ", ["date"]],
   "d72c13c30407b66f": "Verwalteter Tunnel",
@@ -11999,7 +11996,7 @@
   "531e92cd18322177": "Wird abgemeldet…",
   "69ab232e17f6e4b2": "Abmelden",
   "5edb5dd2581f34f0": "Server abgemeldet",
-  "e9942aa9c39c7e16": "Der T3-Connect-Zugriff wurde widerrufen, und ein Host-Platz ist jetzt frei.",
+  "b437d40d2caf904a": "Der AlCode-Connect-Zugriff wurde widerrufen, und ein Host-Platz ist jetzt frei.",
   "899d14ca4313cbfc": "Der Server konnte nicht abgemeldet werden.",
   "c99e8d1021a90ea8": "Server konnte nicht abgemeldet werden",
   "e8205a3b0f0edb04": "Umgebungen, die in deinem Konto registriert sind. Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
@@ -12013,25 +12010,25 @@
     },
     "“ wird aus diesem Konto entfernt."
   ],
-  "f5dfd8cd69fc27fd": "Der T3-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
+  "58fb2e6a5e5fde0f": "Der AlCode-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
   "7364ee75aca1673d": "Auf T3 Chat upgraden",
-  "aba7671e39196e96": "T3-Connect-Umgebungen konnten nicht geladen werden",
+  "3250e3fd806ecb91": "AlCode-Connect-Umgebungen konnten nicht geladen werden",
   "6e9c36110fff2893": "Umgebungen werden geladen…",
-  "9a436356fa2081b5": "Keine T3-Connect-Umgebungen",
-  "a781423e2493c002": "Verknüpfe eine Umgebung in ihren lokalen Einstellungen, um sie über T3 Connect verfügbar zu machen.",
+  "33dfb7ef127ea10d": "Keine AlCode-Connect-Umgebungen",
+  "25e7edf3bb0f540e": "Verknüpfe eine Umgebung in ihren lokalen Einstellungen, um sie über AlCode Connect verfügbar zu machen.",
   "48beca36dbecf6fa": "Verknüpfung konnte nicht gestartet werden",
   "242daa80a976a113": "Verknüpfung mit T3 Chat konnte nicht gelöst werden",
-  "afae21a9147c094f": "T3-Connect-Route hinzugefügt",
+  "7cae35663e2a1fc4": "AlCode-Connect-Route hinzugefügt",
   "3012aa4f77a3c1cb": "Umgebung hinzugefügt",
-  "156c6b6e6375a621": [
+  "52b04d83bafd13e8": [
     ["environment"],
-    " weicht auf T3 Connect aus, wenn die anderen Routen nicht erreichbar sind."
+    " weicht auf AlCode Connect aus, wenn die anderen Routen nicht erreichbar sind."
   ],
-  "a6a6f858f8f062a2": ["Verbindung mit ", ["environment"], " über T3 Connect."],
-  "a66adbf37d8ff53b": "Die T3-Connect-Umgebung konnte nicht verbunden werden.",
+  "c832acbd9ab17443": ["Verbindung mit ", ["environment"], " über AlCode Connect."],
+  "fa46a89a6cc5b34f": "Die AlCode-Connect-Umgebung konnte nicht verbunden werden.",
   "2b8428279389cdb2": "Umgebung konnte nicht verbunden werden",
   "a96f5ab812199261": "Du scheinst offline zu sein.",
-  "8085d385a04ac120": "Ohne T3 Connect gespeichert",
+  "a3187aa5c67d8d0b": "Ohne AlCode Connect gespeichert",
   "3f8d665962f5a2a4": "Nicht hinzugefügt",
   "129078f5268de503": "Relay online",
   "05ef30f104d234b1": "Relay offline",
@@ -12049,21 +12046,21 @@
   "44a4ac4b96c80f53": "Dem Link fehlt die Autorisierungsanfrage. Führe `t3 connect` in deinem Terminal erneut aus und öffne die neu ausgegebene URL.",
   "07f8d431b51259fc": "Browser-Autorisierung",
   "4875506ed308b0d1": "Dein Terminal wird verbunden",
-  "1bde34f41322fad2": "Weiterleitung zur Autorisierung von T3 Connect für deine CLI…",
-  "b46b0a7d4c171cdd": "Melde dich an, um mit der Autorisierung von T3 Connect für deine CLI fortzufahren.",
+  "dae0d8b5ddf35e2d": "Weiterleitung zur Autorisierung von AlCode Connect für deine CLI…",
+  "f574435550eeb4f3": "Melde dich an, um mit der Autorisierung von AlCode Connect für deine CLI fortzufahren.",
   "b3a5fbbe45a4bf16": "Veröffentlichen",
   "08f25beb431e8577": "Geräte verbinden",
-  "b0ad338a0a19ec63": "T3 Connect aktiviert",
-  "550072068803281e": "Diese Umgebung ist über T3 Connect für deine anderen Geräte verfügbar.",
+  "f10e400248890bf6": "AlCode Connect aktiviert",
+  "c4efe9dfde612cdb": "Diese Umgebung ist über AlCode Connect für deine anderen Geräte verfügbar.",
   "383fb443fa6bb964": "Diese Umgebung veröffentlicht Agentenaktivität an deine mobilen Clients.",
-  "0dfb79192e603a95": "T3 Connect einrichten",
+  "b15d49c2ed02b5bb": "AlCode Connect einrichten",
   "087be4f220cd9c0d": "Wird aktiviert…",
   "f60a8d6d329437a6": "Diese Umgebung veröffentlichen",
-  "f2b1b2f5a90c10f5": "Diese Umgebung über T3 Connect für deine anderen Geräte verfügbar machen.",
+  "523ab9456208eab2": "Diese Umgebung über AlCode Connect für deine anderen Geräte verfügbar machen.",
   "33a5b339776a29de": "Agentenaktivität veröffentlichen",
   "61b9f342dda10bd9": "Aktivität aus dieser Umgebung an deine mobilen Clients senden, für Push-Benachrichtigungen und Live-Aktivitäten.",
   "597e777d938cc3f1": "Genehmigung für neue Geräte verlangen",
-  "24cb12984b89efcc": "Geräte, die sich bei deinem T3-Connect-Konto anmelden, warten, bis jemand, der hier bereits verbunden ist, sie genehmigt.",
+  "0c94141b76c02d24": "Geräte, die sich bei deinem AlCode-Connect-Konto anmelden, warten, bis jemand, der hier bereits verbunden ist, sie genehmigt.",
   "830c0d59f168e295": "Vernetze deine Geräte. Veröffentliche diese Umgebung und verbinde die übrigen, alles an einem Ort.",
   "caaf2ca5395728f5": "Nicht mehr anzeigen",
   "fb4516dffeebe159": "Fertig",
@@ -12076,14 +12073,14 @@
   "cc1b93a186ef9ecd": "Programmdatei wird geprüft",
   "3d8d39f959fa89d0": "Installation wird aktiviert",
   "3b60fb128c3c1e17": "Relay-Client installieren?",
-  "cf6558acffa20924": "T3 Code bereitet diese Umgebung für den sicheren Zugriff über T3 Connect vor.",
-  "c9916e8ceda11dc2": "T3 Code braucht den Relay-Client, um diese Umgebung über T3 Connect verfügbar zu machen.",
+  "806aac178080c1ab": "AlCode bereitet diese Umgebung für den sicheren Zugriff über AlCode Connect vor.",
+  "b4a9ca3288e4de95": "AlCode braucht den Relay-Client, um diese Umgebung über AlCode Connect verfügbar zu machen.",
   "6ea64dac7a097177": [["step"], " von ", ["total"]],
   "8ad71d41ce8a808e": "Installationsfortschritt des Relay-Clients",
-  "2eadb8e0944eeee6": "Lass T3 Code geöffnet, während der Relay-Client installiert wird.",
+  "cb866bccf9628e71": "Lass AlCode geöffnet, während der Relay-Client installiert wird.",
   "0932e0330e2f409d": "Verwalteter Relay-Client",
-  "09e245b0d699fee4": [
-    "T3 Code lädt Version",
+  "8ee1e63f6f102014": [
+    "AlCode lädt Version",
     " ",
     {
       "i": 1,
@@ -12108,7 +12105,7 @@
   ],
   "7fec460e56c58317": ["Upgrade auf T3 Chat Premier für bis zu ", ["premier"], " Tunnel."],
   "72ed38b42795f9db": [["used"], " von ", ["limit"], " Tunneln in Gebrauch"],
-  "40dbbd6107c419b3": "T3-Connect-Tunnel in Gebrauch",
+  "d3713bdf6542a4ee": "AlCode-Connect-Tunnel in Gebrauch",
   "be7772d0ebb06b2d": "Wechsle zu Tailscale oder hol dir mehr Tunnel, indem du dein T3-Chat-Abo verknüpfst (sorry!)",
   "a774184c3c531c9b": "Wechsle zu Tailscale oder hol dir mehr Tunnel mit einem Upgrade deines T3-Chat-Abos (sorry!)",
   "a9a310f1ecb28055": "Wechsle zu Tailscale oder melde eine Umgebung ab, die du nicht mehr nutzt (sorry!)",
@@ -12135,7 +12132,7 @@
   "be40f211fbbc30c2": "SSH-Verifizierungsabfrage fehlgeschlagen.",
   "525b4957642458df": "Diese SSH-Verifizierungsabfrage ist abgelaufen. Versuche erneut, dich zu verbinden.",
   "f76ea65218a25f9f": "SSH-Verifizierung erforderlich",
-  "cfbb06329c48922a": [
+  "283610abaea2d19c": [
     "Gib das Passwort oder den Verifizierungscode ein, den",
     " ",
     {
@@ -12146,7 +12143,7 @@
         "v": "v"
       }
     },
-    " verlangt. T3 Code gibt deine Antwort an den lokalen SSH-Prozess weiter und hält sie im Arbeitsspeicher, um sie für diesen Host wiederzuverwenden. T3 Code schreibt sie nicht auf die Festplatte."
+    " verlangt. AlCode gibt deine Antwort an den lokalen SSH-Prozess weiter und hält sie im Arbeitsspeicher, um sie für diesen Host wiederzuverwenden. AlCode schreibt sie nicht auf die Festplatte."
   ],
   "1c26f62937f27d39": "SSH-Schlüssel können ein Passwort ersetzen, aber dein Server kann trotzdem einen Verifizierungscode verlangen.",
   "542ef10ed251b050": "Zeitüberschreitung beim Faltbefehl.",
@@ -13067,7 +13064,7 @@
   "e97ae06dbdd1bb66": "Zugriff",
   "11940688ec3a7047": "Verbinden",
   "f5ccb1b5c018dcf4": "Verbinde dich zuerst mit einer Umgebung.",
-  "035b7343f23df8b2": "T3 Connect ist in diesem Build nicht verfügbar.",
+  "a7bca3d93644467f": "AlCode Connect ist in diesem Build nicht verfügbar.",
   "3086b6040d9dca6a": "Was kann die App?",
   "b3ef59c48894e675": ["Was darf ", ["app"], " tun?"],
   "d3be0244005cb3ff": "Führt Befehle aus und bearbeitet Dateien, ohne zu fragen",
@@ -13077,29 +13074,29 @@
     "."
   ],
   "cf4ca2ac7999d102": ["Dieses Gerät kann dies auf ", ["environment"], " nicht erteilen."],
-  "c93c25f45e6809ae": ["T3 Connect von ", ["environment"], " ist offline"],
-  "9a99e1e22d33fb41": ["T3 Connect auf ", ["environment"], " kann nicht geprüft werden"],
-  "e1c4765720caf75a": "Bei T3 Connect anmelden",
+  "8217b3dd7b47bb0d": ["AlCode Connect von ", ["environment"], " ist offline"],
+  "f9e501db7b36ff4f": ["AlCode Connect auf ", ["environment"], " kann nicht geprüft werden"],
+  "d0296e64d6c53c6f": "Bei AlCode Connect anmelden",
   "8133aa133534e876": "Anmeldecode",
   "4f22714726648d59": [
     "Apps wie Poke und Claude laufen in der Cloud. Sie brauchen eine öffentliche Adresse, um ",
     ["environment"],
     " zu erreichen."
   ],
-  "411a35d2618dc960": [
-    "T3 Connect gibt ",
+  "abbbe901ec6ddf8d": [
+    "AlCode Connect gibt ",
     ["environment"],
     " diese Adresse. Jede App braucht trotzdem deine Genehmigung."
   ],
   "0433d09e488ada99": ["Verbinde dich zuerst mit ", ["environment"], "."],
-  "dfeb121b3d5b58c6": ["T3 Code auf ", ["environment"], " aktualisieren"],
+  "547f2587033a8dce": ["AlCode auf ", ["environment"], " aktualisieren"],
   "77270e69fabec88c": [
     "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf ",
     ["environment"],
     "."
   ],
   "a9698336bd4db2c3": ["Lösung: ", ["fix"]],
-  "36416b5a3acb3ea3": ["T3 Connect für ", ["environment"], " aktivieren"],
+  "a8d81724c9d8b1a2": ["AlCode Connect für ", ["environment"], " aktivieren"],
   "764176096fdf8d5b": [
     ["environment"],
     " erhält eine öffentliche https-Adresse, ohne Router-Einrichtung."
@@ -13107,11 +13104,11 @@
   "8997cba2abc2b94f": "Nur von dir genehmigte Apps können sie nutzen. Du kannst sie in den Einstellungen abschalten.",
   "e0ba31a8b02bd1a8": "Aktivieren",
   "92fb7ae87f357ba8": "Tunnel verwalten",
-  "f035d15b725e7af5": "Wenn die App die Anmeldeseite öffnet, wähle aus, was sie darf, und genehmige es mit deinem T3-Connect-Konto.",
-  "815797a8ec35954c": [
+  "7b83b83c4be7822d": "Wenn die App die Anmeldeseite öffnet, wähle aus, was sie darf, und genehmige es mit deinem AlCode-Connect-Konto.",
+  "7505c2054c1224fc": [
     "Wenn ",
     ["app"],
-    " die Anmeldeseite öffnet, wähle, was es tun darf, und genehmige mit deinem T3-Connect-Konto."
+    " die Anmeldeseite öffnet, wähle, was es tun darf, und genehmige mit deinem AlCode-Connect-Konto."
   ],
   "c9891dc3d7c338f5": "URL",
   "1f2cb8dd96ddd135": "Nachricht",
@@ -13136,10 +13133,10 @@
   "a25aa3b0fd78e5ae": [["label"], " kopieren"],
   "af036929f69c9eca": ["Verknüpft: ", ["environments"]],
   "9ec433045537acfc": "Erneut prüfen",
-  "88f60e3d23ebcdd8": "T3 Connect wird geprüft…",
-  "5492129175e04f8d": "Dein T3-Connect-Konto hat keine Tunnel mehr.",
-  "303d2bfe3f92dfd1": [
-    "Starte T3 Code auf ",
+  "a1076204bc6a8eff": "AlCode Connect wird geprüft…",
+  "0f4267f7f5a5843f": "Dein AlCode-Connect-Konto hat keine Tunnel mehr.",
+  "59cdf61ebafcf659": [
+    "Starte AlCode auf ",
     {
       "i": 1,
       "v": "v"
@@ -13188,7 +13185,7 @@
   "aad799ddb3be5d22": "URL kopiert",
   "066001599b487d19": ["Nachricht kopieren und ", ["app"], " öffnen"],
   "f4b1dbf0f214c2f8": "Nachricht kopiert",
-  "1049e069e412a33c": "T3 Connect ist nicht erreichbar.",
+  "2485ee55530cb5e5": "AlCode Connect ist nicht erreichbar.",
   "78a3e2dfa09aa9e0": "Dieses Medium ist nicht verfügbar. Öffne die Vorschau erneut.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
   "8a46b319e4725444": "Bilder können nicht kopiert werden. Verwende eine sichere Browserverbindung oder speichere das Bild.",
@@ -13230,11 +13227,11 @@
   "c437138069a08cb9": "Dieses Bild ist zu groß oder hat keine verwendbaren Abmessungen. Speichere es stattdessen.",
   "4f4ef19ac038646d": "Bilder können in diesem Browser nicht kopiert werden.",
   "d884ad0270324bcf": "Das Bild konnte nicht in PNG umgewandelt werden.",
-  "6c7ac82a23e00efc": "Mit Akyon Connect anmelden",
+  "6f9ca7428217bd92": "Mit AlCode Connect anmelden",
   "4c55f95d7bf70897": "Einstellungen konnten nicht gelesen werden",
   "a88b5d1676f9a308": "Verbindung wird noch hergestellt",
   "a57764994115b134": "Deine gespeicherten Einstellungen konnten nicht geladen werden.",
-  "ea18b97c64846a15": "T3 Code konnte diesen Arbeitsbereich nicht bestätigen.",
+  "7cf7da68daf6bbd3": "AlCode konnte diesen Arbeitsbereich nicht bestätigen.",
   "cc423ba542c74378": "Neu laden",
   "148cf2b3cf1dc68a": "Die Zwischenablage-API ist beim Kopieren des Anmeldecodes nicht verfügbar.",
   "462408c0af7ee994": "Der Anmeldecode konnte nicht in die Zwischenablage kopiert werden.",
@@ -13250,7 +13247,7 @@
   "b7a51955fca275ca": ["Einrichtung abbrechen: ", ["agent"]],
   "c870f332717d2183": "Anmeldung fehlgeschlagen. Versuche es erneut.",
   "d40416294305bf5a": "Kontoseiten",
-  "0d760a32e6470e0f": "Bestätige dieses Gerät auf der Akyon-Connect-Seite mit dem Code unten.",
+  "2b9ec1d796b166d7": "Bestätige dieses Gerät auf der Akyon-Connect-Seite mit dem Code unten.",
   "8301f8ff80b05204": "Die Anmeldeseite konnte nicht geöffnet werden. Kopiere den Link und öffne ihn in deinem Browser.",
   "fca4fee455eb9f83": ["Installiert · ", ["version"]],
   "621605b2a21e3ef5": "Installiert",
@@ -13396,9 +13393,9 @@
   ],
   "7f07dbeb56cf7789": ["Projekte konnten nicht erneut geprüft werden. ", ["error"]],
   "37594e7aadec2c39": "Smartphone",
-  "a561dea696a57dbd": "T3-Code-App für iPhone und Android",
-  "d555ef79e7e50037": "T3 Connect prüfen",
-  "13cf23e550bff7c3": "T3 Connect ist aktiv, aber die App kann diesen Computer nicht erreichen.",
+  "4a44226883b4d779": "AlCode-App für iPhone und Android",
+  "47c908fd12c4942d": "AlCode Connect prüfen",
+  "18b6f033fe5361c3": "AlCode Connect ist aktiv, aber die App kann diesen Computer nicht erreichen.",
   "2a87380f9cfca8b4": "Angemeldet. Gib diesen Computer frei, damit die App ihn erreichen kann.",
   "cbd74fb932556cd7": "Prüfe den Befehl und drücke dann Enter, um ihn auszuführen.",
   "e0d076c5eb27f9e9": "Das Einrichtungsterminal konnte nicht geöffnet werden.",
@@ -13453,8 +13450,8 @@
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
   "3ea437f214bc0c1d": "Zurück",
-  "b089e0792d542bed": [
-    "T3 Code erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
+  "7d70673ca05a4ef5": [
+    "AlCode erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
     " ",
     {
       "t": "a",
@@ -13485,8 +13482,8 @@
   "41c978af6006ea19": "Weitere Agenten in der ACP Registry",
   "2e2db5059c528f47": "Durchsuchen",
   "53d6f3510e1d2505": "Bring deine Projekte mit",
-  "01c6bbc1f4d6794d": [
-    "T3 Code kann deinen ",
+  "1fd0b4bcf256ccaf": [
+    "AlCode kann deinen ",
     {
       "i": 1,
       "v": "v"
@@ -13511,12 +13508,12 @@
     },
     "-Verlauf"
   ],
-  "0070a15f6b693068": "T3 Code auf dem Smartphone nutzen",
+  "5c19819d7d494fda": "AlCode auf dem Smartphone nutzen",
   "37c66042ce1906da": "Scanne mit deinem Smartphone, um die App zu holen.",
-  "1b4364ef89b07f35": "T3 Connect konnte nicht geprüft werden.",
+  "60bd8c6addae29a9": "AlCode Connect konnte nicht geprüft werden.",
   "7b10d40dd15938e5": "Dein Smartphone kann diesen Computer erreichen. Melde dich in der App mit demselben Konto an.",
-  "8330812e7b81f020": "T3 Connect ist für diesen Computer aktiv. Melde dich in der App mit demselben Konto an.",
-  "b625d6ba3be34a56": "Melde dich hier bei T3 Connect an und dann in der App mit demselben Konto.",
+  "e82b2012615e84b2": "AlCode Connect ist für diesen Computer aktiv. Melde dich in der App mit demselben Konto an.",
+  "48883c5505ba4c4a": "Melde dich hier bei AlCode Connect an und dann in der App mit demselben Konto.",
   "fc05a3512bf05489": "Wird geprüft…",
   "8ea6b18a95b11d41": [
     "Führe",
@@ -13615,7 +13612,7 @@
   ],
   "ea8745cfdf25286d": "Cookies löschen",
   "2f7b5572591cd41e": "Cache leeren",
-  "08f60905277199d4": "Die Vorschau ist nur in der T3-Code-Desktop-App verfügbar.",
+  "2dea616cbf3685f0": "Die Vorschau ist nur in der AlCode-Desktop-App verfügbar.",
   "4c3c081c81a78125": "Kopple diesen Client erneut mit Vorschauzugriff, um Browservorschauen zu steuern.",
   "62b5ae473fdf126c": [["url"], " aus dem Verlauf entfernen"],
   "88520f583bd9918c": "Details ausblenden",
@@ -13684,7 +13681,7 @@
   "b0a1af4e89b4e8f3": "Das ausgewählte Element konnte nicht erfasst werden",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
   "9549a160004549ab": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
-  "770d6036de8dbcb7": "Dieser Tab ist in der T3-Code-Desktop-App geöffnet.",
+  "6ca772c98794767a": "Dieser Tab ist in der AlCode-Desktop-App geöffnet.",
   "f106196e1bc1a00a": "Vorschau kann nicht ausgelagert werden",
   "0e3e43dd1a4b9723": "Schwebende Browservorschau",
   "8e68e7854bab1b9f": "Ausgelagerte Vorschau schließen",
@@ -13715,23 +13712,23 @@
   "38227f5b6b4c543f": "Diesen Prompt öffnen",
   "167cf684e9d85641": "Er öffnet sich als Entwurf. Nichts läuft, bevor du auf Senden drückst.",
   "7c0f0bd5e505a698": "Diesen Thread öffnen",
-  "f66c1ed8d17e4dd5": "Er öffnet sich in T3 Code, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
+  "5be458bf54fab5dc": "Er öffnet sich in AlCode, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
   "cbc73ea0c2e9b6cb": "Öffnet einen deiner Threads.",
   "368639f5fb5b6e49": ["Pull Request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repository ", ["repository"]],
   "cd186c9e57ca07aa": ["Modell ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "1a72848ae0c73c29": [
     [
       "count",
       "plural",
       {
         "one": [
-          "T3 Code hat ",
+          "AlCode hat ",
           ["count"],
           " verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
         ],
         "other": [
-          "T3 Code hat ",
+          "AlCode hat ",
           ["count"],
           " versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
         ]
@@ -13742,7 +13739,7 @@
   "60abb7032bfcfda5": "In der Desktop-App öffnen",
   "74da45ffb53c3ab1": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
   "2053d7c11214c657": "Hier fortfahren",
-  "5765f408ae142259": "T3 Code holen",
+  "222dccb78bddfc02": "AlCode holen",
   "d2e48075c05360e5": "Meine Auswahl merken",
   "f3498c9e655a4498": [
     "Der Link verlangte ",
@@ -13757,7 +13754,7 @@
     " hier nicht anbietet, daher wird dessen Standardmodell verwendet."
   ],
   "4b20f4873b1cf837": "Keiner deiner Rechner kann gerade einen Thread ohne Projekt starten.",
-  "fb8af8e37b486a3b": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere T3 Code darauf oder klone das Repository über die Befehlspalette.",
+  "c9c4a5b248b50ce1": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere AlCode darauf oder klone das Repository über die Befehlspalette.",
   "d15324f768b3e25e": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
   "59be9c259fa76f57": [["repository"], " wird geklont"],
   "1fe57bd1a1dcff23": "Öffne diesen Link erneut, wenn das Klonen abgeschlossen ist.",
@@ -15358,7 +15355,7 @@
   "a29603c0eaad2794": "Pull Requests durchsuchen oder label:bug",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
   "73b5306b70c02abc": "Pull Requests werden geladen…",
-  "7b70b87449bbc2ac": "Aktualisiere deine T3-Code-Server, um Pull Requests zu durchsuchen.",
+  "70ed14c70b536042": "Aktualisiere deine AlCode-Server, um Pull Requests zu durchsuchen.",
   "afacf4f25b6a2a2a": [["error"], " Die zuletzt geladenen Pull Requests werden angezeigt."],
   "0dbb6316a2cd3f42": "Pull Requests werden aktualisiert",
   "46980a32845968e2": "Weitere werden geladen",
@@ -15766,7 +15763,7 @@
   "20f3cb39c1f669d7": "ACP-Anbieter konnte nicht deaktiviert werden",
   "47d6ece51d3ebbb2": "Abmelden vom ACP-Agenten fehlgeschlagen",
   "d625821545e3ae43": "Native Sitzungen",
-  "d92270ccb20ba9fd": "Unterhaltungen des Agenten als T3-Threads fortsetzen.",
+  "6cb73acdbcbe4416": "Unterhaltungen des Agenten als AlCode-Threads fortsetzen.",
   "e516960215bf709e": "Füge ein Projekt hinzu, bevor du Sitzungen importierst.",
   "8b3cdd5bc557db66": "Wird abgemeldet",
   "5271f62a8c9e39ef": "Abmelden",
@@ -15825,8 +15822,8 @@
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "e147ee6a5a38e6cd": "Host",
   "5e11277c0af743da": "Füge hier eine vollständige Kopplungs-URL ein, um beide Felder automatisch auszufüllen.",
-  "4573320c3e8ab4b7": "Dieser Rechner ist in deinem T3-Connect-Konto. Verwende ihn als Ausweichroute.",
-  "7a790e431eace2aa": "T3 Connect hinzufügen",
+  "b4b1279b6331e0ed": "Dieser Rechner ist in deinem AlCode-Connect-Konto. Verwende ihn als Ausweichroute.",
+  "1f4ba876d88aef50": "AlCode Connect hinzufügen",
   "5cb52026e1ff75f1": "SSH-Host oder Alias",
   "41f365a84e96f8ec": "Hosts werden geladen…",
   "1c39480bc32ff60c": [
@@ -16145,8 +16142,8 @@
   "cd5e05a529847cb4": "Systemeinstellungen konnten nicht geöffnet werden. Versuche „Erlauben“ erneut.",
   "47fc369e9a4a7dd4": "Festplattenvollzugriff",
   "a7d90441942c4c42": ["Cookies von ", ["browser"], " für diesen Import lesen."],
-  "77251d338cdf52b3": "Der Zugriff ist weiterhin erforderlich. Beende T3 Code und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
-  "21e392c4f60f319d": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende T3 Code, öffne es erneut und wiederhole dann den Import.",
+  "4c63847f8192b892": "Der Zugriff ist weiterhin erforderlich. Beende AlCode und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
+  "319bf756f9b3c570": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende AlCode, öffne es erneut und wiederhole dann den Import.",
   "e4955b221bd7c8ed": "Du hast das Profillimit erreicht. Wähle ein vorhandenes Profil für den Import.",
   "85ad4f28189b521f": "Von",
   "d61bde17529b8cf1": "Nach",
@@ -16222,21 +16219,21 @@
     " ist geöffnet, daher können seine Cookies noch nicht gelesen werden. Beende es und fahre dann fort."
   ],
   "33e46d95a6e43975": "Ich habe es beendet",
-  "9623c035979e93f8": [
-    "T3 Code die Cookies von ",
+  "5fe1e581a48ae094": [
+    "AlCode die Cookies von ",
     {
       "i": 1,
       "v": "v"
     },
     " lesen lassen"
   ],
-  "a3129436abe86cbd": [
+  "5605e6ce5e0331c1": [
     "Um Cookies aus ",
     {
       "i": 1,
       "v": "v"
     },
-    " zu importieren, braucht T3 Code Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
+    " zu importieren, braucht AlCode Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
   ],
   "defcbc970d66a405": [
     "Aus ",
@@ -16293,7 +16290,7 @@
   "23c1cb8450787fa4": "Änderungen werden vorbereitet…",
   "e5303c69b96c06dc": "Änderungen prüfen",
   "c2ab637b0bf64772": "Verbindung mit deinem Desktop…",
-  "a0b6b4d806b5ec1a": "Starte T3 Code neu, um die Einrichtung des Tastenkürzels abzuschließen.",
+  "e19dbad8e8ad13c3": "Starte AlCode neu, um die Einrichtung des Tastenkürzels abzuschließen.",
   "85474a0da7454f91": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Ein eigenes --config oder NIRI_CONFIG kann ihren Ort ändern.",
   "b62fb1454a000d47": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Unter Omarchy verwende deine eigene Bindings-Datei, nicht die Standarddatei.",
   "1fea9b88e86bfcea": ["Sicherung: ", ["path"]],
@@ -16307,10 +16304,10 @@
   "256a718904049152": "Tastenkürzel",
   "8e69f303e7e62311": "Drücke dein Tastenkürzel. Esc bricht ab.",
   "8ab8ef3dc5c9ccbe": "Nur diese Änderungen werden gespeichert. Wir behalten eine Sicherung.",
-  "95e47bf4ef6fd9ca": "Erlaube T3 Code, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
+  "28dd66a6b31955b5": "Erlaube AlCode, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
   "0f3ce8b38a3b806f": "Fehlerbehebung",
   "b472a7b2482b54bf": "Einstellungsdatei",
-  "09015c1f17899798": "T3 Code liest auch alle Dateien, die diese Datei einbindet.",
+  "5daed458d250d2c3": "AlCode liest auch alle Dateien, die diese Datei einbindet.",
   "527020f2ae8b43af": [
     "Verknüpft mit ",
     {
@@ -16323,8 +16320,8 @@
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "efa55bbb1d3aa45e": "Änderungen prüfen",
   "3e02b74615e20d82": "Manuelle Einrichtung",
-  "5d5c589966c37d41": [
-    "Deaktiviere die Aufnahme in T3 Code, um sie zu beenden. Entferne das Tastenkürzel aus ",
+  "3e39884bd527055b": [
+    "Deaktiviere die Aufnahme in AlCode, um sie zu beenden. Entferne das Tastenkürzel aus ",
     {
       "i": 1,
       "v": "v"
@@ -16340,7 +16337,7 @@
   "647aa17e2ff223b1": "Verbindung entfernen",
   "182883a609f139c2": "Mit ChatGPT fortfahren",
   "6b9b6ebc5d641bc1": "Dein ChatGPT-Abo ist verbunden",
-  "8eadb8b01f860f30": "Berechtigte Nutzung in T3 Code läuft über dein ChatGPT-Abo. Verwalte deine geteilte Nutzung und Guthabeneinstellungen in ChatGPT.",
+  "b226e00eb850447f": "Berechtigte Nutzung in AlCode läuft über dein ChatGPT-Abo. Verwalte deine geteilte Nutzung und Guthabeneinstellungen in ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -16355,13 +16352,13 @@
   "e2965944edd98775": "t3 konnte nicht installiert werden",
   "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
   "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
-  "c194e14b8355cfd1": [
+  "428c4f53ec0c2fe8": [
     "Ein anderes t3 unter ",
     ["path"],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von T3 Code zu verwenden."
+    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von AlCode zu verwenden."
   ],
-  "fa6555b0b7d0ae5c": [
-    "Die CLI von T3 Code als `t3` in jedem Terminal in WSL (",
+  "d2d668d80ad5cd4f": [
+    "Die CLI von AlCode als `t3` in jedem Terminal in WSL (",
     ["distro"],
     ") ausführen."
   ],
@@ -16379,7 +16376,7 @@
     ["path"],
     " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `t3` auszuführen."
   ],
-  "003d296d65c98d09": "Die CLI von T3 Code als `t3` in jedem Terminal ausführen.",
+  "526198675d79fac0": "Die CLI von AlCode als `t3` in jedem Terminal ausführen.",
   "497204e7b2dfae2d": [
     "Installiert unter ",
     ["path"],
@@ -16492,10 +16489,10 @@
   "73e395d4cb08ad28": "Codex wird installiert.",
   "2d911c334e9f2a0d": "Codex wird geprüft.",
   "cbbe7293960a5d6f": ["Verwendet dein installiertes Codex · v", ["version"], "."],
-  "8ab39dcbb580141d": ["Verwaltet von T3 Code · v", ["version"], "."],
+  "dc1bdb9b4bc89965": ["Verwaltet von AlCode · v", ["version"], "."],
   "ce84e0c74d921247": "Verwendet dein installiertes Codex.",
-  "971ac9e4c3a1fbad": "Verwaltet von T3 Code.",
-  "76b43259ce12e1d7": "T3 Code lädt Codex für dich herunter und verwaltet es.",
+  "b0015e413173137e": "Verwaltet von AlCode.",
+  "a9653c5b2a73b255": "AlCode lädt Codex für dich herunter und verwaltet es.",
   "66f98835467ce801": "Anmeldung wird abgeschlossen...",
   "222f13f4adfb81ed": ["Fahre bei OpenAI als ", ["email"], " fort."],
   "ba40572040ee5f0f": "Schließe die Anmeldung in deinem Browser ab.",
@@ -16516,7 +16513,7 @@
   "06356117a40f80ea": "Konto neu verbinden",
   "564d9e9e3de4ea8d": "Der Einrichtungsstatus von Codex konnte nicht gelesen werden. Verbinde dich neu und versuche es erneut.",
   "9a12ec418f919ea5": "Programmpfad",
-  "1e1898a41b16669f": "Von T3 Code ausgewählt.",
+  "dc9a58f38f73a2ed": "Von AlCode ausgewählt.",
   "5154ad8f04662671": "Codex-Programmpfad",
   "3dade534f028d632": "Laufzeitpfad konnte nicht gelesen werden",
   "9fe8ab688d5a67b8": "CODEX_HOME-Pfad",
@@ -16538,16 +16535,16 @@
     },
     "."
   ],
-  "631ca7968ee42f73": "Wenn die Anmeldung nicht zu T3 Code zurückkehrt, füge die URL der letzten localhost-Seite ein.",
+  "9826adc9c63eda4b": "Wenn die Anmeldung nicht zu AlCode zurückkehrt, füge die URL der letzten localhost-Seite ein.",
   "90f46dbf8782cfde": "Verbinden",
   "2c2103f711ffceb5": "Anmeldung im Browser versuchen",
   "f2400365e53495c3": "Andere Verbindungswege",
-  "90ad13e5c4703e22": "T3 Desktop für automatische Rückkehr verwenden",
+  "81d1e30a4a8acc3c": "AlCode Desktop für automatische Rückkehr verwenden",
   "ee07cdc25d1562d0": "Codex aktualisieren",
   "c4e68ca143d1cb28": "Konto wechseln",
   "d356add77d113720": "Trennen",
   "ad6392ce4488c5dc": "Vorhandene CLI verwenden",
-  "a7c971fa72a5be93": "T3-Connect-Geräte",
+  "94f15961893b0582": "AlCode-Connect-Geräte",
   "9cadf972da80c2d7": [["name"], " widerrufen?"],
   "495adccdce09ec07": "Das Gerät konnte nicht widerrufen werden",
   "485d8d60c22f0aaa": [
@@ -16578,7 +16575,7 @@
       "v": "v"
     }
   ],
-  "220872060b083701": "Noch kein Gerät hat sich über T3 Connect verbunden.",
+  "29fbd4481b7066e3": "Noch kein Gerät hat sich über AlCode Connect verbunden.",
   "4de11659532e840c": "Fehlgeschlagen",
   "1bd6cbce8aeaade3": "Nicht geprüft",
   "7c40c7c6662797ee": "Die Zwischenablage-API ist beim Kopieren der Verbindungsdiagnose nicht verfügbar.",
@@ -16682,7 +16679,7 @@
   "4b3ae2362abf9fda": "WSL-Backend",
   "40054beb65cb31c5": "(Standard)",
   "d239ed7c6e542da6": "Nur WSL",
-  "b9afdfa7a2a0bdc8": "Nur das WSL-Backend ausführen. T3 Code startet neu, wenn sich dies ändert.",
+  "0bf3dce2b0a14985": "Nur das WSL-Backend ausführen. AlCode startet neu, wenn sich dies ändert.",
   "ba3bf51fa2a6ae22": "Nur WSL ausführen",
   "6a8d63ab52d247dd": "Tailscale Serve verwenden, um dieses Backend über eine MagicDNS-HTTPS-URL freizugeben.",
   "98d6a6eacdf5ff2b": "Tailscale HTTPS aktivieren",
@@ -16709,8 +16706,8 @@
   "a353886ba6693ab7": "Autorisierte Clients",
   "320abbac2c297ca3": "Netzwerkzugriff aktivieren?",
   "e3f8e8aa11137a18": "Netzwerkzugriff deaktivieren?",
-  "3b8f7de77090e308": "Lass deine anderen Geräte sich über das Netzwerk mit T3 Code verbinden. Kopple Geräte, um ihnen Zugriff zu geben. T3 Code wird neu gestartet.",
-  "c54e82dfb776c756": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tunnel wie T3 Connect oder Tailscale HTTPS funktionieren weiter. T3 Code wird neu gestartet.",
+  "af9065f9e1cb034e": "Lass deine anderen Geräte sich über das Netzwerk mit AlCode verbinden. Kopple Geräte, um ihnen Zugriff zu geben. AlCode wird neu gestartet.",
+  "8a25e997666470a4": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tunnel wie AlCode Connect oder Tailscale HTTPS funktionieren weiter. AlCode wird neu gestartet.",
   "cbe80eca0e698d0a": "Neu starten und aktivieren",
   "2628614d596fcd69": "Neu starten und deaktivieren",
   "a2d5eb6f5a1d67ea": "WSL deaktivieren und zu Windows zurückwechseln?",
@@ -16719,12 +16716,12 @@
   "25514bc3306419ab": "WSL-Backend starten",
   "05274816cd0b8669": "Nur das WSL-Backend ausführen?",
   "c3e67c8230a47a12": "Windows-Backend wieder aktivieren?",
-  "3cc29418bc44d000": "T3 Code startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
-  "fe18ba9e7509e759": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in T3 Code aber nicht verfügbar, bis du WSL erneut aktivierst.",
-  "fbf7274fe7a1fbfe": "T3 Code startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
+  "65974a36c197e9ac": "AlCode startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
+  "e3ea2a630079cfaf": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in AlCode aber nicht verfügbar, bis du WSL erneut aktivierst.",
+  "c7f234620a255f0a": "AlCode startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
   "bf5ef5a44a36a059": "Das WSL-Backend neben dem Windows-Backend ausführen oder das Windows-Backend stoppen und nur WSL verwenden? Du kannst das später in den Einstellungen ändern.",
-  "0255a98cce960cf6": "T3 Code startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
-  "1014abcc6eb046f1": "T3 Code startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
+  "e8cf18a87736dd91": "AlCode startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
+  "026f22cac4f54314": "AlCode startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
   "033c5775e5fb5b00": "Nur WSL verwenden",
   "c920939b5c6dd8af": "Beide Backends ausführen",
   "81c78109f4ae0e38": "Zu Windows wechseln",
@@ -16754,10 +16751,10 @@
   "5efa21c55ba2ac54": "Diese Verbindung kann Zugriffslinks erstellen, aber keine autorisierten Clients anzeigen.",
   "40335d08877bc746": "Wird angewendet…",
   "84fc63fcbcce915e": "Tailscale HTTPS deaktivieren?",
-  "ffc4349140138783": "T3 Code startet das lokale Backend ohne Tailscale Serve neu.",
+  "92e52941d613ec10": "AlCode startet das lokale Backend ohne Tailscale Serve neu.",
   "336b538d6e55ed78": "Wird neu gestartet…",
   "cd7ad8d91a063d09": "Tailscale HTTPS einrichten?",
-  "fba4061567111460": "T3 Code startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
+  "ec913e50ca2fe55b": "AlCode startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
   "2a0148ea9068a814": "HTTPS-Port",
   "7f4f2ba57d3d1c76": "Gib einen Port von 1 bis 65535 ein.",
   "82af9c66caf2f40c": "HTTPS-Endpunkt",
@@ -16789,13 +16786,13 @@
   "60edca873aeab5aa": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
   "63e94f9165c2d8be": [["amount"], " auf ", ["environment"]],
   "5e566004b35a229c": [["amount"], " auf ", ["environment"], " wird zurückgewonnen"],
-  "b1212aaa86cd9e37": [
-    "T3 Code wird dort neu gestartet und ist in etwa ",
+  "26dd3ef2059cff87": [
+    "AlCode wird dort neu gestartet und ist in etwa ",
     ["minutes"],
     " Min. wieder da."
   ],
   "891e6a0042a5823d": ["Speicher auf ", ["environment"], " konnte nicht zurückgewonnen werden"],
-  "ef19ce3a31623053": ["Startet T3 Code dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
+  "9cc2e76c6e1ae8ca": ["Startet AlCode dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
   "127d03b4d22e1c7e": ["Der letzte Versuch ist fehlgeschlagen: ", ["reason"]],
   "2b083cdcf213ce2f": "Zurückgewinnen",
   "32441d85d8403ba4": "Befehl kopieren",
@@ -16811,8 +16808,8 @@
     },
     " zurückgewinnen?"
   ],
-  "40864ced7f2450e1": [
-    "T3 Code auf ",
+  "772c6e10dbca08bf": [
+    "AlCode auf ",
     {
       "i": 1,
       "v": "v"
@@ -16934,7 +16931,7 @@
   "e2ac02a6e1c73828": [["signal"], " konnte nicht gesendet werden."],
   "ce6972cd8f367f64": [["signal"], " konnte nicht gesendet werden"],
   "ffdd21efa04271ce": "Prozess wurde bereits beendet",
-  "9dc8e988e685158a": "Der Prozess ist kein Unterprozess des T3-Servers. Er wurde möglicherweise bereits beendet.",
+  "3c75ca195e723c03": "Der Prozess ist kein Unterprozess des AlCode-Servers. Er wurde möglicherweise bereits beendet.",
   "ed33043f6024489c": "Verbinde eine Umgebung, um die Diagnose zu sehen.",
   "09dcfad3da6317c4": "Diagnosezugriff wird geprüft…",
   "3eb589386105b027": "Laufende Prozesse",
@@ -16949,7 +16946,7 @@
   "d489f6ab9a0ef0cd": "Ressourcenverlauf",
   "2f19f17367b3ab23": "Ressourcenverlauf aktualisieren",
   "cb4cf9fd738f6d4d": "CPU-Zeit",
-  "4721d7f4ca1f7953": "Ungefähre aktive CPU-Zeit des T3-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
+  "f7f6d3cbaf673937": "Ungefähre aktive CPU-Zeit des AlCode-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
   "683c45c1912cd9de": "Messwerte",
   "c3b9d0afcb711282": "Vom Server im Speicher gehaltene Prozessmesswerte. Der Server misst nur, solange die Diagnose geöffnet ist, und die Werte werden beim Neustart des Servers zurückgesetzt.",
   "6fc1033f8bf7f4ed": "Intervall",
@@ -17169,9 +17166,9 @@
       }
     ]
   ],
-  "63227b6956602b1e": [
+  "58a6371487881eeb": [
     ["label"],
-    ", in deinem T3-Connect-Konto, dieser App nicht hinzugefügt. ",
+    ", in deinem AlCode-Connect-Konto, dieser App nicht hinzugefügt. ",
     ["status"]
   ],
   "386326d53cb75a3d": [["status"], ". Verknüpfungen unbekannt"],
@@ -17426,9 +17423,9 @@
   "82af8a0e0d14fc69": "Benutzerdefinierte Such-URL",
   "31d7676b713825e4": "Setze %s an die Stelle der Suchbegriffe.",
   "a34a786b38317a5a": "Gib eine http- oder https-URL mit %s ein. Bis dahin wird DuckDuckGo verwendet.",
-  "990d57f287b68a18": "Ein Klick auf einen Pull-Request-Link öffnet ihn in T3 Code. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
-  "7db68e9926f245ec": "Pull Requests in T3 Code öffnen auf Standard zurücksetzen",
-  "90aa1603550454ad": "Pull Requests in T3 Code öffnen",
+  "0390eda288232941": "Ein Klick auf einen Pull-Request-Link öffnet ihn in AlCode. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
+  "3f776098009dca05": "Pull Requests in AlCode öffnen auf Standard zurücksetzen",
+  "a142e544c0845ab1": "Pull Requests in AlCode öffnen",
   "62017ef7b25bf4cd": "Geräteeinstellungen nicht in allen Umgebungen gespeichert",
   "1fa14cc049b3d8bc": [["environments"], " konnte nicht aktualisiert werden."],
   "b54d5742ca89d371": "Aktualisieren",
@@ -17656,7 +17653,7 @@
   "7baeba88b961ec4c": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
   "ba861fd9cbf4595e": "Verbinde eine Umgebung, um Tastenkürzel zu ändern.",
   "d2579ef5c9a5da83": "Diese Verbindung kann Tastenkürzel anzeigen, aber nicht ändern.",
-  "64b7e0256ef5677d": "T3 Code erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
+  "07afe93c15b54254": "AlCode erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
   "be1f3ea0fa490562": "Wenn beide Bedingungen zutreffen können, gewinnt die zuletzt passende Zuweisung.",
   "bc73d7a0c9ccc021": "Korrigiere den Ausdruck oben, um visuell weiterzubearbeiten.",
   "7189314b73d9fe61": "Nicht zugewiesen",
@@ -17667,9 +17664,9 @@
   "30744965b7824336": "Aus",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
-  "a5660eb857f3a3e2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
-  "f3bab99c3035d8e4": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
+  "a0027242afc82925": "Agenten senden kein Feedback an das AlCode-Team.",
+  "bbf8382ec4d9a36b": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über AlCode und senden ihn mit deiner Zustimmung an das AlCode-Team.",
+  "72db324b6b1f538a": "Agenten melden auch selbstständig Probleme mit AlCode, auf die sie stoßen, etwa ein fehlgeschlagenes AlCode-Tool.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
@@ -17683,10 +17680,10 @@
   "ce10c93218c1a0df": "Eine Thread-Gruppe und ihre Threads in der Farbe des Gruppensymbols einfärben.",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "0fe6e693462795bc": "beta thread gruppe tönung farbe hintergrund hervorhebung seitenleiste tint colour background",
-  "53d1365efb943e75": "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Melde dich bei T3 Connect an, um Gastlinks zu nutzen.",
+  "96e7c540c9d46d78": "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Melde dich bei AlCode Connect an, um Gastlinks zu nutzen.",
   "8d64869059ad6f90": "Gastlinks",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "612cd1682e2c6ea7": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des T3-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
+  "f6919bab34edeb46": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des AlCode-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
   "a8db80235fa5f820": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
@@ -17695,15 +17692,15 @@
   "8c876bf61f962449": "Nach einer Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen, sofern der Anbieter das unterstützt. Im Web und auf dem Desktop übernimmt Tab sie, auf Mobilgeräten die Leertaste. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Offene Threads übernehmen eine Änderung eventuell erst nach einem Neustart.",
   "ab8c13ed56c1c28b": "Nächsten Prompt vorschlagen",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
-  "4674823505f89562": "Agenten erreichen HTTP-MCP-Server über T3 Code, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
+  "debc44343626d8b8": "Agenten erreichen HTTP-MCP-Server über AlCode, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
-  "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
+  "29ee5f51042cfac6": "Auf einem Mac neue Worktrees aus einem im AlCode-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
   "81db114dcfa23e26": "Agenten-Feedback",
-  "ec7623deed751c05": [
-    "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert T3 Connect: Melde dich an und verknüpfe diesen Rechner unter",
+  "1f8d94c9c0f8e12a": [
+    "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert AlCode Connect: Melde dich an und verknüpfe diesen Rechner unter",
     " ",
     {
       "t": "Link",
@@ -17712,7 +17709,7 @@
     },
     ". Beim Ausschalten werden alle Gastlinks beendet."
   ],
-  "ce6a3933a976ac7e": [
+  "a2edeb6b9b2cf76b": [
     "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
     " ",
     {
@@ -17728,7 +17725,7 @@
       "i": 2,
       "c": "Geräte"
     },
-    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. T3 Code installiert Simlock nie."
+    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. AlCode installiert Simlock nie."
   ],
   "3836976622328d61": "Was Agenten von hier dort tun dürfen",
   "b20c269e7ad96f42": "Ein Agent bekommt dort nie mehr Zugriff als sein eigener Modus hier. Unterhalb von Vollzugriff kann er nur Threads ändern, die diese Verknüpfung gestartet hat, nicht die eigenen Threads, Projekte oder Einstellungen dieses Rechners.",
@@ -17815,7 +17812,7 @@
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
   "0b6c86f601844b68": "Keine verknüpften Umgebungen",
-  "d50466100b38d76a": "Verknüpfe einen anderen Rechner mit T3 Code, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
+  "9ccc3aaa732712bc": "Verknüpfe einen anderen Rechner mit AlCode, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
   "193ef0f7d070bed2": [["via"], " konnte keinen Kopplungscode von ", ["target"], " abrufen"],
   "bd3cdefd7c725f7f": "Gib stattdessen die Adresse und einen Kopplungscode von dort ein.",
   "0e731b3862330fb5": "Umgebung konnte nicht verknüpft werden",
@@ -17845,8 +17842,8 @@
     " endet ebenfalls, wenn es antwortet."
   ],
   "0c2beb684fd0c722": [["label"], " hat nicht geantwortet"],
-  "17acf807aa38a29a": [
-    "Widerrufe „T3 Code · …“ unter „Freigabe & Zugriff“ auf ",
+  "b0999d36663bdb5f": [
+    "Widerrufe „AlCode · …“ unter „Freigabe & Zugriff“ auf ",
     ["label"],
     ", um die Sitzung auch dort zu beenden."
   ],
@@ -17866,25 +17863,25 @@
   "0437f14dc850d81d": ["Lastpräferenz für ", ["environment"]],
   "a49a651079f9664d": "Neue Threads in gemeinsamen Projekten starten auf dem Rechner mit der meisten freien CPU und dem meisten freien Speicher, gewichtet nach der Präferenz jedes Rechners.",
   "eee9cceb562f819c": "Diese Einstellung konnte nicht geändert werden.",
-  "d05c902c7595fac6": "Agenten auf diesem Computer ausführen. Ausschalten, um T3 Code nur mit Remote-Umgebungen zu nutzen.",
+  "74bbe9ca171b00a4": "Agenten auf diesem Computer ausführen. Ausschalten, um AlCode nur mit Remote-Umgebungen zu nutzen.",
   "6dae9abc78e31699": "Ausgeschaltet. Agenten laufen nur in Remote-Umgebungen.",
   "c876a52d35e9bda6": "Lokale Umgebung",
   "98f22d2462790e6b": "Lokale Umgebung ausschalten?",
   "b0923967c1b81c03": "Lokale Umgebung einschalten?",
-  "7df5338e0ff40aa1": "T3 Code startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
-  "e23483a27292247a": "T3 Code startet neu und führt wieder einen Server auf diesem Computer aus.",
+  "a13be53a9d53a50d": "AlCode startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
+  "616a1956bb9120ba": "AlCode startet neu und führt wieder einen Server auf diesem Computer aus.",
   "ad4c0dc7cb149010": "Neu starten und ausschalten",
   "6cf55bab5d92fa90": "Neu starten und einschalten",
   "46d479d1b152442f": [["server"], " gespeichert"],
   "d4a54e392cc7b9aa": [["server"], " hinzugefügt"],
   "f59c4eab59b5c8dd": "MCP-Server hinzufügen",
   "d3262164682ff1f5": [["server"], " bearbeiten"],
-  "66436082d2f0231b": [["server"], " zu T3 Code hinzufügen"],
-  "8c7e8e15a62e2dea": "Wie T3 Code ihn erreicht",
+  "1c94311c4bad5cd6": [["server"], " zu AlCode hinzufügen"],
+  "9ec2b7d059dc835e": "Wie AlCode ihn erreicht",
   "b9c4c7d3dfe7987e": "Client-Registrierung",
   "e97d4e7821636f8b": "Gespeichert. Tippe, um ihn zu ersetzen.",
   "29dd981bf838aad1": "Nur falls der Client eines hat",
-  "a09e9567c6f08d66": ["Diese Einstellungen übernimmt T3 Code nicht: ", ["settings"], "."],
+  "101e683858f71517": ["Diese Einstellungen übernimmt AlCode nicht: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Header-Name",
   "1894118c5ac15892": "Variablenname",
   "3bcdb4aa83c99ebf": "Wert",
@@ -17892,7 +17889,7 @@
   "9d81377ebcc1ad8c": ["Wert von ", ["name"]],
   "305dbd9eab931373": "Header entfernen",
   "a8f1086a51ee475d": "Variable entfernen",
-  "6c0859dc1af3b156": "Jeder Agent erhält ihn über T3 Code. Die eigene Konfiguration des Agenten bleibt unverändert.",
+  "994e5ca240500c5d": "Jeder Agent erhält ihn über AlCode. Die eigene Konfiguration des Agenten bleibt unverändert.",
   "c6441dec648218e1": "Jeder Agent in dieser Umgebung erhält ihn.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumente, eines pro Zeile",
@@ -17912,15 +17909,15 @@
   "8bc4b2121710b2ea": "Client-Registrierung",
   "5f35cdb6701a255d": "Automatisch",
   "503855211a14e0ae": "Manuell",
-  "f119b08bc6441449": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen T3 Code keinen registrieren kann.",
-  "86e96d05466345ab": "T3 Code registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
+  "2aac61963bb15783": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen AlCode keinen registrieren kann.",
+  "d2d494fc820b7519": "AlCode registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
   "43c1f0f9ff920a00": "Client-ID",
   "c684ff9c409fc8c0": "Client-Secret",
   "2645be659a9140fb": "Aussteller, falls nicht der des Servers",
   "7cdd2d273988c65d": "Token-Endpunkt, falls nicht unter der Adresse des Ausstellers",
   "ef9d2fa913e924e7": "Dieser MCP-Server existiert nicht mehr.",
   "27b44316eab62b46": "Server hinzufügen",
-  "47ad995f980033f7": "T3 Code hat bereits einen Server mit diesem Namen.",
+  "7a7ca3b429ff7caf": "AlCode hat bereits einen Server mit diesem Namen.",
   "d5ae1220fef464ca": "Verwende Kleinbuchstaben, Ziffern, - und _, beginnend mit einem Buchstaben.",
   "b8f689eb90bde889": "Gib den Befehl ein, der den Server startet.",
   "5997d8db800cf069": "Gib die URL des Servers ein.",
@@ -17957,13 +17954,13 @@
   "9c44d877725e13a7": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
   "a70037f5ab490816": [["store"], "-Link"],
   "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
-  "3f2d35c74165d3fb": [
+  "b06668a29cbe0c84": [
     "Wir raten davon ab, mehrere ",
     {
       "i": 1,
       "v": "v"
     },
-    "-Konten in T3 Code zu verwalten.",
+    "-Konten in AlCode zu verwalten.",
     " ",
     {
       "t": "a",
@@ -17971,7 +17968,7 @@
       "c": "Mehr Infos"
     }
   ],
-  "b98758fde5f1896b": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange T3 Code geöffnet ist.",
+  "86132a804286e1d6": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange AlCode geöffnet ist.",
   "8f3543ce0f2efc8f": "Benachrichtigungen erfordern einen unterstützten Browser über HTTPS oder die Desktop-App. Nur Ton ist weiterhin verfügbar.",
   "ef17f1556922239b": "Benachrichtigungen sind in diesem Browser nicht verfügbar. Nur Ton ist weiterhin verfügbar.",
   "9ee6f063bf6f5ed6": "Erlaube Benachrichtigungen in deinen Browser- oder Systemeinstellungen und wähle diese Option dann erneut. Nur Ton ist weiterhin verfügbar.",
@@ -18433,7 +18430,7 @@
   "49c842ce00271970": "Pfad zur Kiro-CLI-Binärdatei.",
   "8c50f508a32ef536": "Pfad zur Muse-Code-Binärdatei in dieser Umgebung. Melde dich auf diesem Host mit muse login an.",
   "55c5e772a15a272b": "Pfad zur OpenCode-Binärdatei.",
-  "a52641d13d0ce376": "Leer lassen, damit T3 Code den Server bei Bedarf startet.",
+  "2c5f0ba73a7ac270": "Leer lassen, damit AlCode den Server bei Bedarf startet.",
   "85ed7d87f9d82e97": "Wird separat auf dem Host gespeichert.",
   "05100e67460b0231": "Pfad zur Binärdatei des Pi-Coding-Agenten.",
   "0cd1d572e8d4d0de": "Zusätzliche CLI-Argumente, die beim Sitzungsstart an pi --mode rpc übergeben werden.",
@@ -18482,8 +18479,8 @@
   "e466d65f3252de93": [["provider"], " konnte nicht aktualisiert werden"],
   "f3d22b20bb1626fd": "Der Update-Befehl des Anbieters konnte nicht gestartet werden.",
   "bf8dc75bfb03ff52": "Anbieterinstanz konnte nicht aktualisiert werden",
-  "16cd2351d95d9dbc": "Diese Einstellung gibt es in der T3 Code-Version dieser Umgebung nicht mehr.",
-  "1e152e52e1854268": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere T3 Code dort.",
+  "9b7e4cbbe744c4f1": "Diese Einstellung gibt es in der AlCode-Version dieser Umgebung nicht mehr.",
+  "e1aee70cdb0ddd0b": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere AlCode dort.",
   "169deb753849aaea": ["Die Anbieterinstanz ", ["provider"], " entfernen?"],
   "c7cbf68c5346e288": "Anbieterinstanz konnte nicht gelöscht werden",
   "e2b388715f77b641": "Anbieter gelöscht, aber verwaltete Dateien sind noch vorhanden",
@@ -18560,7 +18557,7 @@
   "e91d7f236678f00d": ["Pull-Request-Routing für ", ["environment"]],
   "ae4761ddc038b102": "Rechner, denen du hier vertraust, können PR-Daten über den Versionskontrollzugriff des jeweils anderen lesen. Aktiviere es auf beiden Rechnern. „Lesen und handeln“ kann weitergehende Berechtigungen nutzen als der Rechner, dem sie gehören. Gilt nur für dieses Gerät.",
   "add9fe899cdbb545": "Verbinde dich mit dieser Umgebung, um sie umzubenennen.",
-  "b628f596e7e9e45d": "Aktualisiere T3 Code in dieser Umgebung, um sie umzubenennen.",
+  "83148a3f12d787fc": "Aktualisiere AlCode in dieser Umgebung, um sie umzubenennen.",
   "d9b307729a2ddeaf": "Rechnername",
   "7a5b4572ef7aeae7": "Umgebung umbenennen",
   "5316e9d9a5da0eb9": [["value"], " s"],
@@ -18585,7 +18582,7 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Electron Utility",
   "3cbac41eddac50a5": "Monitor",
-  "82d18b1120d49c38": "T3-Prozess",
+  "791161a461873f65": "AlCode-Prozess",
   "addc78bb457301d6": "Speicher-Bytes",
   "dbcb24b060cb8669": "Logische Bytes",
   "002cdca641ce0cb6": "Alle I/O-Bytes",
@@ -18703,7 +18700,7 @@
   "cd6fd6913adfa373": "Anzahl",
   "4d05417a58dd4fc2": "Es wurden noch keine instrumentierten Anwendungs-I/O erfasst.",
   "ca04162de1fbce83": "Telemetrie-Snapshot aktualisieren",
-  "2b067fba95e3312b": "Systembedarf von T3",
+  "f0e70fddfbf68dd3": "Systembedarf von AlCode",
   "68adbf70a881158a": "Native Live-Zähler für den Server, Anbieter, Terminals, Desktop-Prozesse und den Monitor selbst.",
   "d8aa38c63052c605": "Monitor erneut versuchen",
   "1486685f8451aff4": "Host-Zustand",
@@ -18720,8 +18717,8 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Logische Bytes nach Vorgang",
-  "1f9cf5bf4b81c465": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte T3-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
-  "e3349eb2353ee27c": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem T3-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
+  "60373f83b8b62cd5": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte AlCode-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
+  "d3f50d4b894c6b99": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem AlCode-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
   "080160002915c666": "Genehmigung für neue Geräte verlangen",
   "73dd0f86f5363431": "Das Gerät muss hier genehmigt werden, bevor es sich erneut verbinden kann.",
   "7df42b68a7c35187": ["Verbindung wird wiederhergestellt: ", ["error"]],
@@ -18762,45 +18759,45 @@
     "Tunnel verbunden. Gib diese URL einem gehosteten Agenten, z. B. ChatGPT: ",
     ["url"]
   ],
-  "eda6494582f84615": [
-    "T3 Connect ist derzeit nicht erreichbar. Ein gehosteter Agent kann diese URL verwenden, sobald der Tunnel wieder funktioniert: ",
+  "bcf14fa49676fd66": [
+    "AlCode Connect ist derzeit nicht erreichbar. Ein gehosteter Agent kann diese URL verwenden, sobald der Tunnel wieder funktioniert: ",
     ["url"]
   ],
   "1172f362d3063199": ["Gib diese URL einem gehosteten Agenten, z. B. ChatGPT: ", ["url"]],
   "f43cde9caafdd870": ["Gib diese URL einem Agenten, der auf diesem Rechner läuft: ", ["url"]],
   "b1c1013f48732aec": ["Gib diese URL einem Agenten, der diese Umgebung erreichen kann: ", ["url"]],
-  "b8f44a763ace96d3": "T3 Connect aktivieren",
-  "fc5549cab6822df0": "Deine Sitzung hat keine Berechtigung, den T3-Connect-Zugriff zu verwalten.",
-  "9b086ada248a0cfa": "T3 Connect verknüpft",
-  "74d6d38817869b6c": "T3-Connect-Tunnel deaktiviert",
-  "7ef07a30b9120e57": "T3 Connect getrennt",
-  "9ce3c5d5f38998ec": "Diese Umgebung ist über T3 Connect verfügbar.",
+  "9381fd8d510d1dc4": "AlCode Connect aktivieren",
+  "6686a6e5d58e479d": "Deine Sitzung hat keine Berechtigung, den AlCode-Connect-Zugriff zu verwalten.",
+  "0cb72bf2ba42f917": "AlCode Connect verknüpft",
+  "d8c39136d55a011b": "AlCode-Connect-Tunnel deaktiviert",
+  "053fb449ab5ea813": "AlCode Connect getrennt",
+  "c1e1177a89b6a509": "Diese Umgebung ist über AlCode Connect verfügbar.",
   "5fe066e3511629ad": "Der verwaltete Tunnel wurde entfernt. Die Veröffentlichung der Agentenaktivität bleibt aktiv.",
-  "6268eb400821094a": "Diese Umgebung ist nicht mehr über T3 Connect verfügbar.",
+  "76cb45ba49db446c": "Diese Umgebung ist nicht mehr über AlCode Connect verfügbar.",
   "5039c51daa949346": "Agentenaktivität aktiviert",
   "bb7518996f4e5b4a": "Agentenaktivität deaktiviert",
   "1dd3bbf9648270cd": "Diese Umgebung veröffentlicht keine Agentenaktivität mehr.",
   "9e1e1979787e6e67": "Webhooks werden offline zurückgehalten",
   "2cab47bc07d1607d": "Webhooks werden nicht mehr zurückgehalten",
-  "f871334ad1caf132": "T3 Connect hält Webhook-Anfragen bis zu 24 Stunden zurück, solange diese Umgebung offline ist.",
+  "01743cd592f05b4e": "AlCode Connect hält Webhook-Anfragen bis zu 24 Stunden zurück, solange diese Umgebung offline ist.",
   "286fdd2dd3d73246": "Anfragen an eine Offline-Umgebung schlagen jetzt fehl. Bereits zurückgehaltene Anfragen werden trotzdem zugestellt.",
-  "edb54d5ea6d50d9e": "Melde dich an, um diese Umgebung über T3 Connect für deine anderen Geräte verfügbar zu machen.",
-  "4f96b56e5ee2e4dc": "Diese Umgebung wurde aus T3 Connect entfernt. Schalte es ein, um sie erneut zu verknüpfen.",
-  "ab9e1df2e5b6ad0b": "T3 Connect ist aktiv, aber andere Geräte erreichen diese Umgebung nicht.",
-  "62af7bbbac72b205": "T3 Connect ist aktiv. Die Erreichbarkeit wurde noch nicht geprüft.",
-  "fecead165d17a845": "T3 Connect ist nicht synchron. Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft, daher können sich andere Geräte nicht verbinden. Schalte T3 Connect ein, um das zu reparieren.",
-  "96c9afd98d0a44c0": "Diese Umgebung wurde aus T3 Connect entfernt. Führe `t3 connect link` auf dem Host aus, um sie erneut zu verknüpfen.",
-  "a34cfac991ecd766": "Führe `t3 connect link` auf dem Host aus und starte T3 Code dort neu.",
+  "194a16e3ef8eb3ce": "Melde dich an, um diese Umgebung über AlCode Connect für deine anderen Geräte verfügbar zu machen.",
+  "3ba26646812f1937": "Diese Umgebung wurde aus AlCode Connect entfernt. Schalte es ein, um sie erneut zu verknüpfen.",
+  "50f265cfe547c0b0": "AlCode Connect ist aktiv, aber andere Geräte erreichen diese Umgebung nicht.",
+  "4a9a80fd4780d5a6": "AlCode Connect ist aktiv. Die Erreichbarkeit wurde noch nicht geprüft.",
+  "75fe4d418e4cc9a2": "AlCode Connect ist nicht synchron. Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft, daher können sich andere Geräte nicht verbinden. Schalte AlCode Connect ein, um das zu reparieren.",
+  "9434534ddf33e154": "Diese Umgebung wurde aus AlCode Connect entfernt. Führe `t3 connect link` auf dem Host aus, um sie erneut zu verknüpfen.",
+  "8a2f96288bc6d1a6": "Führe `t3 connect link` auf dem Host aus und starte AlCode dort neu.",
   "6e2e0ba1e1976ebf": "Melde dich an, um Aktivität an mobile Benachrichtigungen und Live-Aktivitäten zu senden.",
-  "ca17332d83eb1bd3": "Aktivität ohne T3 Connect an mobile Benachrichtigungen und Live-Aktivitäten senden.",
+  "867f7fd3592c3a46": "Aktivität ohne AlCode Connect an mobile Benachrichtigungen und Live-Aktivitäten senden.",
   "d7034d415686736e": "Agentenaktivität an mobile Clients veröffentlichen",
-  "27a7289166eacd48": "Webhook-Anfragen bis zu 24 Stunden zurückhalten, solange diese Umgebung offline ist, und sie dann zustellen. Aus: T3 Connect leitet Anfragen nur weiter und speichert nichts.",
+  "6d4c79ef5750ca3c": "Webhook-Anfragen bis zu 24 Stunden zurückhalten, solange diese Umgebung offline ist, und sie dann zustellen. Aus: AlCode Connect leitet Anfragen nur weiter und speichert nichts.",
   "5f669fd5872b89f4": "Webhook-Anfragen zurückhalten, solange diese Umgebung offline ist",
-  "3d1d92c9a884cd2a": "Genehmigung für neue T3-Connect-Geräte verlangen",
+  "23645b2c7986e6f6": "Genehmigung für neue AlCode-Connect-Geräte verlangen",
   "3bcb3fc1a1c35db7": "Deine Sitzung hat keine Berechtigung, den Zugriff zu verwalten.",
-  "02e1b594e2acb6ed": "T3 Connect",
+  "99b444d1dc71830e": "AlCode Connect",
   "74e07ef595e2da40": "Um diese Einstellungen zu bearbeiten, kopple diese Verbindung mit den Berechtigungen „Relay anzeigen“ und „Relay verwalten“.",
-  "381a8aa201ad37bb": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln, oder verbinde eine über T3 Connect.",
+  "fa9fd98517f2944c": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln, oder verbinde eine über AlCode Connect.",
   "65bd4de1da736b95": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln.",
   "579a261154e2db62": "MCP-URL kopieren",
   "4a1e6124e121d54f": "Trace-ID kopieren",
@@ -18918,7 +18915,7 @@
   "4f24fa4f183c947d": "Ungültiges Intervall",
   "20ff7cde5d7004c3": "Gib ein Intervall von mindestens einer Minute ein.",
   "5e234c337a1af33b": "„Einmal“ ist hier nicht verfügbar",
-  "5c0fceefa6b12b2c": "Diese Umgebung verwendet eine ältere Version von T3 Code. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
+  "661ebecbed5fedbe": "Diese Umgebung verwendet eine ältere Version von AlCode. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
@@ -19063,8 +19060,8 @@
   "64f4418aeb64d5dc": "Füge ein 1Password-Konto hinzu und wähle es dann als Quelle einer Anbietervariable.",
   "89f807b5e63060fe": "Kontosichtbarkeit umschalten",
   "c65abbd37077ac5b": ["Nicht unterstützter Anbieter (", ["kind"], ")"],
-  "4894cdf29cd39a41": [
-    "Aktualisiere T3 Code auf ",
+  "484d737e1a39f7a8": [
+    "Aktualisiere AlCode auf ",
     {
       "i": 1,
       "v": "v"
@@ -19397,9 +19394,9 @@
   ],
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
-  "3f03f3e80b3c8c28": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die T3 Code erfasst.",
+  "3b5294bf91c408ac": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die AlCode erfasst.",
   "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
-  "54519fa37a8ba2b2": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
+  "46820cd6f8ca3ea5": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die AlCode verwendet.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
@@ -19766,7 +19763,7 @@
   "7c4ba57761477cff": "Textaufnahme aus Apps konnte nicht erlaubt werden",
   "f39eb68f8fe1edc6": "Dieses Tastenkürzel konnte nicht geprüft werden.",
   "33de3826e1268c6a": "Drücke dein Tastenkürzel. Esc bricht ab.",
-  "fe5dae7423558ddf": ["T3 Code verwendet das bereits für „", ["command"], "“."],
+  "edc296d3dda35e77": ["AlCode verwendet das bereits für „", ["command"], "“."],
   "eb34ce091b425e55": "Tastenkürzel wird geprüft…",
   "8babdbdd84de9c84": "Bereit zum Speichern.",
   "3f6cbae9912730a2": "Versuch ein Tastenkürzel wie Ctrl+Shift+2.",
@@ -19805,7 +19802,7 @@
   "2d192f49e02b8859": "Zugriff",
   "17c269657b2c23a1": "Tastenkürzel",
   "1815b62081d354ef": "Erweiterung installieren",
-  "61012ca3fada17ac": "Mit der GNOME-Erweiterung von T3 Code kannst du andere Fenster aufnehmen und in deinen Entwurf übernehmen. Melde dich nach der Installation einmal ab.",
+  "80cf8ad05edb52d1": "Mit der GNOME-Erweiterung von AlCode kannst du andere Fenster aufnehmen und in deinen Entwurf übernehmen. Melde dich nach der Installation einmal ab.",
   "08a52827eb121ee5": "Erweiterung installiert",
   "82803d4b15897dd5": "Speichere deine Arbeit und melde dich dann ab und wieder an. Deine Einrichtung wartet hier auf dich.",
   "7fa9827113b721e0": "Erweiterung aktualisieren",
@@ -19813,13 +19810,13 @@
   "c0b46f14d6e28750": "GNOME-Erweiterungen erlauben",
   "18d968335ebca0e2": "Öffne GNOME-Erweiterungen, schalte Erweiterungen ein und prüfe dann erneut.",
   "9f3f07294dea7d56": "Erweiterung aktivieren",
-  "d68983a388835743": "Aktiviere T3 Code SnapShots, um Fenster aufzunehmen.",
+  "b5e69041046c7f20": "Aktiviere AlCode SnapShots, um Fenster aufzunehmen.",
   "a89203266254bb69": "Aufnahme ist bereit",
   "f9e09253d998c3a3": "Wähle als Nächstes dein Tastenkürzel.",
   "76a265aaea458a65": "Automatische Aufnahme ist nicht verfügbar",
   "a34017c7bb90d72b": "Verwende „Snapshot aufnehmen“ in der Befehlspalette, um ein Fenster zu wählen.",
   "9368ba432b822921": "Erweiterung konnte nicht eingerichtet werden",
-  "b699ae86604091ff": "Prüfe T3 Code SnapShots in GNOME-Erweiterungen und versuch es dann erneut.",
+  "0d4391729794fd50": "Prüfe AlCode SnapShots in GNOME-Erweiterungen und versuch es dann erneut.",
   "b330a212b79494e3": "Versuchen wir es noch einmal",
   "b2ade4e31e35e148": "Snapshots konnten nicht geprüft werden. Versuch es erneut, um fortzufahren.",
   "40ad1b4baf743921": "Aufnahmezugriff prüfen",
@@ -19828,7 +19825,7 @@
   "0cc7fef8947a1735": "Installiere das Aufnahme-Hilfsprogramm neu und prüfe dann erneut.",
   "09b4a36d585552d2": "Aufnahme-Hilfsprogramm aktualisieren",
   "b360e6afc4560223": "Snapshots erlauben",
-  "be40edef8eae1849": "Mit dem Aufnahme-Hilfsprogramm von T3 Code kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in T3 Code enthalten.",
+  "05a3dd234341695e": "Mit dem Aufnahme-Hilfsprogramm von AlCode kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in AlCode enthalten.",
   "1c17416799e52ded": "Jedes Mal ein Fenster wählen",
   "83c414f0c86928ae": "Dein Desktop unterstützt keine automatische Aufnahme. Du wählst stattdessen das aufzunehmende Fenster.",
   "f23678ed61f02362": "Dein Desktop fragt bei der ersten Aufnahme möglicherweise nach einer Berechtigung.",
@@ -19859,7 +19856,7 @@
   "065d4e8c98bf7fd1": "Hilfsprogramm neu installieren",
   "96f626130ea0ccc5": "Aufnahme erfordert Aufmerksamkeit. Geh zurück, um den Zugriff zu prüfen.",
   "435b1ca4e061c17d": "Dieser Schritt konnte nicht abgeschlossen werden. Versuch es erneut oder sieh unter „Erweitert“ nach Hilfe.",
-  "cb2d986e3d65b30a": "In T3 Code enthalten. Kein Download nötig.",
+  "6ef614e1114ffc4d": "In AlCode enthalten. Kein Download nötig.",
   "e67452f247cc5272": "Erweiterung deaktivieren",
   "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "1da20f6040c60f86": [
@@ -20046,8 +20043,8 @@
   "2cc1ee6977e4b43a": "Genehmige die App auf GitHub, um die Anmeldung abzuschließen.",
   "7979a498bb621ce5": "Ein deutlich höheres GitHub-API-Ratenlimit als ein persönliches Token oder gh login.",
   "f3884f4e29e50718": "Mit GitHub anmelden",
-  "edf393ff951b533a": "Willkommen bei T3 Code",
-  "f932a5c20cca3fa7": "Melde dich unten an, um T3 Code optimal zu nutzen",
+  "a786cd8bd32aafa6": "Willkommen bei AlCode",
+  "f932a5c20cca3fa7": "Melde dich unten an, um AlCode optimal zu nutzen",
   "4ce0ed431793c08c": "Mit Google anmelden",
   "ac1c9d60f51adb0b": "Mit E-Mail anmelden",
   "02b46c0369b573ca": "Mit einem Passkey anmelden",
@@ -20293,7 +20290,7 @@
   "4d6851557ad60082": "Nicht committete Änderungen",
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
   "80efb3b748eec039": [["counts"], " auf jedem Rechner"],
-  "a075d846d0c9faef": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den T3-Home-Ordner zu verwenden.",
+  "0b8496c77eb9f9a6": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den AlCode-Home-Ordner zu verwenden.",
   "d8db23c37e3b4683": "Worktree-Speicherort auf Standard zurücksetzen",
   "06488e13efb35ebc": "Worktree-Speicherort",
   "95e2dbc011342486": [["label"], " verringern"],
@@ -20695,7 +20692,7 @@
   "2d5c2ae988aab0e2": "Diese Design-Datei ist ungültig.",
   "e0dba26c06830eb7": "Dateien auswählen",
   "7a0519cb192a9918": "Wird gelesen…",
-  "d9faaa2e9a656592": "T3-Code- oder VS-Code-.json-Dateien hier ablegen",
+  "06cb07c14c61060f": "AlCode- oder VS-Code-.json-Dateien hier ablegen",
   "d9b33fc9ec6e71e5": "Design hinzufügen",
   "bd980445dcea2bc1": "oder eine Datei importieren",
   "00980f2deaad3a4c": "Design-JSON",
@@ -20852,18 +20849,18 @@
   ],
   "7acaee18e3a7470e": ["Anmeldung für ", ["provider"], " erforderlich"],
   "30a9a76e5bc07697": ["Start in ", ["provider"], " fehlgeschlagen"],
-  "961326a902d7b9df": [["server"], " aus T3 Code entfernen"],
-  "84f36e855a325b37": "Agenten in T3 Code laden diesen Server nicht mehr. Die ursprüngliche Konfiguration bleibt erhalten. Unter „In deinen Agenten gefunden“ kannst du ihn wieder aktivieren.",
+  "20290c63a9db6374": [["server"], " aus AlCode entfernen"],
+  "acb0a365da3d9c49": "Agenten in AlCode laden diesen Server nicht mehr. Die ursprüngliche Konfiguration bleibt erhalten. Unter „In deinen Agenten gefunden“ kannst du ihn wieder aktivieren.",
   "ed16b7112186fcee": "In deinen Agenten gefunden",
   "ac0e43322ffe0fa7": "Server anzeigen von",
-  "79a8700babd53540": "Bereits in T3 Code.",
-  "4d1ac47e59ac5c68": "Verwendet SSE, das T3 Code nicht unterstützt.",
+  "5e6a481989701c15": "Bereits in AlCode.",
+  "3a94a981120cf079": "Verwendet SSE, das AlCode nicht unterstützt.",
   "62f675cebd956a18": "Deaktiviert",
-  "e2ee6e4a9f2bcaaa": "In den Einstellungen deaktiviert. T3 Code ist weiterhin angemeldet.",
+  "5da5d16911bc97dd": "In den Einstellungen deaktiviert. AlCode ist weiterhin angemeldet.",
   "0462bb0803bc46c8": "Lokal",
-  "cc1a9b02fe13c9a9": "Läuft auf diesem Rechner. T3 Code ist weiterhin angemeldet.",
+  "63289a78ea7aa00f": "Läuft auf diesem Rechner. AlCode ist weiterhin angemeldet.",
   "4fb23f60717d69d3": "Nur HTTP",
-  "507dc2d8e54de112": "Unverschlüsseltes HTTP zu einem anderen Rechner; T3 Code sendet keine Anmeldung dorthin. T3 Code ist weiterhin angemeldet.",
+  "e2a3f3a22a4f0604": "Unverschlüsseltes HTTP zu einem anderen Rechner; AlCode sendet keine Anmeldung dorthin. AlCode ist weiterhin angemeldet.",
   "eb18941d08cbd941": "Nicht erreichbar",
   "56f2dbd498ad43c7": "Konnte ihn nicht erreichen, um eine Anmeldung zu prüfen.",
   "6e26e63dc5feafca": "Nutzt Header",
@@ -20873,7 +20870,7 @@
   "9eac33b5dfe37339": "Braucht keine Anmeldung. Jeder Agent erhält ihn.",
   "c81395b5770debd2": "Braucht keine Anmeldung. Jeder Agent in diesem Projekt erhält ihn.",
   "df44fd2648fe2216": "Läuft auf diesem Rechner; Agenten starten ihn selbst.",
-  "9707bea3eb79cb1a": "Unverschlüsseltes HTTP zu einem anderen Rechner; T3 Code sendet keine Anmeldung dorthin.",
+  "ff02b3bea462d615": "Unverschlüsseltes HTTP zu einem anderen Rechner; AlCode sendet keine Anmeldung dorthin.",
   "87f474254f5564fe": "In den Einstellungen deaktiviert.",
   "d7bf7c4fdd617190": "MCP-Server werden geprüft …",
   "0b5843cf39b250c2": "MCP-Server konnten nicht geprüft werden",
@@ -20890,9 +20887,9 @@
   "09699211838572a5": "Anmeldung erforderlich",
   "4cfc9c05b5b568d7": "Weitere Server",
   "ce3e67b64d87bb9c": "Wird abgemeldet …",
-  "1982fcdabf3508e7": "T3 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
-  "e1c877654d08f0ac": "Agenten erhalten ihn nicht mehr über T3 Code.",
-  "871c4d2ef9412bb1": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach T3 Code kopiert, ohne ihre Dateien zu ändern.",
+  "f2760dc424b7f891": "AlCode meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
+  "6843110e45a70bb2": "Agenten erhalten ihn nicht mehr über AlCode.",
+  "5a9002ac217b2c0e": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach AlCode kopiert, ohne ihre Dateien zu ändern.",
   "7d15dc75ec276b91": "Konfigurationen deiner Agenten werden gelesen …",
   "14f96c8b70800339": "Konfigurationen deiner Agenten konnten nicht gelesen werden",
   "afa0931235ed3081": "Keine MCP-Server gefunden",
@@ -20900,9 +20897,9 @@
   "3a47c1420ef44a91": "Alle Agenten",
   "e9f4c03a60bb16e0": "Von",
   "1c5d25b5c3efcf91": "SSE-Transport",
-  "21e94917129d1ec8": "Hinzugefügt",
+  "0b66f5e79d1f3ac0": "Hinzugefügt",
   "3b7f35692d960ae2": "Nicht unterstützt",
-  "954a6cf2ca4a8afd": "Hinzufügen",
+  "ccac965a9e72384f": "Hinzufügen",
   "885c3f0f158e54e3": "System-Monospace",
   "fcb3d30a4941a9ff": "Schrift der Oberfläche auf Standard zurücksetzen",
   "cd06083d34011f56": "Alles außerhalb von Codeblöcken und dem Terminal.",
@@ -20945,7 +20942,7 @@
   ],
   "203b0c7de6b8a59b": ["Zu ", ["label"], " wechseln?"],
   "b12bea69716ccd10": "Updates dieser App sind hier deaktiviert, daher musst du sie selbst neu installieren, um zu wechseln.",
-  "b5e89aa812a44aa8": "Falls sich T3 Code nach dem Neustart nicht wieder öffnet, öffne es erneut.",
+  "b2f86edecedd632e": "Falls sich AlCode nach dem Neustart nicht wieder öffnet, öffne es erneut.",
   "af1ffbe630449b72": ["Zu ", ["label"], " wechseln"],
   "3f2a49a89d19f97d": [
     "Zu ",
@@ -21214,7 +21211,7 @@
   "d0e96f3fe761fab8": "Eigener API-Endpunkt",
   "8666717172688da8": "Anbieterstatus wird geprüft",
   "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
-  "c0e943a50a58a9bf": "Dieser Anbieter ist installiert, aber in T3 Code für neue Sitzungen deaktiviert.",
+  "bde36f9d774b4702": "Dieser Anbieter ist installiert, aber in AlCode für neue Sitzungen deaktiviert.",
   "0e32cc7d63961210": "Nicht gefunden",
   "f07b905ec4f8c3cb": "CLI nicht im PATH gefunden.",
   "08edaeb8f59af541": ["Nicht authentifiziert · ", ["method"]],
@@ -21582,7 +21579,7 @@
   "5d79960ab601b701": "Tastenkürzel wählen",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
-  "18600b36873c0a35": "T3-Code-Startseite",
+  "89af5431a4978a06": "AlCode-Startseite",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -21600,7 +21597,7 @@
   "559c03ba240f117f": "Der Server dieses Computers ist noch nicht verbunden",
   "4f9941ad8ed5c541": "Versuch es erneut, wenn er verbunden ist.",
   "9a31dcf7a4717ebd": ["„", ["name"], "“ konnte nicht hinzugefügt werden"],
-  "b77bc7ec08065beb": "T3 Code konnte den Pfad des Ordners nicht lesen.",
+  "eded7c261ddc9ce1": "AlCode konnte den Pfad des Ordners nicht lesen.",
   "975137f883225ea8": "Nur Ordner können als Projekte hinzugefügt werden",
   "b1334089f58d4000": "Lege Dateien auf einem Thread ab, um sie anzuhängen.",
   "ba96aa0a018ba351": "Ordner ablegen, um Projekte hinzuzufügen",
@@ -21620,10 +21617,10 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
-  "54088d2b7b56b87b": [
+  "6437238dc8b5bee2": [
     "Noch ",
     ["free"],
-    " frei, wo T3 Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+    " frei, wo AlCode seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
   "a2ef71d438eccb33": "Einige Aufgaben warten auf eine freie CPU.",
   "17fa2f20e4ca5c3f": "Einige Aufgaben warten auf Lese- oder Schreibvorgänge.",
@@ -21923,7 +21920,7 @@
   "3d9a2f6b9c114039": "Anbieter",
   "f4baf8deafbb227d": "Übersprungen",
   "f938bb483eb3d189": "startet zuletzt neu",
-  "c7a96a282279387e": "T3 Code auf diesem Rechner aktualisieren",
+  "a87916c534324d96": "AlCode auf diesem Rechner aktualisieren",
   "4a537961b4c9ed6d": "nicht verbunden",
   "b65827a0bb2842d9": "erfordert manuelles Update",
   "034c3b83bc55849a": ["im Kanal ", ["channel"]],
@@ -22199,8 +22196,8 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nach ", ["minutes"], " Minuten nicht zurück"],
   "2d7f09fb99b5c4a9": "Update wurde nicht angewendet",
-  "03deefc7f37055c1": [
-    "T3 Code ist noch auf ",
+  "c0f8d8e05fbfcd5d": [
+    "AlCode ist noch auf ",
     ["current"],
     ". Installiere ",
     ["version"],
@@ -22232,13 +22229,13 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", Schritt ", ["number"]],
   "8d802467f2a7f93b": "Agenten-Nutzung anzeigen?",
-  "7722abfa18e471c0": "T3 Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
+  "5049efc9ee38d8a0": "AlCode liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "d0eb90f0a42166b7": "Nicht erlauben",
   "c23c1f8ee3808edb": "Erlauben",
   "bdce0ad68690fdc1": "Liest den Sitzungsverlauf und die Anmeldung, um Limits deinem Konto zuzuordnen und bei Anthropic deine Reset-Guthaben abzufragen.",
   "693a46777fff9c2c": "Liest die Nutzungsdatenbank und den Go-Schlüssel, um bei OpenCode deine Go-Limits abzufragen.",
   "642b2fc0473884a4": "Liest den Gesprächsverlauf und die Anmeldung, um bei Google deine Limits abzufragen.",
-  "c28218a21b0c1bc4": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du T3 Code gegeben hast.",
+  "68b2510357fe76ce": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du AlCode gegeben hast.",
   "dd05e52097323d6a": "Liest den Sitzungsverlauf.",
   "7c9ec5cf59c9dbda": "Über dem Tempo: Verbrauch schneller als das Zeitfenster vergeht",
   "5c8b7faca2aff2b3": "Im Tempo des Zeitfensters",
@@ -22310,7 +22307,7 @@
     }
   ],
   "8bd6f07136317c8f": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
-  "2bebb2c9c65ced7b": "T3 Code kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
+  "a7602c0e026904d9": "AlCode kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
   "d57eef71f53204b9": "Kosten",
   "794c799ae95f95cd": "Ohne Preis",
   "f22f04439026c7a9": "Tokens",
@@ -22954,7 +22951,7 @@
   "16f1a3f1b6ae2035": "Diesen Thread gibt es nicht mehr.",
   "4963c6955bddfb92": "Thread wird geladen…",
   "11dd359b78813cb2": "Workflows-Breadcrumb",
-  "6dee991a67aeabcf": "Umgebung",
+  "d815c41d42e66476": "Umgebung",
   "1cc2901cea59419c": "Anzeige der Workflows",
   "5a91caa9e89d9378": "Definitionen",
   "97c2f81dfd3f97c7": "Workflows sind aus",
@@ -23153,12 +23150,12 @@
   "d94081fe7365f85b": "Der Rechner konnte nicht hinzugefügt werden:",
   "a91876ba6f77c9da": "Der Rechner konnte nicht abgelehnt werden.",
   "9d4f6d521e23b390": "Der Rechner konnte nicht abgelehnt werden:",
-  "92ec6fee3f2afee1": "Melde dich bei T3 Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
+  "0b6d7bf3223c6702": "Melde dich bei AlCode Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
   "f86e7e678621647e": "Rechner konnte nicht hinzugefügt werden",
   "8b883c038d6b98a6": "Rechner konnte nicht abgelehnt werden",
   "d87189f4efe88d9a": "Versuche es gleich noch einmal.",
   "cd54512f1e4f9f95": "Rechner, die beitreten möchten",
-  "d0f0ffdbc8828415": [
+  "54c1281e942d86ca": [
     "Gemeldet: ",
     {
       "i": 1,
@@ -23169,7 +23166,7 @@
       "i": 2,
       "v": "v"
     },
-    ", T3 Code ",
+    ", AlCode ",
     {
       "i": 3,
       "v": "v"
@@ -23208,18 +23205,14 @@
   "b71568956ab7ff02": [["label"], " anheften"],
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
-  "2c0262f6931c8c4d": ["T3 Code auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
-  "96b19540d3b0d48b": "T3 Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
-  "133b5b6c6db541b9": [
-    "T3 Code auf ",
-    ["host"],
-    " hat den Anmeldenachweis dieses Geräts abgelehnt"
-  ],
+  "236e4bc7a12c775c": ["AlCode auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
+  "81d195dd0794cde3": "AlCode Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
+  "323e73c127bcf6bd": ["AlCode auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
-  "f121312ffb55e385": [
+  "b65984ddd908ecdd": [
     "Die Sitzung dieses Geräts auf ",
     ["host"],
-    " ist abgelaufen. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
+    " ist abgelaufen. Versuche es erneut oder melde dich bei AlCode Connect ab und wieder an."
   ],
   "296de0abdaad2844": [
     "Die Sitzung dieses Geräts auf ",
@@ -23249,16 +23242,16 @@
     ["host"],
     "."
   ],
-  "2e7dc4607c528a79": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei T3 Connect ab und wieder an.",
+  "169d9d219f722e01": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei AlCode Connect ab und wieder an.",
   "f6b8265f592c9ff9": [
     "Versuche es erneut. Wenn es weiterhin fehlschlägt, prüfe eventuelle Proxys zwischen diesem Gerät und ",
     ["host"],
     " oder kopple dieses Gerät erneut."
   ],
-  "cfce15ec99663778": [
+  "16af236d576952f1": [
     "Die Anmeldung dieses Geräts bei ",
     ["host"],
-    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
+    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei AlCode Connect ab und wieder an."
   ],
   "be9c037310085460": [
     "Die Anmeldung dieses Geräts bei ",
@@ -23267,10 +23260,10 @@
     ["host"],
     ", der die benötigten Berechtigungen enthält."
   ],
-  "a424fe10a4cfed9d": [
-    "T3 Code auf ",
+  "fc3c2e39ecc23146": [
+    "AlCode auf ",
     ["host"],
-    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
+    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei AlCode Connect ab und wieder an."
   ],
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
@@ -23427,7 +23420,7 @@
   "a7ed9f047a895afc": "Codeblöcke beim Vorlesen überspringen",
   "c4bc14284dfb850e": "Vorschau",
   "327315889483ee44": "Spielt ein kurzes Beispiel mit dem ausgewählten Sprachanbieter ab.",
-  "184c28e16922152d": "Das ist T3 Code. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "789f6cd23d4a5265": "Das ist AlCode. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
   "3b7e02db063aee0c": [
@@ -23457,18 +23450,18 @@
   "e7099a2abf7a2773": "tts text to speech sprachausgabe vorlesen sprechen stimme wiedergabe Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
   "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
-  "a00650204a67f954": "Nur eine Adresse, die T3 Connect gefunden hat, kann direkt gekoppelt werden.",
+  "3657b25e14c41d82": "Nur eine Adresse, die AlCode Connect gefunden hat, kann direkt gekoppelt werden.",
   "3706b4712aa54731": "Verbinde dich mit dieser Umgebung, bevor du direkt koppelst.",
-  "19ec7f443ee94399": "Aktualisiere T3 Code in dieser Umgebung, um direkt zu koppeln.",
+  "34269c7b075532d6": "Aktualisiere AlCode in dieser Umgebung, um direkt zu koppeln.",
   "2f27f3ecb9bf8c15": ["Die Umgebung konnte keinen Kopplungscode ausstellen: ", ["cause"]],
   "fdf05ae83a79abfe": "Diese Umgebung ist nicht mehr gespeichert.",
   "515cd49a93147b17": "Dieses Gerät konnte die Kopplungsanfrage nicht signieren.",
-  "1ed563e1ec14a8ef": "Kopple diese Adresse, damit sie ohne T3 Connect weiter funktioniert. Der Host listet dieses Gerät unter „Freigabe & Zugriff“.",
+  "826008244a791971": "Kopple diese Adresse, damit sie ohne AlCode Connect weiter funktioniert. Der Host listet dieses Gerät unter „Freigabe & Zugriff“.",
   "621b9cb6cfa5b290": "Direkt koppeln",
-  "4d46008614db6682": "Verbinde dich über T3 Connect mit dieser Umgebung, bevor du direkt koppelst.",
-  "392aee0f679754d8": "Du hast dich während der Kopplung von T3 Connect abgemeldet.",
+  "6f553e33a340fa40": "Verbinde dich über AlCode Connect mit dieser Umgebung, bevor du direkt koppelst.",
+  "fff8e38fa61aaa14": "Du hast dich während der Kopplung von AlCode Connect abgemeldet.",
   "7277ba8fdbec9bf4": "direkt gekoppelt",
-  "cae9a2562d292fb2": "Wird entfernt, wenn du dich von T3 Connect abmeldest oder das Konto wechselst.",
+  "67dae5b8f80ad4e0": "Wird entfernt, wenn du dich von AlCode Connect abmeldest oder das Konto wechselst.",
   "d26940b4c84bc412": "Direkte Kopplung fehlgeschlagen",
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
   "7fb949a3145125c8": "Wird gekoppelt…",
@@ -23592,8 +23585,8 @@
   "36f90da0385c22bf": ["Verbindung zu ", ["target"], " wird hergestellt…"],
   "a225a064cdcfc41a": [["target"], " hat dieses Gerät noch nicht genehmigt."],
   "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
-  "308d0f4d21435be5": [["target"], " ist in T3 Code nicht online."],
-  "8b02d3cdb4d6ac64": "Starte T3 Code dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
+  "ff1d88c475f26c4d": [["target"], " ist in AlCode nicht online."],
+  "6337451125cbd473": "Starte AlCode dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "fa895ba7c209a3e5": [
     "Deine Sitzung auf ",
     {
@@ -23657,7 +23650,7 @@
   "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
   "c38ec1ad5100c82e": "Manuelles Update erforderlich",
   "bfd4ecb7c3b3287e": "Downloads öffnen",
-  "f463760dbdf1e4fa": ["Aktualisiere T3 Code auf diesem Computer manuell auf ", ["version"], "."],
+  "85a83d4899ce718a": ["Aktualisiere AlCode auf diesem Computer manuell auf ", ["version"], "."],
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
   "3b2d9ef9d4799c03": "Threads öffnen",
@@ -23681,41 +23674,41 @@
   "f98a3eced4876b0c": "Freizeit und Leben",
   "99787fcc8906b220": "Emoji",
   "9f218771174cc38d": "Monogramm",
-  "d181b3bad4079daa": [
+  "03b767353fb2b3d3": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " T3-Feedbackbericht verfasst"],
-        "other": [["count"], " T3-Feedbackberichte verfasst"]
+        "one": [["count"], " AlCode-Feedbackbericht verfasst"],
+        "other": [["count"], " AlCode-Feedbackberichte verfasst"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "a38f1a2cdba73a60": [
     [
       "count",
       "plural",
       {
-        "one": ["Versucht, ", ["count"], " T3-Feedbackbericht zu verfassen"],
-        "other": ["Versucht, ", ["count"], " T3-Feedbackberichte zu verfassen"]
+        "one": ["Versucht, ", ["count"], " AlCode-Feedbackbericht zu verfassen"],
+        "other": ["Versucht, ", ["count"], " AlCode-Feedbackberichte zu verfassen"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "721c3af6bc474e8e": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Feedback verfasst",
-        "declined": "Verfassen von T3-Feedback abgelehnt",
-        "failed": "T3-Feedback konnte nicht verfasst werden",
-        "inProgress": "T3-Feedback wird verfasst",
-        "other": "T3-Feedback wird verfasst",
-        "stopped": "Verfassen von T3-Feedback abgebrochen"
+        "completed": "AlCode-Feedback verfasst",
+        "declined": "Verfassen von AlCode-Feedback abgelehnt",
+        "failed": "AlCode-Feedback konnte nicht verfasst werden",
+        "inProgress": "AlCode-Feedback wird verfasst",
+        "other": "AlCode-Feedback wird verfasst",
+        "stopped": "Verfassen von AlCode-Feedback abgebrochen"
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "fe6455a943f50c9a": [
     [
       "count",
       "plural",
@@ -23725,7 +23718,7 @@
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "50c86353b0138895": [
     [
       "count",
       "plural",
@@ -23735,7 +23728,7 @@
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "4d231b1dde2fdba2": [
     [
       "status",
       "select",
@@ -23810,7 +23803,7 @@
     ]
   ],
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
-  "f50e3d0a2b067ba7": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der T3 Code-App für Handys kann dieses Widget hinzufügen.",
+  "bb2cc407dc0cd403": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der AlCode-App für Handys kann dieses Widget hinzufügen.",
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [

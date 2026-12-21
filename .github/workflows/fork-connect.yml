@@ -1,4 +1,4 @@
-name: Akyon Connect
+name: AlCode Connect
 
 on:
   workflow_dispatch:

@@ -21,7 +21,7 @@ export function readAkyonIdentity(body: unknown, issuer: string) {
     !scopes.includes("openid") ||
     !scopes.includes("email")
   ) {
-    throw new Error("This grant does not authorize Akyon Connect.");
+    throw new Error("This grant does not authorize AlCode Connect.");
   }
   return claims;
 }

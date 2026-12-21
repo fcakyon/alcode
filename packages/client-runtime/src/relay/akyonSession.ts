@@ -57,7 +57,7 @@ export function createAkyonSession(options: {
 }) {
   const { storage, clientId } = options;
   const origin = normalizeSecureRelayUrl(options.issuer);
-  if (!origin) throw new Error("Invalid Akyon Connect origin.");
+  if (!origin) throw new Error("Invalid AlCode Connect origin.");
   const issuer = origin;
   const base = issuer + "/oauth/";
   const post = (path: string, params: Record<string, string>, signal?: AbortSignal) =>
@@ -88,10 +88,10 @@ export function createAkyonSession(options: {
       headers: { Authorization: "Bearer " + grant.access_token },
       ...(signal ? { signal } : {}),
     });
-    if (!response.ok) throw new Error("Could not verify your Akyon Connect account.");
+    if (!response.ok) throw new Error("Could not verify your AlCode Connect account.");
     const claims = readAkyonIdentity(await response.json(), issuer);
     if (claims.client_id !== clientId || (subject && claims.sub !== subject))
-      throw new Error("Unexpected Akyon Connect account.");
+      throw new Error("Unexpected AlCode Connect account.");
     const user = { id: claims.sub, email: claims.email, name: claims.name ?? claims.email };
     if (epoch !== generation || signal?.aborted) throw new Error("Sign-in cancelled.");
     await storage.write(
@@ -122,7 +122,7 @@ export function createAkyonSession(options: {
       }
       return null;
     }
-    throw new Error("Could not refresh Akyon Connect.");
+    throw new Error("Could not refresh AlCode Connect.");
   }
   const current = () => {
     if (active && active.expires > Date.now() + 60000) return Promise.resolve(active);
@@ -140,7 +140,7 @@ export function createAkyonSession(options: {
         { scope: CONNECT_OAUTH_SCOPES.join(" ") },
         signal,
       );
-      if (!request.ok) throw new Error("Could not start Akyon Connect sign-in.");
+      if (!request.ok) throw new Error("Could not start AlCode Connect sign-in.");
       const device = parseDevice(await request.json());
       const deadline = Date.now() + device.expires_in * 1000;
       let interval = device.interval * 1000;

@@ -57,9 +57,9 @@ function AkyonSignInDialog() {
     >
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{gt`Sign in to T3 Connect`}</DialogTitle>
+          <DialogTitle>{gt`Sign in to AlCode Connect`}</DialogTitle>
           <DialogDescription>
-            <T>Approve this device on the Akyon Connect page with the code below.</T>
+            <T>Approve this device on the AlCode Connect page with the code below.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

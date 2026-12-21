@@ -12,7 +12,7 @@ const REQUEST: DeviceAuthorization = {
   request_id: "req_1",
   expected_user_id: "user_1",
   client_id: "akyon-cli",
-  client_name: "Akyon Connect Command line",
+  client_name: "AlCode Connect Command line",
   resource: "https://connect.akyonlabs.com/connect",
   scopes: ["openid", "email"],
   scope_details: [{ name: "openid", title: "Identify your account" }],
@@ -49,7 +49,7 @@ describe("DeviceApproval", () => {
     const client = fakeClient();
     renderApproval(client, "ABCDEFGHIJ");
 
-    expect(await screen.findByText("Akyon Connect Command line")).toBeTruthy();
+    expect(await screen.findByText("AlCode Connect Command line")).toBeTruthy();
     expect(client.previewDevice).toHaveBeenCalledWith("ABCDEFGHIJ");
     expect(screen.getByText("Identify your account")).toBeTruthy();
 
@@ -84,7 +84,7 @@ describe("DeviceApproval", () => {
 
     vi.mocked(client.previewDevice).mockResolvedValue(REQUEST);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByText("Akyon Connect Command line")).toBeTruthy();
+    expect(await screen.findByText("AlCode Connect Command line")).toBeTruthy();
     expect(client.previewDevice).toHaveBeenCalledTimes(2);
   });
 
@@ -101,7 +101,7 @@ describe("DeviceApproval", () => {
         />
       </StrictMode>,
     );
-    expect(await screen.findByText("Akyon Connect Command line")).toBeTruthy();
+    expect(await screen.findByText("AlCode Connect Command line")).toBeTruthy();
     expect(client.previewDevice).toHaveBeenCalledTimes(1);
   });
 
@@ -129,7 +129,7 @@ describe("DeviceApproval", () => {
     rerender(approval(second, "grace@example.com"));
     expect(await screen.findByText("Second device")).toBeTruthy();
     await act(async () => resolveFirst(REQUEST));
-    expect(screen.queryByText("Akyon Connect Command line")).toBeNull();
+    expect(screen.queryByText("AlCode Connect Command line")).toBeNull();
   });
 
   it("asks for the code without looking anything up when none was linked", () => {

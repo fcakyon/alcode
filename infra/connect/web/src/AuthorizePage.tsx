@@ -4,6 +4,6 @@ import { oauth } from "./pb";
 
 export function AuthorizePage() {
   return (
-    <OAuthConsentCard client={oauth} appName="Akyon Connect" appIcon={<BrandMark size={24} />} />
+    <OAuthConsentCard client={oauth} appName="AlCode Connect" appIcon={<BrandMark size={24} />} />
   );
 }

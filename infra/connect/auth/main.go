@@ -20,7 +20,7 @@ func connectConfig(issuer string) oauth.Config {
 	clients := map[string]oauth.ClientMetadata{}
 	for id, name := range map[string]string{"akyon-cli": "Command line", "akyon-desktop": "Desktop", "akyon-web": "Web", "akyon-mobile": "Mobile"} {
 		client := oauth.ClientMetadata{
-			ClientID: id, ClientName: "Akyon Connect " + name, GrantTypes: []string{oauth.GrantTypeDeviceCode, "refresh_token"},
+			ClientID: id, ClientName: "AlCode Connect " + name, GrantTypes: []string{oauth.GrantTypeDeviceCode, "refresh_token"},
 			Scope: "openid email profile", TokenEndpointAuthMethod: "none",
 		}
 		if id == "akyon-cli" {
@@ -31,7 +31,7 @@ func connectConfig(issuer string) oauth.Config {
 	}
 	dcr := false
 	return oauth.Config{
-		PublicURL: issuer, ResourcePath: "/connect", ResourceName: "Akyon Connect", DeviceVerificationPath: "/activate",
+		PublicURL: issuer, ResourcePath: "/connect", ResourceName: "AlCode Connect", DeviceVerificationPath: "/activate",
 		Auth:      pbauth.Config{AllowedProviders: []string{"google", "apple", "github"}, ExposeMethodsRoute: true, EmailAuth: pbauth.EmailAuthFromEnv()},
 		EnableDCR: &dcr, EnableUserInfo: true, PredefinedClients: clients,
 		Scopes: []oauth.Scope{{Name: "openid", Title: "Identify your account", Default: true}, {Name: "email", Title: "Read your verified email"}, {Name: "profile", Title: "Read your display name"}},
@@ -98,7 +98,7 @@ END`).Execute()
 			meta := e.App.Settings().Meta
 			err = e.App.NewMailClient().Send(&mailer.Message{
 				From: mail.Address{Name: meta.SenderName, Address: meta.SenderAddress}, To: []mail.Address{*addr},
-				Subject: "Your Akyon Connect account was deleted",
+				Subject: "Your AlCode Connect account was deleted",
 				Text:    "We deleted your account, linked environments and notification registrations. Your local threads and files remain on your devices. Contact support@akyonlabs.com if you did not request this.",
 			})
 			if err != nil {

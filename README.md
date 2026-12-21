@@ -1,12 +1,13 @@
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
+  <a href="https://github.com/fcakyon/t3code">
+    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="AlCode logo" />
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">AkyonLabs Code</h1>
 
 > [!NOTE]
+> AlCode is an unofficial fork of T3 Code. It is independent of T3 Tools, Inc.
 > See [fcakyon-changelog.md](./fcakyon-changelog.md) for the patches this fork carries on top of upstream.
 
 <p align="center">The open-source control plane for coding agents.</p>

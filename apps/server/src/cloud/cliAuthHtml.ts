@@ -7,9 +7,9 @@ function resolveLoopbackAuthorizationStage(): LoopbackAuthorizationStage {
 }
 
 const stageBrands = {
-  dev: "T3 Code (Dev)",
-  nightly: "T3 Code (Nightly)",
-  latest: "T3 Code",
+  dev: "AlCode (Dev)",
+  nightly: "AlCode (Nightly)",
+  latest: "AlCode",
 } as const satisfies Record<LoopbackAuthorizationStage, string>;
 
 export function renderLoopbackAuthorizationCompleteHtml(
@@ -23,7 +23,7 @@ export function renderLoopbackAuthorizationCompleteHtml(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>T3 Connect authorization complete</title>
+    <title>AlCode Connect authorization complete</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -114,7 +114,6 @@ export function renderLoopbackAuthorizationCompleteHtml(
         font-size: 10px;
         font-weight: 700;
         letter-spacing: 0.2em;
-        text-transform: uppercase;
       }
       .brand { color: rgba(255, 255, 255, 0.82); }
       .content { padding: 30px 32px 34px; }
@@ -147,7 +146,7 @@ export function renderLoopbackAuthorizationCompleteHtml(
       <section class="content">
         <p class="eyebrow">Browser authorization complete</p>
         <h1>You're connected</h1>
-        <p class="description">Return to your terminal to finish setting up T3 Connect. You can close this window.</p>
+        <p class="description">Return to your terminal to finish setting up AlCode Connect. You can close this window.</p>
       </section>
     </main>
   </body>

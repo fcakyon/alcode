@@ -83,7 +83,7 @@ function akyonSession() {
 /** The issuer is the relay origin, which also serves account management at its root. */
 export function akyonIssuer(): string {
   const { relayUrl } = resolveCloudPublicConfig();
-  if (!relayUrl) throw new Error("T3 Connect has no relay URL.");
+  if (!relayUrl) throw new Error("AlCode Connect has no relay URL.");
   return relayUrl;
 }
 
