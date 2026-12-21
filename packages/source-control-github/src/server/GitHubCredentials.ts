@@ -44,7 +44,7 @@ export interface GitHubCredential {
   readonly host: string;
   readonly token: Redacted.Redacted<string>;
   readonly source: GitHubCredentialSource;
-  /** The gh login named in Settings, when that login supplied the token. */
+  /** The gh login the token belongs to, when gh named it. */
   readonly account?: string;
   readonly fingerprint: string;
   /** An owner or repository rule in Settings picked this login, not the host's own choice. */
@@ -59,6 +59,9 @@ const SETTINGS = "Settings → Source control & issues";
  */
 export const ACCESS_HINT_STAKES =
   "Until then T3 Code's own features stay broken for this repository, even if gh in a shell works, so the user needs to know.";
+
+/** A GitHub login, with the underscore enterprise-managed ones carry. Tokens are longer. */
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/;
 
 /**
  * Which credential a refused request carried and how to change it, for errors an agent or user
@@ -218,7 +221,6 @@ export const make = Effect.gen(function* () {
           "token",
           "--hostname",
           host,
-          // Naming an account makes gh check the OS keyring before its config.
           ...(account === undefined ? [] : ["--user", account]),
         ],
         cwd: workingDirectory,
@@ -251,8 +253,36 @@ export const make = Effect.gen(function* () {
           (token) => token !== "",
           () => new GitHubNotSignedInError({ host, ...(account === undefined ? {} : { account }) }),
         ),
-        Effect.map((token) => ({ token, account })),
       );
+
+  /** The login gh uses for `host` when none is asked for, read from its config without a request. */
+  const activeAccount = (host: string) =>
+    process
+      .run({
+        operation: "GitHubCredentials.activeAccount",
+        command: "gh",
+        args: ["config", "get", "user", "--host", host],
+        cwd: workingDirectory,
+        env: { GH_DEBUG: "", GH_PROMPT_DISABLED: "1" },
+        timeoutMs: 3_000,
+        concurrency: GH_PROCESS_CONCURRENCY,
+      })
+      .pipe(
+        Effect.map((output) => output.stdout.trim()),
+        Effect.orElseSucceed(() => ""),
+      );
+
+  // A named lookup can stall on a locked keyring. Let gh check its config first and
+  // drop the account label if the active login changes during the lookup.
+  const fromActive = Effect.fn("GitHubCredentials.fromActive")(function* (host: string) {
+    const login = yield* activeAccount(host);
+    const token = yield* fromGh(host, undefined);
+    const account =
+      LOGIN.test(login) && login !== token && (yield* activeAccount(host)) === login
+        ? login
+        : undefined;
+    return { token, account };
+  });
 
   const readSettings = (settings: ServerSettings) =>
     readSourceControlHostSettings(
@@ -290,10 +320,11 @@ export const make = Effect.gen(function* () {
     for (const choice of accounts) {
       if (selected !== null) break;
       selected = yield* fromGh(host, choice).pipe(
+        Effect.map((token) => ({ token, account: choice as string | undefined })),
         Effect.catchTags({ GitHubNotSignedInError: () => Effect.succeed(null) }),
       );
     }
-    const { token, account } = selected ?? (yield* fromGh(host, undefined));
+    const { token, account } = selected ?? (yield* fromActive(host));
     return {
       host,
       token: Redacted.make(token),

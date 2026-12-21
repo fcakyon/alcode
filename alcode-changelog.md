@@ -47,10 +47,6 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 - fix: Preserve Codex's configured `workspace-write` sandbox in Auto and Auto-accept-edits, and cache the last successful turn settings per session `cwd` against transient config reads ([#13987](https://github.com/pingdotgg/t3code/issues/13987), [PR #35449](https://github.com/pingdotgg/t3code/pull/35449)).
 
-## GitHub
-
-- fix: Use the active GitHub CLI credential without a named-account lookup when no account is selected, so a locked Linux keyring does not block pull requests or issues ([#51981](https://github.com/pingdotgg/t3code/issues/51981)).
-
 ## Usage, MCP & other providers
 
 - feat: Show [Kalan](https://github.com/fcakyon/kalan) browser-session API balances below the existing limits on desktop and both mobile clients, report active `apiCredits` in `t3 usage limits`, pace annual Antigravity benefits on their monthly grant cycle, forward `--refresh` on unscoped limits-only manual refreshes, and expose them in `UsageLimitSources.current`. Show a renewal countdown only when Kalan reports one.
