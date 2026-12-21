@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-fetch, effecttsgo/global-timers, effecttsgo/global-date -- Native and browser sign-in runs before the Effect relay runtime starts.
 import { type AkyonSessionClient, readAkyonIdentity } from "@t3tools/shared/akyonIdentity";
-import { CONNECT_OAUTH_SCOPES } from "@t3tools/shared/connectAuth";
+import { CONNECT_OAUTH_SCOPES, normalizeConnectDeviceLabel } from "@t3tools/shared/connectAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 
@@ -53,9 +53,10 @@ function delay(ms: number, signal?: AbortSignal) {
 export function createAkyonSession(options: {
   issuer: string;
   clientId: typeof AkyonSessionClient.Type;
+  deviceLabel?: () => string | null | undefined;
   storage: { read(): Promise<string | null>; write(value: string | null): Promise<void> };
 }) {
-  const { storage, clientId } = options;
+  const { storage, clientId, deviceLabel } = options;
   const origin = normalizeSecureRelayUrl(options.issuer);
   if (!origin) throw new Error("Invalid AlCode Connect origin.");
   const issuer = origin;
@@ -135,9 +136,10 @@ export function createAkyonSession(options: {
     token: async () => (await current())?.access ?? null,
     async signIn(open: (url: string, code: string) => void | Promise<void>, signal?: AbortSignal) {
       const epoch = ++generation;
+      const label = normalizeConnectDeviceLabel(deviceLabel?.());
       const request = await post(
         "device_authorization",
-        { scope: CONNECT_OAUTH_SCOPES.join(" ") },
+        { scope: CONNECT_OAUTH_SCOPES.join(" "), ...(label ? { label } : {}) },
         signal,
       );
       if (!request.ok) throw new Error("Could not start AlCode Connect sign-in.");

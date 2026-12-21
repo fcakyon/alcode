@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildConnectAuthorizeRequestUrl,
   connectLoopbackRedirectUri,
+  normalizeConnectDeviceLabel,
   readConnectAuthorizeRequest,
 } from "./connectAuth.ts";
 
@@ -47,5 +48,13 @@ describe("connectAuth", () => {
       );
       expect(readConnectAuthorizeRequest(url), port).toBeNull();
     }
+  });
+
+  it("normalizes device labels to match pbauth limits and character rules", () => {
+    expect(normalizeConnectDeviceLabel("  Work\u202E Mac\u0007Book\uFEFF  ")).toBe("Work MacBook");
+    expect(normalizeConnectDeviceLabel("  " + "🚀".repeat(85) + "  ")).toBe("🚀".repeat(80));
+    expect(normalizeConnectDeviceLabel(" \t\r\n\u200E\uFEFF ")).toBeUndefined();
+    expect(normalizeConnectDeviceLabel(undefined)).toBeUndefined();
+    expect(normalizeConnectDeviceLabel(null)).toBeUndefined();
   });
 });

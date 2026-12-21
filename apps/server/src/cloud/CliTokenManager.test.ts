@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -14,6 +16,8 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+
+import { normalizeConnectDeviceLabel } from "@t3tools/shared/connectAuth";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -313,6 +317,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.equal(authorization.url, "https://connect.example.test/oauth/device_authorization");
         assert.equal(authorization.params.get("client_id"), "akyon-cli");
         assert.equal(authorization.params.get("scope"), "openid profile email offline_access");
+        assert.equal(
+          authorization.params.get("label"),
+          normalizeConnectDeviceLabel(NodeOS.hostname()) ?? null,
+        );
 
         const polls = tokenRequests(server.requests);
         assert.lengthOf(polls, 2);
