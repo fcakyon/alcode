@@ -164,6 +164,7 @@ const browserTestProject = {
   },
   test: {
     name: "browser",
+    env: { VITE_T3CODE_RELAY_URL: "" },
     include: ["src/**/*.browser.test.{ts,tsx}"],
     hookTimeout: 15_000,
     testTimeout: 15_000,
