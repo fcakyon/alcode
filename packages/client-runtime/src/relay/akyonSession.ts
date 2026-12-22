@@ -141,8 +141,8 @@ export function createAkyonSession(options: {
         "device_authorization",
         { scope: CONNECT_OAUTH_SCOPES.join(" "), ...(label ? { label } : {}) },
         signal,
-      );
-      if (!request.ok) throw new Error("Could not start AlCode Connect sign-in.");
+      ).catch(() => null);
+      if (!request?.ok) throw new Error("Could not start AlCode Connect sign-in.");
       const device = parseDevice(await request.json());
       const deadline = Date.now() + device.expires_in * 1000;
       let interval = device.interval * 1000;
@@ -160,8 +160,9 @@ export function createAkyonSession(options: {
             device_code: device.device_code,
           },
           signal,
-        );
-        if (response.status >= 500) continue;
+        ).catch(() => null);
+        // iOS drops requests while the browser is in front, so a lost poll is not a failure.
+        if (!response || response.status >= 500) continue;
         const body: unknown = await response.json();
         if (response.ok) return (await accept(body, epoch, undefined, signal)).user;
         const { error } = parseError(body);

@@ -18,7 +18,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
 
-function setup(routes: Record<string, Array<Response>>) {
+function setup(routes: Record<string, Array<Response | Error>>) {
   const calls: Array<{ path: string; body: URLSearchParams }> = [];
   vi.stubGlobal(
     "fetch",
@@ -28,6 +28,7 @@ function setup(routes: Record<string, Array<Response>>) {
       calls.push({ path, body });
       const response = routes[path]?.shift();
       if (!response) throw new Error(`Unexpected request to ${path}`);
+      if (response instanceof Error) throw response;
       return response;
     }),
   );
@@ -52,12 +53,16 @@ afterEach(() => {
 });
 
 describe("createAkyonSession", () => {
-  it("signs in with a device code and keeps only the refresh grant", async () => {
+  it("signs in with a device code despite a lost poll and keeps only the refresh grant", async () => {
     const { session, saved } = setup({
       device_authorization: [
         json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
       ],
-      token: [json({ error: "authorization_pending" }, 400), json(grant)],
+      token: [
+        json({ error: "authorization_pending" }, 400),
+        new Error("The network connection was lost."),
+        json(grant),
+      ],
       userinfo: [json(identity)],
     });
     const open = vi.fn();
