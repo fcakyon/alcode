@@ -1919,6 +1919,9 @@ importers:
       lucide:
         specifier: 0.564.0
         version: 0.564.0
+      pocketbase-auth:
+        specifier: 0.13.0
+        version: 0.13.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       three:
         specifier: 0.180.0
         version: 0.180.0
@@ -13659,6 +13662,20 @@ packages:
   pngjs@7.0.0:
     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
     engines: {node: '>=14.19.0'}
+
+  pocketbase-auth@0.13.0:
+    resolution: {integrity: sha512-kL3/3KZY8YCXt1aYYrEoyyaAwfSsOOR/VVegg6+QtqfqTyZhjkqtoSJyTTLaZZeC7zYeBioN9TkT7sNCjxyrgw==}
+    peerDependencies:
+      pocketbase: '>=0.26'
+      react: '>=18'
+      react-dom: '>=18'
+    peerDependenciesMeta:
+      pocketbase:
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   points-on-curve@0.2.0:
     resolution: {integrity: sha512-0mYKnYYe9ZcqMCWhUjItv/oHjvgEsfKvnUTg8sAtnHr3GVy7rGkXCb6d5cSyqrWqL4k81b9CPg3urd+T7aop3A==}
@@ -27349,6 +27366,11 @@ snapshots:
   pngjs@3.4.0: {}
 
   pngjs@7.0.0: {}
+
+  pocketbase-auth@0.13.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+    optionalDependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
 
   points-on-curve@0.2.0: {}
 

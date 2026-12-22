@@ -14,6 +14,15 @@ const identity = {
 };
 const grant = { access_token: "access-1", refresh_token: "refresh-1", expires_in: 3600 };
 
+const device = (userCode: string) =>
+  json({
+    device_code: `device-${userCode}`,
+    user_code: userCode,
+    verification_uri_complete: `${issuer}/activate#user_code=${userCode}`,
+    interval: 0,
+    expires_in: 600,
+  });
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
@@ -53,16 +62,10 @@ afterEach(() => {
 });
 
 describe("createAkyonSession", () => {
-  it("signs in with a device code despite a lost poll and keeps only the refresh grant", async () => {
+  it("signs in with a device code and keeps only the refresh grant", async () => {
     const { session, saved } = setup({
-      device_authorization: [
-        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
-      ],
-      token: [
-        json({ error: "authorization_pending" }, 400),
-        new Error("The network connection was lost."),
-        json(grant),
-      ],
+      device_authorization: [device("ABCD-EFGH")],
+      token: [json({ error: "authorization_pending" }, 400), json(grant)],
       userinfo: [json(identity)],
     });
     const open = vi.fn();
@@ -86,9 +89,7 @@ describe("createAkyonSession", () => {
     { client_id: "akyon-cli" },
   ])("rejects a mismatched identity %j before saving a grant", async (claims) => {
     const { session, saved } = setup({
-      device_authorization: [
-        json({ device_code: "device-1", user_code: "ABCDE-FGHIJ", interval: 0, expires_in: 600 }),
-      ],
+      device_authorization: [device("ABCDE-FGHIJ")],
       token: [json(grant)],
       userinfo: [json({ ...identity, ...claims })],
     });
@@ -98,9 +99,7 @@ describe("createAkyonSession", () => {
 
   it("forgets a saved grant the issuer no longer accepts", async () => {
     const { session, reopen, saved } = setup({
-      device_authorization: [
-        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
-      ],
+      device_authorization: [device("ABCD-EFGH")],
       token: [json(grant), json({ error: "invalid_grant" }, 400)],
       userinfo: [json(identity)],
     });
@@ -110,11 +109,21 @@ describe("createAkyonSession", () => {
     expect(saved()).toBeNull();
   });
 
+  it("keeps the rotated grant when the account request is lost", async () => {
+    const { session, reopen, saved } = setup({
+      device_authorization: [device("ABCD-EFGH")],
+      token: [json(grant), json({ ...grant, refresh_token: "refresh-2" })],
+      userinfo: [json(identity), new Error("The network connection was lost.")],
+    });
+    await session.signIn(() => undefined);
+
+    await expect(reopen().restore()).rejects.toThrow();
+    expect(saved()).toContain("refresh-2");
+  });
+
   it("revokes the refresh grant and clears storage on sign-out", async () => {
     const { session, calls, saved } = setup({
-      device_authorization: [
-        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
-      ],
+      device_authorization: [device("ABCD-EFGH")],
       token: [json(grant)],
       userinfo: [json(identity)],
       revoke: [new Response(null, { status: 200 })],
@@ -132,11 +141,7 @@ describe("createAkyonSession", () => {
   it("sends a normalized deviceLabel up to 80 code points when provided", async () => {
     const longLabel = "  " + "🚀".repeat(85) + "  ";
     const { reopen, calls } = setup({
-      device_authorization: [
-        json({ device_code: "device-1", user_code: "ABCD-EFGH", interval: 0, expires_in: 600 }),
-        json({ device_code: "device-2", user_code: "JKLM-NPQR", interval: 0, expires_in: 600 }),
-        json({ device_code: "device-3", user_code: "STUV-WXYZ", interval: 0, expires_in: 600 }),
-      ],
+      device_authorization: [device("ABCD-EFGH"), device("JKLM-NPQR"), device("STUV-WXYZ")],
       token: [json(grant), json(grant), json(grant)],
       userinfo: [json(identity), json(identity), json(identity)],
     });
