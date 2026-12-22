@@ -59,6 +59,9 @@ const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes,
 
 const PUSHED: Options = {};
 
+/** How long UIKit takes to slide a sheet away, during which it can't present anything else. */
+export const SHEET_CLOSE_MS = 600;
+
 /** A stack's `screenOptions`: how `route` appears. */
 export function routePresentation({ route }: { readonly route: { readonly name: string } }) {
   return presentations[route.name as keyof typeof presentations] ?? PUSHED;

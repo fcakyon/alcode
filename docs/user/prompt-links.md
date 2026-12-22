@@ -4,6 +4,8 @@ A prompt link opens T3 Code with a prefilled draft—useful for sharing prompts 
 
 Links **never** auto-send or change your permission mode, branch, or worktree. They only open a draft for you to review and send.
 
+To share an MCP server instead, use an [MCP install link](./tools.md#add-a-server-from-a-link).
+
 ## Create a link
 
 - **From the composer**: Open the command palette and choose **Copy prompt link** (or **Copy prompt link with repo and model** in a project with a recognized source control host).

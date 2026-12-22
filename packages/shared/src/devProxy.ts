@@ -1,3 +1,5 @@
+import { MCP_INSTALL_PATH } from "./promptLinks.ts";
+
 /** Vite's proxy and the server's dev 404 handler must share prefixes to avoid index.html responses or redirect loops. */
 export const DEV_PROXIED_PATH_PREFIXES = ["/api", "/oauth", "/.well-known", "/ws", "/mcp"] as const;
 
@@ -11,8 +13,11 @@ export const DESKTOP_FRONTEND_HEARTBEAT_MS = 15_000;
 export const DESKTOP_FRONTEND_MAX_BYTES = 64 * 1024 * 1024;
 
 export function isDevProxiedPath(pathname: string): boolean {
-  return DEV_PROXIED_PATH_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  return (
+    pathname !== MCP_INSTALL_PATH &&
+    DEV_PROXIED_PATH_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
   );
 }
 

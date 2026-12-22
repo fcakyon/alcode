@@ -6,7 +6,13 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { McpServerFormMode } from "@t3tools/client-runtime/mcp-server-form";
+import {
+  type McpInstallLink,
+  mcpInstallTarget,
+  type McpServerFormMode,
+  pendingMcpInstallAtom,
+} from "@t3tools/client-runtime/mcp-server-form";
+import { isServerConfigPending } from "@t3tools/client-runtime/state/shared-settings";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
 import {
   agentMcpServerList,
@@ -37,6 +43,7 @@ import {
 } from "@t3tools/client-runtime/tools-settings";
 import {
   type AgentMcpServer,
+  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type EnvironmentId,
   isManagedSettingPath,
@@ -52,22 +59,29 @@ import { AsyncResult, type Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
 import type { SettingsRoutes } from "../../routes.ts";
-import { mcpFailuresByEnvironmentAtom } from "../../state/environments.ts";
+import {
+  environmentPresentations,
+  mcpFailuresByEnvironmentAtom,
+} from "../../state/environments.ts";
 import { formatQueryError } from "../../state/forge.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
+import {
+  serverEnvironment,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+} from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { FilterMenuChip } from "../../ui/MenuChips.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { alert, confirmAlert } from "../../ui/uikit.ts";
+import { alert, chooseOption, confirmAlert } from "../../ui/uikit.ts";
 import { openMcpSignInSheet } from "../thread/McpSignInSheet.tsx";
 import { ActionRow, Note, SETTINGS_SECTION_GAP, SettingsPage, ToggleRow } from "./controls.tsx";
 import { EllipsisMenu } from "./EllipsisMenu.tsx";
@@ -111,7 +125,47 @@ const quiet = { reportFailure: false, reportDefect: false } as const;
 export function ToolsScreen() {
   const m = useMessages();
   const environmentMenu = useSettingsEnvironmentMenu();
-  const { selectedTargets, selectedProjectKey, projectGroups } = useSettingsScopeFilter();
+  const {
+    availableTargets,
+    selectedTargets,
+    selectedProjectKey,
+    projectGroups,
+    selectAll,
+    selectEnvironment,
+    selectProject,
+  } = useSettingsScopeFilter();
+  const environments = useAtomValue(environmentPresentations.presentationsAtom);
+  const pendingInstall = useAtomValue(pendingMcpInstallAtom);
+  const [install, setInstall] = useState<{
+    readonly link: McpInstallLink;
+    readonly environmentId: EnvironmentId;
+  } | null>(null);
+  const installReady =
+    availableTargets.length > 0 && ![...environments.values()].some(isServerConfigPending);
+  const placeInstall = useEffectEvent((link: McpInstallLink) => {
+    appAtomRegistry.set(pendingMcpInstallAtom, null);
+    selectProject(null);
+    const place = ({ environmentId }: SettingsTarget) => setInstall({ link, environmentId });
+    if (environments.size === 1) {
+      selectAll();
+      place(availableTargets[0]!);
+      return;
+    }
+    void chooseOption(
+      m(msg`Where should ${{ server: link.name }} be added?`),
+      availableTargets.map(({ label }) => ({ title: label, selected: false })),
+    ).then((index) => {
+      const target = availableTargets[index];
+      if (target === undefined) return;
+      // The page mounts an environment's block only once it scrolls into view, and the block opens
+      // the form.
+      selectEnvironment(target.environmentId);
+      place(target);
+    });
+  });
+  useEffect(() => {
+    if (pendingInstall !== null && installReady) placeInstall(pendingInstall);
+  }, [pendingInstall, installReady]);
   const groups = projectGroups.map((group) => ({
     key: group.key,
     label: group.label,
@@ -135,6 +189,8 @@ export function ToolsScreen() {
               labelled={selectedTargets.length > 1}
               groups={groups}
               selectedProjectKey={selectedProjectKey}
+              install={install?.environmentId === target.environmentId ? install.link : null}
+              onInstallHandled={() => setInstall(null)}
             />
           ))
         )}
@@ -161,6 +217,8 @@ function EnvironmentTools(props: {
     readonly projects: ReadonlyArray<EnvironmentProject>;
   }>;
   readonly selectedProjectKey: string | null;
+  readonly install: McpInstallLink | null;
+  readonly onInstallHandled: () => void;
 }) {
   const m = useMessages();
   const environmentId = props.target.environmentId;
@@ -243,6 +301,24 @@ function EnvironmentTools(props: {
     });
     navigation.navigate("McpServer");
   };
+  const { install } = props;
+  const manageDenied = useEnvironmentScopeDenied(environmentId, AuthProvidersManageScope);
+  const writeDenied = useEnvironmentScopeDenied(environmentId, AuthSettingsWriteScope);
+  const installReady = !projectScoped && (canChange || manageDenied || writeDenied);
+  const openInstall = useEffectEvent((link: McpInstallLink) => {
+    props.onInstallHandled();
+    const { mode, locked, added } = mcpInstallTarget(link, {
+      servers: settings.mcpServers,
+      policy,
+      canChange,
+    });
+    if (locked !== undefined) alert(m(msg("Could not open link")), m(locked));
+    else if (added !== undefined) alert(m(added), "");
+    else openForm(mode);
+  });
+  useEffect(() => {
+    if (install !== null && installReady) openInstall(install);
+  }, [install, installReady]);
   // SettingsPage spaces only its own blocks, and this component is one block.
   return (
     <View layout={{ gap: SETTINGS_SECTION_GAP }}>

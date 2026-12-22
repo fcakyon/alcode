@@ -1,5 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { McpServerFormMode } from "@t3tools/client-runtime/mcp-server-form";
+import {
+  type McpInstallLink,
+  mcpInstallTarget,
+  type McpServerFormMode,
+  pendingMcpInstallAtom,
+} from "@t3tools/client-runtime/mcp-server-form";
+import { isServerConfigPending } from "@t3tools/client-runtime/state/shared-settings";
 import {
   agentMcpServerList,
   ALL_AGENTS,
@@ -35,7 +41,9 @@ import {
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
 import {
   type AgentMcpServer,
+  AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  type EnvironmentId,
   isManagedSettingPath,
   mcpServerTransportSummary,
   type McpGatewayServer,
@@ -46,7 +54,7 @@ import {
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { useGT, useMessages } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -58,10 +66,12 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { Menu } from "../../components/ui/Menu";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { useEnvironments } from "../../state/environments";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentScopeDenied } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
 import { McpSignInSheet, type McpSignInTarget } from "../threads/McpSignInSheet";
@@ -81,7 +91,42 @@ export function SettingsToolsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const environmentMenu = useSettingsEnvironmentMenu();
-  const { selectedTargets, selectedProjectKey, projectGroups } = useSettingsEnvironmentFilter();
+  const {
+    availableTargets,
+    selectedTargets,
+    selectedProjectKey,
+    projectGroups,
+    selectAll,
+    selectProject,
+  } = useSettingsEnvironmentFilter();
+  const { environments } = useEnvironments();
+  const pendingInstall = useAtomValue(pendingMcpInstallAtom);
+  const [install, setInstall] = useState<{
+    readonly link: McpInstallLink;
+    readonly environmentId: EnvironmentId;
+  } | null>(null);
+  const installReady = availableTargets.length > 0 && !environments.some(isServerConfigPending);
+  const placeInstall = useEffectEvent((link: McpInstallLink) => {
+    appAtomRegistry.set(pendingMcpInstallAtom, null);
+    selectAll();
+    selectProject(null);
+    const place = (environmentId: EnvironmentId) => setInstall({ link, environmentId });
+    if (environments.length === 1) {
+      place(availableTargets[0]!.environmentId);
+      return;
+    }
+    void Dialog.choose(
+      gt`Where should ${{ server: link.name }} be added?`,
+      availableTargets.map((target) => ({
+        text: target.label,
+        onPress: () => place(target.environmentId),
+      })),
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- places an install link once the environments it can go to have connected
+  useEffect(() => {
+    if (pendingInstall !== null && installReady) placeInstall(pendingInstall);
+  }, [pendingInstall, installReady]);
   const groups = projectGroups.map((group) => ({
     key: group.key,
     label: group.label,
@@ -108,6 +153,8 @@ export function SettingsToolsRouteScreen() {
               labelled={selectedTargets.length > 1}
               groups={groups}
               selectedProjectKey={selectedProjectKey}
+              install={install?.environmentId === target.environmentId ? install.link : null}
+              onInstallHandled={() => setInstall(null)}
             />
           ))
         )}
@@ -134,8 +181,11 @@ function EnvironmentTools(props: {
     readonly projects: ReadonlyArray<EnvironmentProject>;
   }>;
   readonly selectedProjectKey: string | null;
+  readonly install: McpInstallLink | null;
+  readonly onInstallHandled: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const environmentId = props.target.environmentId;
   const settings = props.target.serverConfig.settings;
   const policy = props.target.serverConfig.managedPolicy;
@@ -182,6 +232,25 @@ function EnvironmentTools(props: {
   const agentServersLockedReason = isManagedSettingPath(policy, "disabledAgentMcpServers")
     ? managed
     : undefined;
+  const { install } = props;
+  const manageDenied = useEnvironmentScopeDenied(environmentId, AuthProvidersManageScope);
+  const writeDenied = useEnvironmentScopeDenied(environmentId, AuthSettingsWriteScope);
+  const installReady = !projectScoped && (canChange || manageDenied || writeDenied);
+  const openInstall = useEffectEvent((link: McpInstallLink) => {
+    props.onInstallHandled();
+    const { mode, locked, added } = mcpInstallTarget(link, {
+      servers: settings.mcpServers,
+      policy,
+      canChange,
+    });
+    if (locked !== undefined) Dialog.alert(gt`Could not open link`, m(locked));
+    else if (added !== undefined) Dialog.alert(m(added));
+    else openForm(mode);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the form for an install link once the environment's permissions arrive
+  useEffect(() => {
+    if (install !== null && installReady) openInstall(install);
+  }, [install, installReady]);
   const update = useAtomCommand(serverEnvironment.updateSettings);
   const alertFailure = useFailureAlert();
   const startup: RenderStartup = (name, server) => {

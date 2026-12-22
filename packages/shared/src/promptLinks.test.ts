@@ -169,6 +169,11 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
+    const install = "/mcp/install?name=alim&url=https%3A%2F%2Falim.example%2Fmcp";
+    expect(promptLinkAppPath(`https://alcode.akyonlabs.com${install}`)).toBe(install);
+    expect(promptLinkDeepLink(install)).toBe(`t3code:/${install}`);
+    expect(promptLinkAppPath(promptLinkDeepLink(install))).toBe(install);
+    expect(promptLinkAppPath("t3code://mcp/other?name=alim")).toBeNull();
     // The web app's own thread route, reloaded, is no link.
     expect(promptLinkAppPath("https://alcode.akyonlabs.com/env-1/thread-1")).toBeNull();
     expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1")).toBeNull();

@@ -73,6 +73,10 @@ export function selectAllSettingsEnvironments(): void {
   appAtomRegistry.set(selectedEnvironmentIdsAtom, null);
 }
 
+export function selectSettingsEnvironment(environmentId: EnvironmentId): void {
+  appAtomRegistry.set(selectedEnvironmentIdsAtom, new Set([environmentId]));
+}
+
 export function toggleSettingsScopeEnvironment(
   environmentId: EnvironmentId,
   availableTargets: ReadonlyArray<SettingsTarget>,
@@ -153,6 +157,7 @@ export function useSettingsScopeFilter() {
     selectedProjectKey,
     selectProject: selectSettingsProject,
     selectAll: selectAllSettingsEnvironments,
+    selectEnvironment: selectSettingsEnvironment,
     toggleEnvironment: (environmentId: EnvironmentId) =>
       toggleSettingsScopeEnvironment(environmentId, availableTargets),
   };

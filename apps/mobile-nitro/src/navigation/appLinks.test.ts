@@ -173,6 +173,14 @@ describe("parseAppLink", () => {
     });
   });
 
+  it("keeps an MCP install link's URL whole", () => {
+    const search = "name=alim&url=https%3A%2F%2Falim.example%2Fmcp%3Fa%3D1%26b%3D2";
+    for (const base of ["t3code://", "https://alcode.akyonlabs.com/"]) {
+      expect(parseAppLink(`${base}mcp/install?${search}`)).toEqual({ kind: "mcp-install", search });
+    }
+    expect(parseAppLink("t3code://mcp/other?name=alim")).toBeNull();
+  });
+
   it("fills Add Environment from a pairing link without connecting", () => {
     const pairingUrl = "https://box.example/#token=abc";
     expect(

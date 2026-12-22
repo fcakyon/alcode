@@ -1,3 +1,4 @@
+import { MCP_INSTALL_PATH } from "@t3tools/shared/promptLinks";
 import { useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
 
 import { GUEST_PAGE_PATH } from "../../guestPage";
@@ -80,7 +81,8 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
   appModalReturnLocations = [];
   const record = () => {
     const { pathname } = router.state.location;
-    if (isShellLessPage(pathname)) return;
+    // An install link hands over to Settings, so closing Settings must not return to it.
+    if (isShellLessPage(pathname) || pathname === MCP_INSTALL_PATH) return;
     const historyIndex = router.state.location.state.__TSR_index;
     // A page at or after this entry was replaced or left by going back, so it is no longer
     // under the current entry.

@@ -18,6 +18,31 @@ files. A server that signs in with OAuth needs signing in again in T3 Code.
 If the file isn't valid JSON or holds a value T3 Code can't read, T3 Code runs on default settings
 until the file is fixed. The server log says what it couldn't read.
 
+## Add a server from a link
+
+A website can offer a link that opens AlCode with a server's name and URL filled in. Check both, then
+press **Add server**. Nothing is saved before that. With several environments, you pick which one gets
+the server. A server whose URL that environment already has isn't added again.
+
+If the server signs in with OAuth and **Settings → Labs → MCP gateway** is on, the sign-in starts
+right after. With the gateway off, which is the default, the first Claude or Codex session that uses
+the server shows a **Sign in** notice.
+
+To make a link, URL-encode the values:
+
+```text
+t3code://mcp/install?name=linear&url=https%3A%2F%2Fmcp.linear.app%2Fmcp
+https://alcode.akyonlabs.com/mcp/install?name=linear&url=https%3A%2F%2Fmcp.linear.app%2Fmcp
+```
+
+| Parameter  | Description                                                                   |
+| ---------- | ----------------------------------------------------------------------------- |
+| `name`     | Server name. AlCode fits it to the rules below and numbers a taken name.      |
+| `url`      | The server's `http` or `https` URL, without a username, password or variable. |
+| `clientId` | Optional public OAuth client ID, for servers that don't register clients.     |
+
+A link can't carry a command, headers, variables or a secret.
+
 ## MCP servers
 
 Servers go under `mcpServers`, keyed by name. A name starts with a lowercase letter and uses only

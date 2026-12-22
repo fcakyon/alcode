@@ -83,6 +83,7 @@ export type AppLink =
       readonly issueKey: string;
       readonly host?: string;
     }
+  | { readonly kind: "mcp-install"; readonly search: string }
   | { readonly kind: "settings"; readonly screen: SettingsLinkScreen };
 
 export type SettingsLinkScreen =
@@ -224,6 +225,10 @@ export function parseAppLink(href: string): AppLink | null {
       const promptSearch = promptLinkSearchFromQuery(query);
       return promptSearch ? { kind: "new-chat", promptSearch } : { kind: "new-chat" };
     }
+    case "mcp":
+      return segments.length === 2 && segments[1] === "install"
+        ? { kind: "mcp-install", search: query.toString() }
+        : null;
     case "workflows": {
       if (segments.length === 1) return { kind: "workflows" };
       const environmentId = decode(segments[1]);

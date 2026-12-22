@@ -1,4 +1,5 @@
 import {
+  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   codexMcpToolApprovalKey,
   isManagedSettingPath,
@@ -13,15 +14,16 @@ import {
   type ServerSettings,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import { type McpInstallLink, mcpInstallTarget } from "@t3tools/client-runtime/mcp-server-form";
 import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@t3tools/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import { readThreadShell } from "../../state/entities";
@@ -29,8 +31,9 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentScopeDenied } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { McpSessionSignIn } from "../chat/McpSignInAction";
@@ -153,6 +156,13 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const servers = useMcpServerDialog({
     environmentId,
     names,
+    onInstallElsewhere: (link, next) =>
+      void navigate({
+        to: "/settings/tools",
+        search: { project: undefined, machine: next, checkout: undefined },
+        state: { mcpInstall: { ...link, environmentId: next } },
+        replace: true,
+      }),
     onAdded: (name, config) => {
       if (config.transport.type === "http") setSignInNext(name);
     },
@@ -180,6 +190,42 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const agentServersLockedReason = isManagedSettingPath(policy, "disabledAgentMcpServers")
     ? managed
     : undefined;
+
+  const install = useLocation({ select: (location) => location.state.mcpInstall });
+  const manageDenied = useEnvironmentScopeDenied(environmentId, AuthProvidersManageScope);
+  const writeDenied = useEnvironmentScopeDenied(environmentId, AuthSettingsWriteScope);
+  const installReady =
+    settings !== null &&
+    (canChange || manageDenied || writeDenied) &&
+    (install?.environmentId ?? environmentId) === environmentId;
+  const { environments } = useEnvironments();
+  const openInstall = useEffectEvent((link: McpInstallLink) => {
+    // Replaces this entry with one without the link. Naming the environment keeps the form open when
+    // another one connects and would become the default.
+    void navigate({
+      to: "/settings/tools",
+      search: { project: undefined, machine: environmentId, checkout: undefined },
+      replace: true,
+    });
+    const { mode, locked, added } = mcpInstallTarget(link, { servers: configs, policy, canChange });
+    const blocked = locked ?? added;
+    // The form is where another environment is picked, so it opens even when this one can't take it.
+    if (blocked === undefined || environments.length > 1) {
+      servers.open(mode, blocked && m(blocked));
+    } else if (locked !== undefined) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not open the link`,
+        description: m(locked),
+      });
+    } else {
+      toastManager.add({ type: "info", title: m(blocked) });
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the form for an install link once the environment's settings and permissions arrive
+  useEffect(() => {
+    if (install !== undefined && installReady) openInstall(install);
+  }, [install, installReady]);
 
   return (
     <SettingsPageContainer>

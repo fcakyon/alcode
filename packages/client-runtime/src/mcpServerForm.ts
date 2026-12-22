@@ -1,12 +1,15 @@
 import {
+  type ManagedPolicySummary,
   McpServerName,
   type AgentMcpServer,
   type McpServerConfig,
   type McpServerTransport,
   type McpServerVariable,
+  suggestMcpServerName,
 } from "@t3tools/contracts";
-import { isWebUrl } from "@t3tools/shared/url";
+import { isWebUrl, parseUrl } from "@t3tools/shared/url";
 import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 
 import type { AtomCommandResult } from "./state/runtime.ts";
@@ -14,7 +17,11 @@ import type { McpServerCommands } from "./toolsSettings.ts";
 
 /** What the form was opened for: a new server, a saved one, or one from an agent's own config. */
 export type McpServerFormMode =
-  | { readonly kind: "add" }
+  | {
+      readonly kind: "add";
+      /** The install link that opened the form, and the free name it gets here. */
+      readonly install?: { readonly link: McpInstallLink; readonly name: string };
+    }
   | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig }
   | { readonly kind: "import"; readonly name: string; readonly server: AgentMcpServer };
 
@@ -64,8 +71,16 @@ export const newVariableDraft = (): McpVariableDraft => ({
 
 export function initialDraft(mode: McpServerFormMode): McpServerDraft {
   switch (mode.kind) {
-    case "add":
-      return draftOf("");
+    case "add": {
+      if (mode.install === undefined) return draftOf("");
+      const { url, clientId } = mode.install.link;
+      return draftOf(mode.install.name, {
+        type: "http",
+        url,
+        headers: [],
+        ...(clientId === undefined ? {} : { oauth: { clientId } }),
+      });
+    }
     case "edit":
       return draftOf(mode.name, mode.config.transport);
     case "import":
@@ -186,6 +201,68 @@ export function draftProblemSection(
 }
 
 const isServerName = Schema.is(McpServerName);
+
+export interface McpInstallLink {
+  readonly name: string;
+  readonly url: string;
+  readonly clientId?: string;
+}
+
+export const MCP_INSTALL_LINK_ERROR = msg(
+  "This link does not describe an MCP server AlCode can add.",
+);
+
+// Printable ASCII without credentials, so the form shows exactly which host gets the requests.
+const INSTALL_URL = /^https?:\/\/[\w.:[\]-]+(?:[/?#][\x21-\x7e]*)?$/i;
+
+/** Reads `mcp/install?name=…&url=…&clientId=…`. Any page can open one, so nothing else is read. */
+export function parseMcpInstallLink(search: string): McpInstallLink | null {
+  const params = new URLSearchParams(search);
+  const name = params.get("name")?.trim() ?? "";
+  const rawUrl = params.get("url") ?? "";
+  const clientId = params.get("clientId") ?? "";
+  const url = parseUrl(rawUrl)?.href ?? "";
+  if (name === "" || !INSTALL_URL.test(url) || !/^[\x21-\x7e]*$/.test(clientId)) return null;
+  // The server expands `${NAME}` from its environment, which would send a secret to the link's host.
+  if (`${rawUrl} ${url} ${clientId}`.includes("${")) return null;
+  return {
+    name: suggestMcpServerName(name, new Set()),
+    url,
+    ...(clientId === "" ? {} : { clientId }),
+  };
+}
+
+/** Mobile's link waiting for Settings, Tools to open its form. */
+export const pendingMcpInstallAtom = Atom.make<McpInstallLink | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("pending-mcp-install"),
+);
+
+/** The form an install link opens in an environment, and why that environment can't take it. */
+export function mcpInstallTarget(
+  link: McpInstallLink,
+  environment: {
+    readonly servers: Readonly<Record<string, McpServerConfig>>;
+    readonly policy: ManagedPolicySummary | undefined;
+    readonly canChange: boolean;
+  },
+) {
+  const { servers, policy, canChange } = environment;
+  const added = Object.entries(servers).find(
+    ([, { transport }]) => transport.type === "http" && parseUrl(transport.url)?.href === link.url,
+  )?.[0];
+  const name = added ?? suggestMcpServerName(link.name, new Set(Object.keys(servers)));
+  const mode: McpServerFormMode = { kind: "add", install: { link, name } };
+  return {
+    mode,
+    locked: policy?.lockedSettings.includes("mcpServers")
+      ? msg`Managed by ${{ organization: policy.organization }}.`
+      : canChange
+        ? undefined
+        : msg("This connection lacks permission to change settings on the selected environment."),
+    added: added === undefined ? undefined : msg`${{ server: added }} is already added`,
+  };
+}
 const VARIABLE_NAME = /^[^\s=:]+$/;
 // The server expands `${NAME}`, `${NAME:-default}` and `${env:NAME}` when a session starts.
 const ENVIRONMENT_REFERENCE = /\$\{(?:env:)?[A-Za-z_][A-Za-z0-9_]*(?::-[^}]*)?\}/g;
@@ -298,7 +375,8 @@ export function draftConfig(
         }
       : {
           type: "http",
-          url: draft.url.trim(),
+          // An install link's URL field wraps, so a pasted line break can end up in it.
+          url: draft.url.replace(/[\r\n]+/g, "").trim(),
           headers: variables,
           ...(() => {
             const oauth = oauthOf(draft.oauth);

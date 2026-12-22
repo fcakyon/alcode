@@ -233,6 +233,8 @@ export function McpServerSheet(props: {
                 label={gt`URL`}
                 value={draft.url}
                 keyboard="url"
+                // Wraps, so a long hostname can't hide the domain it ends in.
+                multiline={mode.kind === "add" && mode.install !== undefined}
                 disabled={saving}
                 placeholder="https://"
                 onChangeText={(url) => update({ url })}

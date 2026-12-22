@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  MCP_INSTALL_LINK_ERROR,
+  parseMcpInstallLink,
+  pendingMcpInstallAtom,
+} from "@t3tools/client-runtime/mcp-server-form";
+import {
   EnvironmentId,
   ProjectId,
   type ScheduledTaskId,
@@ -30,10 +35,10 @@ import { environmentCatalog, environmentPresentations } from "../state/environme
 import { beginNewChat } from "../state/newChat.ts";
 import { appAtomRegistry } from "../state/registry.ts";
 import { environmentProjects, environmentThreadShells } from "../state/threads.ts";
-import { setComposeTabHidden } from "../ui/uikit.ts";
+import { alert, setComposeTabHidden } from "../ui/uikit.ts";
 import { type AppLink, parseAppLink } from "./appLinks.ts";
 import { notificationLinkFromBody } from "./notificationLinks.ts";
-import { isPresentedRoute } from "./routePresentations.ts";
+import { isPresentedRoute, SHEET_CLOSE_MS } from "./routePresentations.ts";
 import {
   getTabSplitController,
   getTabSplitLayout,
@@ -585,6 +590,16 @@ export function openAppLink(link: AppLink): void {
           routeParams(route).scope === link.scope &&
           routeParams(route).issueKey === link.issueKey,
       );
+      return;
+    }
+    case "mcp-install": {
+      const install = parseMcpInstallLink(link.search);
+      openAppLink({ kind: "settings", screen: { name: "Tools" } });
+      // Opening Tools closes a sheet over it, and an alert or chooser shown meanwhile is lost.
+      setTimeout(() => {
+        appAtomRegistry.set(pendingMcpInstallAtom, install);
+        if (install === null) alert(m(msg("Could not open link")), m(MCP_INSTALL_LINK_ERROR));
+      }, SHEET_CLOSE_MS);
       return;
     }
     case "settings": {

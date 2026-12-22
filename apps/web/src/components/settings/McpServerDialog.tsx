@@ -8,6 +8,7 @@ import {
   takenServerNames,
   type McpServerDraft,
   type McpServerDraftProblem,
+  type McpInstallLink,
   type McpServerFormMode,
   type McpVariableDraft,
 } from "@t3tools/client-runtime/mcp-server-form";
@@ -17,6 +18,7 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { useEnvironments } from "../../state/environments";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -33,9 +35,11 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 
 /** Adding, editing and importing an environment's MCP servers, which every agent there gets. */
 export function useMcpServerDialog(options: {
@@ -44,14 +48,18 @@ export function useMcpServerDialog(options: {
   readonly names: ReadonlySet<string>;
   /** After a server is added, by hand or from an agent's config. */
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
+  /** Reopens an install link's form for another environment. */
+  readonly onInstallElsewhere: (link: McpInstallLink, environmentId: EnvironmentId) => void;
 }) {
   const [session, setSession] = useState<{
     readonly mode: McpServerFormMode;
+    readonly blocked: string | undefined;
     readonly id: number;
   } | null>(null);
   // Never reset, so a save that finishes late can't match a dialog opened after it.
   const sessions = useRef(0);
-  const open = (mode: McpServerFormMode) => setSession({ mode, id: ++sessions.current });
+  const open = (mode: McpServerFormMode, blocked?: string) =>
+    setSession({ mode, blocked, id: ++sessions.current });
   const dialog = (
     <Dialog
       open={session !== null}
@@ -64,8 +72,10 @@ export function useMcpServerDialog(options: {
           <McpServerForm
             key={session.id}
             mode={session.mode}
+            blocked={session.blocked}
             environmentId={options.environmentId}
             names={options.names}
+            onInstallElsewhere={options.onInstallElsewhere}
             {...(options.onAdded === undefined ? {} : { onAdded: options.onAdded })}
             // A save that finishes after this dialog was replaced leaves the new one open.
             onClose={() => setSession((current) => (current?.id === session.id ? null : current))}
@@ -75,6 +85,7 @@ export function useMcpServerDialog(options: {
     </Dialog>
   );
   return {
+    open,
     add: () => open({ kind: "add" }),
     edit: (name: string, config: McpServerConfig) => open({ kind: "edit", name, config }),
     importServer: (server: AgentMcpServer, name: string) => open({ kind: "import", name, server }),
@@ -84,14 +95,19 @@ export function useMcpServerDialog(options: {
 
 function McpServerForm({
   mode,
+  blocked,
   environmentId,
   names,
+  onInstallElsewhere,
   onAdded,
   onClose,
 }: {
   readonly mode: McpServerFormMode;
+  /** Why this environment can't take the install link's server. Another one still can. */
+  readonly blocked: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly names: ReadonlySet<string>;
+  readonly onInstallElsewhere: (link: McpInstallLink, environmentId: EnvironmentId) => void;
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
   readonly onClose: () => void;
 }) {
@@ -152,6 +168,16 @@ function McpServerForm({
   };
 
   const http = draft.kind === "http";
+  const install = mode.kind === "add" ? mode.install : undefined;
+  const urlField = {
+    value: draft.url,
+    inputMode: "url",
+    autoComplete: "off",
+    spellCheck: false,
+    "aria-invalid": problem?.field === "url",
+    onChange: (event: { readonly target: { readonly value: string } }) =>
+      update({ url: event.target.value }),
+  } as const;
   return (
     <>
       <DialogHeader>
@@ -180,6 +206,17 @@ function McpServerForm({
             void submit();
           }}
         >
+          {install ? (
+            <InstallEnvironment
+              environmentId={environmentId}
+              onChange={(next) => onInstallElsewhere(install.link, next)}
+            />
+          ) : null}
+          {blocked === undefined ? null : (
+            <p role="alert" className="text-sm text-destructive-foreground">
+              {blocked}
+            </p>
+          )}
           <Field label={<T>Name</T>} problem={problem?.field === "name" ? problem : undefined}>
             <Input
               value={draft.name}
@@ -209,15 +246,12 @@ function McpServerForm({
           ) : null}
           {http ? (
             <Field label={<T>URL</T>} problem={problem?.field === "url" ? problem : undefined}>
-              <Input
-                value={draft.url}
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="https://"
-                aria-invalid={problem?.field === "url"}
-                onChange={(event) => update({ url: event.target.value })}
-              />
+              {install ? (
+                // Wraps and never scrolls, so a long hostname can't hide the domain it ends in.
+                <Textarea {...urlField} className="[&_textarea]:max-h-none" dir="ltr" rows={1} />
+              ) : (
+                <Input {...urlField} placeholder="https://" />
+              )}
             </Field>
           ) : (
             <>
@@ -408,11 +442,57 @@ function McpServerForm({
         <Button variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
-        <Button type="submit" form={formId} disabled={saving || removed} aria-busy={saving}>
+        <Button
+          type="submit"
+          form={formId}
+          disabled={saving || removed || blocked !== undefined}
+          aria-busy={saving}
+        >
           {mode.kind === "edit" ? <T>Save</T> : <T>Add server</T>}
         </Button>
       </DialogFooter>
     </>
+  );
+}
+
+function InstallEnvironment({
+  environmentId,
+  onChange,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onChange: (environmentId: EnvironmentId) => void;
+}) {
+  const gt = useGT();
+  const { environments } = useEnvironments();
+  if (environments.length < 2) return null;
+  const choices = environments
+    .filter(({ connection }) => connection.phase === "connected")
+    .map((environment) => ({
+      value: environment.environmentId,
+      label: settingsScopeEnvironmentLabel(environment, environments),
+    }));
+  return (
+    <div className="grid gap-1.5">
+      <Label render={<span />}>{gt`Environment`}</Label>
+      <Select
+        items={choices}
+        value={environmentId}
+        onValueChange={(next) => {
+          if (next !== null && next !== environmentId) onChange(next);
+        }}
+      >
+        <SelectTrigger aria-label={gt`Environment`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectPopup>
+          {choices.map(({ value, label }) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+    </div>
   );
 }
 

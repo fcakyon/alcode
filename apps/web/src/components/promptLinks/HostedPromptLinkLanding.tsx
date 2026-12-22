@@ -1,7 +1,12 @@
+import {
+  MCP_INSTALL_LINK_ERROR,
+  parseMcpInstallLink,
+} from "@t3tools/client-runtime/mcp-server-form";
 import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
 import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
 import {
   type LinkedPrompt,
+  MCP_INSTALL_PATH,
   promptLinkAppPath,
   promptLinkDeepLink,
   promptLinkRepositoryName,
@@ -46,6 +51,19 @@ function summarize(
     description: resolve(msg("It opens as a draft. Nothing runs until you press Send.")),
   };
   const url = new URL(appPath, window.location.origin);
+  if (url.pathname === MCP_INSTALL_PATH) {
+    const link = parseMcpInstallLink(url.search);
+    if (link === null) return { ok: false, error: resolve(MCP_INSTALL_LINK_ERROR) };
+    return {
+      ok: true,
+      value: {
+        title: resolve(msg`Add ${{ server: link.name }} to AlCode`),
+        description: resolve(msg("Nothing is added until you press Add server.")),
+        prompt: { text: link.url, hiddenCharacters: 0 },
+        details: [],
+      },
+    };
+  }
   if (url.pathname !== "/new") {
     const prompt = parseThreadLinkPrompt(url.search, resolve, { locale });
     if (!prompt.ok) return prompt;
@@ -190,7 +208,7 @@ function HostedPromptLinkLanding({
         </Alert>
       ) : null}
       {prompt !== null ? (
-        <pre className="mt-5 max-h-72 overflow-auto rounded-lg border border-border bg-background p-3 text-sm whitespace-pre-wrap">
+        <pre className="mt-5 max-h-72 overflow-auto rounded-lg border border-border bg-background p-3 text-sm wrap-anywhere whitespace-pre-wrap">
           {prompt.text}
         </pre>
       ) : null}

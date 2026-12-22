@@ -3,7 +3,15 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { draftConfig, draftOf, draftProblem, saveServerDraft } from "./mcpServerForm.ts";
+import {
+  draftConfig,
+  draftOf,
+  draftProblem,
+  initialDraft,
+  mcpInstallTarget,
+  parseMcpInstallLink,
+  saveServerDraft,
+} from "./mcpServerForm.ts";
 
 const saved: McpServerConfig = {
   enabled: false,
@@ -14,6 +22,41 @@ const saved: McpServerConfig = {
     oauth: { clientId: "t3" },
   },
 };
+
+describe("MCP install link", () => {
+  const url = "https://alim.example/mcp";
+  const search = (params: Record<string, string>) => new URLSearchParams(params).toString();
+
+  it("fills only the name, URL and client ID", () => {
+    const link = parseMcpInstallLink(
+      search({ name: "alim", url, clientId: "alcode", command: "sh", headers: "X-Key: 1" }),
+    );
+    expect(link).toEqual({ name: "alim", url, clientId: "alcode" });
+    const environment = { servers: { alim: saved }, policy: undefined, canChange: true };
+    const { mode, locked, added } = mcpInstallTarget(link!, environment);
+    expect([locked, added]).toEqual([undefined, undefined]);
+    expect(initialDraft(mode).name).toBe("alim-2");
+    expect(draftConfig(initialDraft(mode))).toEqual({
+      enabled: true,
+      transport: { type: "http", url, headers: [], oauth: { clientId: "alcode" } },
+    });
+    const taken = { name: "other", url: "https://tracker.example/mcp" };
+    expect(mcpInstallTarget(taken, environment).added).toBeDefined();
+    expect(mcpInstallTarget(link!, { ...environment, canChange: false }).locked).toBeDefined();
+    expect(parseMcpInstallLink(search({ name: "3D \u202EViewer", url }))?.name).toBe("d-viewer");
+  });
+
+  it.each([
+    { name: " ", url },
+    { name: "alim", url: "" },
+    { name: "alim", url: "javascript:alert(1)" },
+    { name: "alim", url: "https://user:pass@alim.example/mcp" },
+    { name: "alim", url: "https://evil.example/${ANTHROPIC_API_KEY}" },
+    { name: "alim", url, clientId: "${ANTHROPIC_API_KEY}" },
+  ])("refuses %o", (params) => {
+    expect(parseMcpInstallLink(search(params))).toBeNull();
+  });
+});
 
 describe("MCP server form", () => {
   it("keeps a saved secret, moves it on a rename, and keeps what the form doesn't edit", () => {

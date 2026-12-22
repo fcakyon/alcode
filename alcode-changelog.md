@@ -19,6 +19,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 - build: Archive Nitro iOS on manual nightly runs. Upload to TestFlight only when requested and choose the next build number from App Store Connect ([`516b56b3685`](https://github.com/fcakyon/alcode/commit/516b56b3685)).
 - feat: Brand the apps as AlCode and sign and notarize macOS nightlies with `com.akyonlabs.alcode` as the shared macOS, iOS and Android app ID ([`8f94cf02d97`](https://github.com/fcakyon/alcode/commit/8f94cf02d97)).
 - feat: Dispatch-only nightly builds splitting Linux x64 CLI and Windows x64 Desktop + CLI onto public GitHub Actions (`ubuntu-latest`) and macOS arm64 Desktop + CLI onto OpenShip Actions (`m5max`), `fcakyon/alcode` update feeds, and a macOS `.zip` update swap for existing ad hoc installs in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/alcode/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/alcode/commit/aa3e7435e4)).
+- fix: Show the navy AlCode mark on the loading screen of every channel, inlined in [`index.html`](./apps/web/index.html) in place of the channel's touch icon.
 - docs: Remove the root `CLAUDE.md` shim.
 - test: Keep the default Akyon relay out of browser tests that mount the app without the Connect sign-in provider.
 - test: Move the old directory aside before renaming its replacement into place so the directory-watcher fixture works on Windows. [Upstream #52149](https://github.com/pingdotgg/t3code/pull/52149) renames the replacement over the existing directory.
@@ -52,6 +53,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 ## Usage, MCP & other providers
 
+- feat: Add MCP servers from a `t3code://mcp/install` or `https://alcode.akyonlabs.com/mcp/install` link on web, desktop and both mobile clients. The link opens [Settings → Tools](./docs/user/tools.md#add-a-server-from-a-link) with the name, URL and optional client ID filled in, and saves nothing until the user presses **Add server**.
 - fix: Keep [usage events and agent feedback](./docs/user/telemetry.md) local unless the operator configures both an analytics host and key.
 - fix: Keep usage notices in English on the server so missing provider limits cannot interrupt orchestration, config subscriptions or `t3 usage limits`. Clients still translate their own notices.
 - feat: Show [Kalan](https://github.com/fcakyon/kalan) browser-session API balances below the existing limits on desktop and both mobile clients, report active `apiCredits` in `t3 usage limits`, pace annual Antigravity benefits on their monthly grant cycle, forward `--refresh` on unscoped limits-only manual refreshes, and expose them in `UsageLimitSources.current`. Show a renewal countdown only when Kalan reports one.

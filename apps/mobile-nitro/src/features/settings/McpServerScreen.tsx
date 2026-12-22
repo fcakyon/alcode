@@ -15,6 +15,7 @@ import { View } from "nitro-ui-renderer";
 import { useEffect, useState } from "react";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { SHEET_CLOSE_MS } from "../../navigation/routePresentations.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { formatQueryError } from "../../state/forge.ts";
 import { serverEnvironment } from "../../state/server.ts";
@@ -42,9 +43,6 @@ const useServerNames = (editor: Editor) =>
   Object.keys(
     useAtomValue(serverEnvironment.settingsValueAtom(editor.environmentId))?.mcpServers ?? {},
   );
-
-// UIKit can't present the sign-in sheet while this one slides away.
-const SHEET_CLOSE_MS = 600;
 
 /** apps/mobile's McpServerSheet: adds, edits or imports one of an environment's MCP servers. */
 export function McpServerScreen() {
@@ -173,6 +171,8 @@ function McpServerForm({ editor }: { readonly editor: Editor }) {
               label={m(msg("URL"))}
               defaultValue={draft.url}
               verbatim
+              // Wraps, so a long hostname can't hide the domain it ends in.
+              multiline={mode.kind === "add" && mode.install !== undefined}
               disabled={saving}
               placeholder="https://"
               onChange={(url) => update({ url })}

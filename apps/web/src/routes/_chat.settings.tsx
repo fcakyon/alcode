@@ -219,6 +219,8 @@ function SettingsRouteLayout() {
             checkout: next.checkout,
           }),
           hash: "",
+          // An install link still waiting for a connected environment follows the user to it.
+          state: true,
           resetScroll: false,
         });
       }}
