@@ -1,4 +1,5 @@
 import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
 import {
   type LinkedPrompt,
   promptLinkAppPath,
@@ -13,7 +14,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import type { MessageResolver } from "../../i18n/messages";
 
-import { DESKTOP_DOWNLOAD_URL } from "~/branding";
+import { IOS_APP_URL } from "~/branding";
+import { browserClientOs } from "~/connection/clientMetadata";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { isHostedStaticApp } from "~/hostedPairing";
 import { useEnvironments } from "~/state/environments";
@@ -148,7 +150,8 @@ function HostedPromptLinkLanding({
   const summary = summarize(appPath, m, locale);
   const [remember, setRemember] = useState(false);
   const deepLink = promptLinkDeepLink(appPath);
-  const onPhone = /android|iphone|ipad/i.test(navigator.userAgent);
+  const os = browserClientOs(navigator);
+  const onPhone = os === "iOS" || os === "Android";
   const autoOpenedRef = useRef(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- redirects window.location to the app deep link once when the user chose to always open in the app
@@ -203,7 +206,10 @@ function HostedPromptLinkLanding({
             <T>Continue here</T>
           </Button>
         ) : null}
-        <Button variant="ghost" render={<a href={DESKTOP_DOWNLOAD_URL} />}>
+        <Button
+          variant="ghost"
+          render={<a href={os === "iOS" ? IOS_APP_URL : CLI_RELEASES_PAGE_URL} />}
+        >
           <T>Get AlCode</T>
         </Button>
       </div>
