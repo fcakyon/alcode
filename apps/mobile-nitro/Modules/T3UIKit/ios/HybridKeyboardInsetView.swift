@@ -17,6 +17,22 @@ final class HybridKeyboardInsetView: HybridKeyboardInsetViewSpec {
   var contentRise: Double = 0 {
     didSet { view.contentRise = CGFloat(contentRise) }
   }
+
+  func appendChild(child: any HybridViewSpec) throws {
+    view.insertManagedChild(child.view)
+    child.parentReference = self
+  }
+
+  func insertBefore(child: any HybridViewSpec, beforeChild: any HybridViewSpec) throws {
+    if child === beforeChild { return }
+    view.insertManagedChild(child.view, below: beforeChild.view)
+    child.parentReference = self
+  }
+
+  func removeChild(child: any HybridViewSpec) throws {
+    view.removeManagedChild(child.view)
+    child.parentReference = nil
+  }
 }
 
 /// Follows `keyboardLayoutGuide` through a hidden tracker view. UIKit lays the tracker out inside the
@@ -24,6 +40,8 @@ final class HybridKeyboardInsetView: HybridKeyboardInsetViewSpec {
 /// `layoutSubviews` changes moves with the keyboard.
 final class KeyboardInsetHostView: UIView {
   private let tracker = UIView()
+  /// The renderer's children in its order. UIKit may add views of its own beside them.
+  private var managedChildren: [UIView] = []
   private var appliedInset: CGFloat = 0
   private var appliedIndicatorInset: CGFloat = 0
   private weak var insetScrollView: UIScrollView?
@@ -52,6 +70,35 @@ final class KeyboardInsetHostView: UIView {
 
   var contentRise: CGFloat = 0 {
     didSet { if contentRise != oldValue { setNeedsLayout() } }
+  }
+
+  func insertManagedChild(_ child: UIView, below sibling: UIView? = nil) {
+    managedChildren.removeAll { $0 === child }
+    if let sibling, sibling.superview === self {
+      insertSubview(child, belowSubview: sibling)
+      let index = managedChildren.firstIndex { $0 === sibling } ?? managedChildren.endIndex
+      managedChildren.insert(child, at: index)
+    } else {
+      addSubview(child)
+      managedChildren.append(child)
+    }
+    setNeedsLayout()
+  }
+
+  func removeManagedChild(_ child: UIView) {
+    if child.superview === self {
+      child.removeFromSuperview()
+    } else {
+      managedChildren.removeAll { $0 === child }
+    }
+  }
+
+  // Every way a child leaves (removeChild or reparenting to another view) passes here.
+  override func willRemoveSubview(_ subview: UIView) {
+    super.willRemoveSubview(subview)
+    guard let index = managedChildren.firstIndex(where: { $0 === subview }) else { return }
+    managedChildren.remove(at: index)
+    setNeedsLayout()
   }
 
   override init(frame: CGRect) {
@@ -112,7 +159,7 @@ final class KeyboardInsetHostView: UIView {
     lastBottomSafeArea = safeAreaInsets.bottom
     // The children already sit above the home indicator, so only the keyboard beyond it counts.
     let overlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
-    let children = subviews.filter { $0 !== tracker && $0 !== scrollToEnd }
+    let children = managedChildren
     let composer = children.last
     let targetTransform = CGAffineTransform(
       translationX: 0, y: railDrop(of: composer, overlap: overlap) - overlap)
