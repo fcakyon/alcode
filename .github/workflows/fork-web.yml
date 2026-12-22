@@ -30,7 +30,7 @@ jobs:
       - name: Build the hosted client
         env:
           VITE_HOSTED_APP_CHANNEL: nightly
-          VITE_HOSTED_APP_URL: https://t3.akyonlabs.com
+          VITE_HOSTED_APP_URL: https://alcode.akyonlabs.com
           VITE_RELEASE_CHANNEL: nightly
           T3CODE_WEB_SOURCEMAP: "0"
         run: |
@@ -46,5 +46,7 @@ jobs:
       - name: Verify the hosted application and Apple association
         working-directory: apps/web
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-all-errors https://t3.akyonlabs.com/.well-known/apple-app-site-association | cmp - dist/.well-known/apple-app-site-association
-          curl --fail --silent --show-error --retry 5 --retry-all-errors -H 'Sec-Fetch-Mode: navigate' https://t3.akyonlabs.com/connect | cmp - dist/index.html
+          for host in alcode.akyonlabs.com t3.akyonlabs.com; do
+            curl --fail --silent --show-error --retry 5 --retry-all-errors "https://$host/.well-known/apple-app-site-association" | cmp - dist/.well-known/apple-app-site-association
+            curl --fail --silent --show-error --retry 5 --retry-all-errors -H 'Sec-Fetch-Mode: navigate' "https://$host/connect" | cmp - dist/index.html
+          done

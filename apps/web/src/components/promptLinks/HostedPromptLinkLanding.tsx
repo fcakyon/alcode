@@ -110,7 +110,7 @@ export function useHostedPromptLinkLanding(enabled: boolean): ReactNode | null {
   const [continued, setContinued] = useState(false);
   const appPath =
     enabled && isHostedStaticApp()
-      ? promptLinkAppPath(new URL(href, window.location.origin).href, window.location.origin)
+      ? promptLinkAppPath(new URL(href, window.location.origin).href, [window.location.origin])
       : null;
   // Continue here holds until the link leaves the URL: the /threads/ redirect re-encodes it.
   if (appPath === null && continued) setContinued(false);

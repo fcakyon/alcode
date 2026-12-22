@@ -4,7 +4,7 @@ import { parseAppLink } from "./appLinks.ts";
 import { notificationLinkFromBody } from "./notificationLinks.ts";
 
 describe("parseAppLink", () => {
-  it("maps apps/mobile paths across t3nitro, t3code, and https://t3.akyonlabs.com", () => {
+  it("maps apps/mobile paths across t3nitro, t3code, and https://alcode.akyonlabs.com", () => {
     expect(parseAppLink("t3nitro://threads/env%201/thread-1")).toEqual({
       kind: "thread",
       environmentId: "env 1",
@@ -25,7 +25,10 @@ describe("parseAppLink", () => {
       environmentId: "env-1",
       threadId: "thread-2",
     });
-    expect(parseAppLink("https://t3.akyonlabs.com/threads/env-1/thread-2")).toEqual({
+    expect(parseAppLink("https://t3.akyonlabs.com/threads/env-1/thread-2")).toEqual(
+      parseAppLink("/threads/env-1/thread-2"),
+    );
+    expect(parseAppLink("https://alcode.akyonlabs.com/threads/env-1/thread-2")).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-2",
@@ -78,7 +81,7 @@ describe("parseAppLink", () => {
   });
 
   it("parses workflow runs and all thread sub-routes", () => {
-    expect(parseAppLink("https://t3.akyonlabs.com/workflows/env-1/run-9")).toEqual({
+    expect(parseAppLink("https://alcode.akyonlabs.com/workflows/env-1/run-9")).toEqual({
       kind: "workflow-run",
       environmentId: "env-1",
       runId: "run-9",
@@ -95,7 +98,7 @@ describe("parseAppLink", () => {
       path: "src/app main.ts",
     });
     expect(
-      parseAppLink("https://t3.akyonlabs.com/threads/env-1/thread-1/browser?tabId=tab-2"),
+      parseAppLink("https://alcode.akyonlabs.com/threads/env-1/thread-1/browser?tabId=tab-2"),
     ).toEqual({
       kind: "thread-browser",
       environmentId: "env-1",
@@ -142,7 +145,7 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "Language" },
     });
-    expect(parseAppLink("https://t3.akyonlabs.com/settings/diagnostics")).toEqual({
+    expect(parseAppLink("https://alcode.akyonlabs.com/settings/diagnostics")).toEqual({
       kind: "settings",
       screen: { name: "Diagnostics" },
     });
@@ -159,7 +162,7 @@ describe("parseAppLink", () => {
   it("extracts prompt-prefill query params for /new and /threads/:env/:id", () => {
     expect(
       parseAppLink(
-        "https://t3.akyonlabs.com/new?prompt=Fix+the+bug&repo=pingdotgg/t3code&provider=codex&model=gpt-5",
+        "https://alcode.akyonlabs.com/new?prompt=Fix+the+bug&repo=pingdotgg/t3code&provider=codex&model=gpt-5",
       ),
     ).toEqual({
       kind: "new-chat",
@@ -183,7 +186,9 @@ describe("parseAppLink", () => {
   });
 
   it("ignores parameters in a URL fragment", () => {
-    expect(parseAppLink("https://t3.akyonlabs.com/new#prompt=foo")).toEqual({ kind: "new-chat" });
+    expect(parseAppLink("https://alcode.akyonlabs.com/new#prompt=foo")).toEqual({
+      kind: "new-chat",
+    });
     expect(parseAppLink("t3nitro://connections/new#pairingUrl=https://evil.example/pair")).toEqual({
       kind: "settings",
       screen: { name: "AddEnvironment" },
@@ -198,8 +203,8 @@ describe("parseAppLink", () => {
   });
 
   it("ignores unknown hosts, launcher URLs, and invalid paths", () => {
-    expect(parseAppLink("https://t3.akyonlabs.com?from=email")).toEqual({ kind: "chats" });
-    expect(parseAppLink("https://t3.akyonlabs.com.example.com/threads/env/thread")).toBeNull();
+    expect(parseAppLink("https://alcode.akyonlabs.com?from=email")).toEqual({ kind: "chats" });
+    expect(parseAppLink("https://alcode.akyonlabs.com.example.com/threads/env/thread")).toBeNull();
     expect(parseAppLink("https://app.t3.codes/threads/env/thread")).toBeNull();
     expect(parseAppLink("https://example.com/threads/env/thread")).toBeNull();
     expect(parseAppLink("t3code://expo-development-client/?url=http://localhost:8081")).toBeNull();
@@ -218,12 +223,12 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "ServerSettings", page: "threads" },
     });
-    expect(parseAppLink("https://t3.akyonlabs.com/settings/voice/advanced")).toEqual({
+    expect(parseAppLink("https://alcode.akyonlabs.com/settings/voice/advanced")).toEqual({
       kind: "settings",
       screen: { name: "VoiceAdvanced" },
     });
     expect(parseAppLink("t3code://new/project")).toEqual({ kind: "new-chat" });
-    expect(parseAppLink("https://t3.akyonlabs.com/new/project?prompt=Start+app")).toEqual({
+    expect(parseAppLink("https://alcode.akyonlabs.com/new/project?prompt=Start+app")).toEqual({
       kind: "new-chat",
       promptSearch: "prompt=Start+app",
     });

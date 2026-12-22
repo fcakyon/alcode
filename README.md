@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/fcakyon/alcode/releases"><strong>Download for macOS and Windows</strong></a> ·
   <a href="https://testflight.apple.com/join/RPrt86Cp">iOS TestFlight</a> ·
-  <a href="https://t3.akyonlabs.com/">Web</a> ·
+  <a href="https://alcode.akyonlabs.com/">Web</a> ·
   <a href="./docs/README.md">Docs</a>
 </p>
 
@@ -66,7 +66,7 @@ Open the [latest AlCode nightly](https://github.com/fcakyon/alcode/releases) and
 
 ### iPhone and iPad
 
-[Join the AlCode beta on TestFlight](https://testflight.apple.com/join/RPrt86Cp), then [connect to your computer](./docs/user/remote-access.md). You can also use [AlCode on the web](https://t3.akyonlabs.com/).
+[Join the AlCode beta on TestFlight](https://testflight.apple.com/join/RPrt86Cp), then [connect to your computer](./docs/user/remote-access.md). You can also use [AlCode on the web](https://alcode.akyonlabs.com/).
 
 ### Command line
 

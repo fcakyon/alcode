@@ -319,7 +319,9 @@ describe("hosted thread links", () => {
   it("escapes every id character a sentence or path could claim, and reads it back", () => {
     const thread = ref("env.1", "thread:delegated/mcp%3A1.");
     const link = hostedThreadLink(thread);
-    expect(link).toBe("https://t3.akyonlabs.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");
+    expect(link).toBe(
+      "https://alcode.akyonlabs.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",
+    );
     expect(parseThreadLinkHref(link)).toEqual({ ...thread, hosted: true });
     expect(hostedThreadLink(thread, "https://preview.t3.codes/")).toMatch(
       /^https:\/\/preview\.t3\.codes\/threads\//,
@@ -327,7 +329,7 @@ describe("hosted thread links", () => {
 
     const literal = ref("local", "task%3A1");
     const literalUrl = hostedThreadLink(literal);
-    expect(literalUrl).toBe("https://t3.akyonlabs.com/threads/local/task%253A1");
+    expect(literalUrl).toBe("https://alcode.akyonlabs.com/threads/local/task%253A1");
     expect(threadLinkCandidates(parseThreadLinkHref(literalUrl)!, local)).toEqual([literal]);
     expect(threadLinkRefs(literalUrl, local)).toEqual([literal]);
     expect(relabelThreadLinks(literalUrl, local, titlesIn({ local: { "task:1": "Other" } }))).toBe(
@@ -343,21 +345,29 @@ describe("hosted thread links", () => {
   });
 
   it("reads only a bare thread path on the hosted app", () => {
-    expect(parseThreadLinkHref("https://t3.akyonlabs.com/threads/env-1/thread-1")).toEqual({
+    expect(parseThreadLinkHref("https://alcode.akyonlabs.com/threads/env-1/thread-1")).toEqual({
       ...ref("env-1", "thread-1"),
       hosted: true,
     });
-    expect(parseThreadLinkHref("https://t3.akyonlabs.com/threads/env.1/task.foo")).toEqual({
+    // Shared before the hosted app moved to alcode.akyonlabs.com.
+    const oldLink = "https://t3.akyonlabs.com/threads/env-1/thread-1";
+    expect(parseThreadLinkHref(oldLink)).toEqual({ ...ref("env-1", "thread-1"), hosted: true });
+    expect(threadLinkRefs(`See ${oldLink}.`, EnvironmentId.make("local"))).toEqual([
+      ref("env-1", "thread-1"),
+    ]);
+    expect(parseThreadLinkHref("https://alcode.akyonlabs.com/threads/env.1/task.foo")).toEqual({
       ...ref("env.1", "task.foo"),
       hosted: true,
     });
-    expect(parseThreadLinkHref("https://t3.akyonlabs.com/threads/local/task.")).toBeNull();
+    expect(parseThreadLinkHref("https://alcode.akyonlabs.com/threads/local/task.")).toBeNull();
     expect(
-      parseThreadLinkHref("https://t3.akyonlabs.com/threads/env-1/thread-1?prompt=go"),
+      parseThreadLinkHref("https://alcode.akyonlabs.com/threads/env-1/thread-1?prompt=go"),
     ).toBeNull();
-    expect(parseThreadLinkHref("https://t3.akyonlabs.com/threads/env-1/thread-1/extra")).toBeNull();
-    expect(parseThreadLinkHref("https://t3.akyonlabs.com/threads/env-1")).toBeNull();
-    expect(parseThreadLinkHref("https://t3.akyonlabs.com/env-1/thread-1")).toBeNull();
+    expect(
+      parseThreadLinkHref("https://alcode.akyonlabs.com/threads/env-1/thread-1/extra"),
+    ).toBeNull();
+    expect(parseThreadLinkHref("https://alcode.akyonlabs.com/threads/env-1")).toBeNull();
+    expect(parseThreadLinkHref("https://alcode.akyonlabs.com/env-1/thread-1")).toBeNull();
     expect(parseThreadLinkHref("https://evil.test/threads/env-1/thread-1")).toBeNull();
   });
 
@@ -366,23 +376,23 @@ describe("hosted thread links", () => {
     expect(
       relabelThreadLinks(
         [
-          "See https://t3.akyonlabs.com/threads/there/t1.",
-          "See https://t3.akyonlabs.com/threads/local/task.foo.",
-          "Did you check https://t3.akyonlabs.com/threads/there/t1?",
-          "(https://t3.akyonlabs.com/threads/there/t1?)",
-          "https://t3.akyonlabs.com/threads/there/t1?.x",
-          "[old](https://t3.akyonlabs.com/threads/there/t1)",
-          "<https://t3.akyonlabs.com/threads/there/t1>",
-          "`https://t3.akyonlabs.com/threads/there/t1`",
-          "https://t3.akyonlabs.com/threads/there/t1?prompt=go",
-          "https://t3.akyonlabs.com/threads/local/task.foo?prompt=go",
-          "https://t3.akyonlabs.com/threads/local/task.foo/extra",
-          "https://t3.akyonlabs.com/threads/local/mcp:launch:1234",
-          "https://t3.akyonlabs.com/threads/there/t1+extra https://t3.akyonlabs.com/threads/there/t1&a=1",
-          "https://t3.akyonlabs.com/threads/there/t1;v=2 https://t3.akyonlabs.com/threads/there/t1!v2",
-          "[https://t3.akyonlabs.com/threads/there/t1] https://t3.akyonlabs.com/threads/there/t1。",
-          'https://t3.akyonlabs.com/threads/there/t1&amp; https://t3.akyonlabs.com/threads/there/t1<a title="https://t3.akyonlabs.com/threads/there/t1">x</a>',
-          "“https://t3.akyonlabs.com/threads/there/t1” https://t3.akyonlabs.com/threads/there/t1’s https://t3.akyonlabs.com/threads/there/t1… https://t3.akyonlabs.com/threads/there/t1🎉",
+          "See https://alcode.akyonlabs.com/threads/there/t1.",
+          "See https://alcode.akyonlabs.com/threads/local/task.foo.",
+          "Did you check https://alcode.akyonlabs.com/threads/there/t1?",
+          "(https://alcode.akyonlabs.com/threads/there/t1?)",
+          "https://alcode.akyonlabs.com/threads/there/t1?.x",
+          "[old](https://alcode.akyonlabs.com/threads/there/t1)",
+          "<https://alcode.akyonlabs.com/threads/there/t1>",
+          "`https://alcode.akyonlabs.com/threads/there/t1`",
+          "https://alcode.akyonlabs.com/threads/there/t1?prompt=go",
+          "https://alcode.akyonlabs.com/threads/local/task.foo?prompt=go",
+          "https://alcode.akyonlabs.com/threads/local/task.foo/extra",
+          "https://alcode.akyonlabs.com/threads/local/mcp:launch:1234",
+          "https://alcode.akyonlabs.com/threads/there/t1+extra https://alcode.akyonlabs.com/threads/there/t1&a=1",
+          "https://alcode.akyonlabs.com/threads/there/t1;v=2 https://alcode.akyonlabs.com/threads/there/t1!v2",
+          "[https://alcode.akyonlabs.com/threads/there/t1] https://alcode.akyonlabs.com/threads/there/t1。",
+          'https://alcode.akyonlabs.com/threads/there/t1&amp; https://alcode.akyonlabs.com/threads/there/t1<a title="https://alcode.akyonlabs.com/threads/there/t1">x</a>',
+          "“https://alcode.akyonlabs.com/threads/there/t1” https://alcode.akyonlabs.com/threads/there/t1’s https://alcode.akyonlabs.com/threads/there/t1… https://alcode.akyonlabs.com/threads/there/t1🎉",
         ].join("\n"),
         local,
         title,
@@ -393,35 +403,35 @@ describe("hosted thread links", () => {
         "See [Dotted](t3-thread://v2/local/task.foo).",
         "Did you check [There](t3-thread://v2/there/t1)?",
         "([There](t3-thread://v2/there/t1)?)",
-        "https://t3.akyonlabs.com/threads/there/t1?.x",
+        "https://alcode.akyonlabs.com/threads/there/t1?.x",
         "[There](t3-thread://v2/there/t1)",
         "[There](t3-thread://v2/there/t1)",
-        "`https://t3.akyonlabs.com/threads/there/t1`",
-        "https://t3.akyonlabs.com/threads/there/t1?prompt=go",
-        "https://t3.akyonlabs.com/threads/local/task.foo?prompt=go",
-        "https://t3.akyonlabs.com/threads/local/task.foo/extra",
-        "https://t3.akyonlabs.com/threads/local/mcp:launch:1234",
-        "https://t3.akyonlabs.com/threads/there/t1+extra https://t3.akyonlabs.com/threads/there/t1&a=1",
-        "https://t3.akyonlabs.com/threads/there/t1;v=2 https://t3.akyonlabs.com/threads/there/t1!v2",
+        "`https://alcode.akyonlabs.com/threads/there/t1`",
+        "https://alcode.akyonlabs.com/threads/there/t1?prompt=go",
+        "https://alcode.akyonlabs.com/threads/local/task.foo?prompt=go",
+        "https://alcode.akyonlabs.com/threads/local/task.foo/extra",
+        "https://alcode.akyonlabs.com/threads/local/mcp:launch:1234",
+        "https://alcode.akyonlabs.com/threads/there/t1+extra https://alcode.akyonlabs.com/threads/there/t1&a=1",
+        "https://alcode.akyonlabs.com/threads/there/t1;v=2 https://alcode.akyonlabs.com/threads/there/t1!v2",
         "[[There](t3-thread://v2/there/t1)] [There](t3-thread://v2/there/t1)。",
-        '[There](t3-thread://v2/there/t1)&amp; [There](t3-thread://v2/there/t1)<a title="https://t3.akyonlabs.com/threads/there/t1">x</a>',
+        '[There](t3-thread://v2/there/t1)&amp; [There](t3-thread://v2/there/t1)<a title="https://alcode.akyonlabs.com/threads/there/t1">x</a>',
         "“[There](t3-thread://v2/there/t1)” [There](t3-thread://v2/there/t1)’s [There](t3-thread://v2/there/t1)… [There](t3-thread://v2/there/t1)🎉",
       ].join("\n"),
     );
     expect(
-      relabelThreadLinks("https://t3.akyonlabs.com/threads/there/t1", local, () => undefined),
+      relabelThreadLinks("https://alcode.akyonlabs.com/threads/there/t1", local, () => undefined),
     ).toBe("Thread on another machine");
-    expect(threadLinkRefs("Open https://t3.akyonlabs.com/threads/there/t%3A1", local)).toEqual([
+    expect(threadLinkRefs("Open https://alcode.akyonlabs.com/threads/there/t%3A1", local)).toEqual([
       ref("there", "t:1"),
     ]);
-    expect(threadLinkRefs("https://t3.akyonlabs.com/threads/local/task.foo", local)).toEqual([
+    expect(threadLinkRefs("https://alcode.akyonlabs.com/threads/local/task.foo", local)).toEqual([
       ref("local", "task.foo"),
     ]);
-    expect(threadLinkRefs("|a|\n|-|\n|https://t3.akyonlabs.com/threads/local/t1|", local)).toEqual([
-      ref("local", "t1"),
-    ]);
     expect(
-      threadLinkRefs("https://t3.akyonlabs.com/threads/local/task.foo?prompt=go", local),
+      threadLinkRefs("|a|\n|-|\n|https://alcode.akyonlabs.com/threads/local/t1|", local),
+    ).toEqual([ref("local", "t1")]);
+    expect(
+      threadLinkRefs("https://alcode.akyonlabs.com/threads/local/task.foo?prompt=go", local),
     ).toEqual([]);
   });
 });

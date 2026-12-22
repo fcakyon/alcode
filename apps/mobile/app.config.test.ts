@@ -1,4 +1,4 @@
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { HOSTED_APP_URLS } from "@t3tools/shared/connectAuth";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
@@ -36,13 +36,13 @@ it.each([
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
   expect(config.updates?.enabled).toBe(false);
-  const host = new URL(DEFAULT_HOSTED_APP_URL).host;
-  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);
+  const hosts = HOSTED_APP_URLS.map((url) => new URL(url).host);
+  expect(config.ios?.associatedDomains).toEqual(hosts.map((host) => `applinks:${host}`));
   expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(
     `${config.ios?.appleTeamId}.${identifier}`,
   );
-  expect(config.android?.intentFilters?.[0]?.data).toEqual([
-    { scheme: "https", host, pathPrefix: "/threads/" },
-  ]);
+  expect(config.android?.intentFilters?.[0]?.data).toEqual(
+    hosts.map((host) => ({ scheme: "https", host, pathPrefix: "/threads/" })),
+  );
   expect(JSON.stringify(assetLinks)).not.toContain("com.t3tools.t3code");
 });

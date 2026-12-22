@@ -160,19 +160,20 @@ describe("link round trips", () => {
   it("maps app scheme and hosted links to in-app paths, and nothing else", () => {
     expect(promptLinkAppPath("t3code://new?prompt=hi")).toBe("/new?prompt=hi");
     expect(promptLinkAppPath("t3code-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/env-1/thread-1?prompt=go")).toBe(
+    expect(promptLinkAppPath("https://alcode.akyonlabs.com/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/threads/env-1/thread-1")).toBe(
+    expect(promptLinkAppPath("https://t3.akyonlabs.com/new?prompt=hi")).toBe("/new?prompt=hi");
+    expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1/thread-1")).toBe(
       "/env-1/thread-1",
     );
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/threads/env-1/thread-1?prompt=go")).toBe(
+    expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
     // The web app's own thread route, reloaded, is no link.
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/env-1/thread-1")).toBeNull();
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/threads/env-1")).toBeNull();
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/settings/general")).toBeNull();
+    expect(promptLinkAppPath("https://alcode.akyonlabs.com/env-1/thread-1")).toBeNull();
+    expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1")).toBeNull();
+    expect(promptLinkAppPath("https://alcode.akyonlabs.com/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
   });
@@ -181,8 +182,10 @@ describe("link round trips", () => {
     const canParse = URL.canParse;
     Reflect.deleteProperty(URL, "canParse");
     try {
-      expect(promptLinkAppPath("https://t3.akyonlabs.com/new?prompt=hi")).toBe("/new?prompt=hi");
-      expect(promptLinkAppPath("https://t3.akyonlabs.com/")).toBeNull();
+      expect(promptLinkAppPath("https://alcode.akyonlabs.com/new?prompt=hi")).toBe(
+        "/new?prompt=hi",
+      );
+      expect(promptLinkAppPath("https://alcode.akyonlabs.com/")).toBeNull();
       expect(promptLinkAppPath("not a url")).toBeNull();
     } finally {
       URL.canParse = canParse;

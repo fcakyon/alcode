@@ -190,7 +190,7 @@ describe("McpAppFrame", () => {
   });
 
   it("opens a same-environment thread link in AlCode instead of a browser tab", async () => {
-    const target = "https://t3.akyonlabs.com/threads/environment/other-thread";
+    const target = "https://alcode.akyonlabs.com/threads/environment/other-thread";
     setup(
       injectMcpAppDocumentBootstrap(
         `<script>

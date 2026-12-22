@@ -21,7 +21,7 @@ Native modules in `Modules/`:
   JavaScript listens so a cold-start link or tap still lands). The relay uses the bundle id this app
   registers as the APNs topic, so pushes need the Push Notifications capability on the
   `com.akyonlabs.alcode` App IDs and a relay APNs key from the same team. Thread links use the Apple association file at
-  `https://t3.akyonlabs.com/.well-known/apple-app-site-association`.
+  `https://alcode.akyonlabs.com/.well-known/apple-app-site-association`.
   `src/connection/cache.ts` keeps client-runtime's shell, thread and server-config records as files
   under `Library/Caches` (the RN app keeps them in SQLite), so a thread opened after a relaunch
   paints from its cached snapshot during the push. Android stubs the files as empty.

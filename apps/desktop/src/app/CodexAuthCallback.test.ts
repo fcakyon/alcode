@@ -78,7 +78,7 @@ describe("desktop Codex callback helper", () => {
     const input = {
       authorizationUrl,
       returnUrl:
-        "https://t3.akyonlabs.com/settings/providers?environmentId=remote-one&instanceId=work",
+        "https://alcode.akyonlabs.com/settings/providers?environmentId=remote-one&instanceId=work",
       environmentId: EnvironmentId.make("remote-one"),
       instanceId: ProviderInstanceId.make("work"),
       flowId: "flow-one",

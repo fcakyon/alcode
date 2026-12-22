@@ -104,7 +104,8 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
-const HOSTED_APP_HOST = "t3.akyonlabs.com";
+// The second host opens links shared before the AlCode rename.
+const HOSTED_APP_HOSTS = ["alcode.akyonlabs.com", "t3.akyonlabs.com"];
 const iosBundleIdentifier = isIosPersonalTeamBuild ? personalTeamBundleIdentifier! : variant.appId;
 
 const dmSansFonts = {
@@ -246,7 +247,7 @@ const config: ExpoConfig = {
     bundleIdentifier: iosBundleIdentifier,
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
     appleTeamId: "UW39F529H5",
-    associatedDomains: [`applinks:${HOSTED_APP_HOST}`],
+    associatedDomains: HOSTED_APP_HOSTS.map((host) => `applinks:${host}`),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
@@ -303,7 +304,11 @@ const config: ExpoConfig = {
       {
         action: "VIEW",
         autoVerify: true,
-        data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
+        data: HOSTED_APP_HOSTS.map((host) => ({
+          scheme: "https",
+          host,
+          pathPrefix: "/threads/",
+        })),
         category: ["BROWSABLE", "DEFAULT"],
       },
     ],
