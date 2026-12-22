@@ -3,7 +3,7 @@ module github.com/fcakyon/alcode/infra/connect/auth
 go 1.27.3
 
 require (
-	github.com/fcakyon/pbauth v0.11.0
+	github.com/fcakyon/pbauth v0.12.0
 	github.com/pocketbase/dbx v1.12.0
 	github.com/pocketbase/pocketbase v0.40.6
 )
