@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The Netcup entry point owns the Node HTTP listener.
+import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
@@ -91,6 +92,8 @@ const start = Effect.gen(function* () {
       : null,
     ...(fcm ? { fcmServiceAccount: Redacted.make(fcm) } : {}),
     managedEndpointBaseDomain: yield* Config.NonEmptyString("TUNNEL_DOMAIN"),
+    // A restart invalidates cached tunnel tokens. Cloudflare supplies them again on first use.
+    managedEndpointConnectorTokenKey: Redacted.make(NodeCrypto.randomBytes(32).toString("base64")),
     managedEndpointNamespace: "akyon",
     managedEndpointCleanupMode: yield* Settings.managedEndpointCleanupModeConfig,
   });

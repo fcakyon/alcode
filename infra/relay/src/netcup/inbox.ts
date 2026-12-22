@@ -18,10 +18,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { CloudMintSigner } from "../auth/CloudMintSigner.ts";
 import { MANAGED_ENDPOINT_KEY_PATTERN } from "../deploymentConfig.ts";
 import * as HookInbox from "../hooks/HookInbox.ts";
 import { deliverHeldHook, RUN_FAILURE_RETRY_MS } from "../hooks/HookInboxObject.ts";
@@ -54,7 +54,7 @@ class InboxClosedError extends Schema.TaggedError<InboxClosedError>()("InboxClos
 
 class HookInboxScheduler extends Context.Service<
   HookInboxScheduler,
-  { readonly run: Effect.Effect<never> }
+  { readonly run: Effect.Effect<never, never, CloudMintSigner | HttpClient.HttpClient> }
 >()("t3code-relay/netcup/inbox/HookInboxScheduler") {}
 
 export type { HookInboxScheduler };
@@ -341,15 +341,11 @@ const make = Effect.gen(function* () {
     }),
   });
 
-  const runScheduler: Effect.Effect<never> = Effect.scoped(
+  const runScheduler = Effect.scoped(
     Effect.gen(function* () {
-      const providedHttpClient = yield* Effect.serviceOption(HttpClient.HttpClient);
+      const mint = yield* CloudMintSigner;
       const deliver = (baseUrl: string, hook: HookInboxStore.HeldHook) =>
-        Option.isSome(providedHttpClient)
-          ? deliverHeldHook(baseUrl, hook).pipe(
-              Effect.provideService(HttpClient.HttpClient, providedHttpClient.value),
-            )
-          : deliverHeldHook(baseUrl, hook).pipe(Effect.provide(FetchHttpClient.layer));
+        deliverHeldHook(mint, baseUrl, hook);
 
       // Registered before FiberSet so active fibers are interrupted before running is cleared.
       yield* Effect.addFinalizer(() =>
@@ -502,7 +498,4 @@ export const layer: Layer.Layer<HookInbox.HookInbox | HookInboxScheduler> = Laye
   make,
 ).pipe(Layer.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)));
 
-export const run: Effect.Effect<never, never, HookInboxScheduler> = Effect.flatMap(
-  HookInboxScheduler,
-  (scheduler) => scheduler.run,
-);
+export const run = Effect.flatMap(HookInboxScheduler, (scheduler) => scheduler.run);

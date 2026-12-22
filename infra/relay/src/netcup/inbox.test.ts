@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { RELAY_HOOK_DELIVERY_HEADER } from "@t3tools/shared/relayJwt";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -10,15 +11,30 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
+import { makeTestHost, TEST_RELAY_ISSUER } from "../../testkit/story/Crypto.ts";
+import * as CloudMintSigner from "../auth/CloudMintSigner.ts";
+import { signDeliveryProof } from "../hooks/deliveryProof.ts";
+import { layerWebcrypto } from "../runtime.ts";
 import * as HookInbox from "../hooks/HookInbox.ts";
 import type { HeldHook } from "../hooks/HookInboxStore.ts";
 import * as Inbox from "./inbox.ts";
+
+const makeMint = () => {
+  const host = makeTestHost();
+  return CloudMintSigner.make({
+    cloudMintPrivateKey: Redacted.make(host.privateKeyPem),
+    cloudMintPublicKey: host.publicKeyPem,
+  }).pipe(Effect.provide(layerWebcrypto));
+};
+const mint = makeMint();
+const runInbox = Inbox.run.pipe(Effect.provideServiceEffect(CloudMintSigner.CloudMintSigner, mint));
 
 const KEY_A = "0123456789abcdef";
 const KEY_B = "fedcba9876543210";
@@ -126,7 +142,7 @@ describe("netcup/inbox", () => {
 
           const inbox = yield* HookInbox.HookInbox;
           const schedulerFiber = yield* Effect.forkScoped(
-            Inbox.run.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
+            runInbox.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
           );
 
           const stuck = yield* makeHook("stuck-1", { rawHookId: "stuck", hookKey: "stuck" });
@@ -179,7 +195,17 @@ describe("netcup/inbox", () => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const hook = yield* makeHook("boot-hook-1");
+        const held = yield* makeHook("boot-hook-1");
+        const claims = {
+          issuer: TEST_RELAY_ISSUER,
+          environmentId: "env-a",
+          deliveryId: held.id,
+          receivedAt: held.receivedAt,
+          hookId: held.rawHookId,
+          jti: "boot-proof",
+        };
+        const proof = yield* signDeliveryProof(yield* makeMint(), claims);
+        const hook = { ...held, headers: { ...held.headers, [RELAY_HOOK_DELIVERY_HEADER]: proof } };
 
         const firstScope = yield* Scope.make();
         const firstContext = yield* Layer.buildWithScope(Inbox.layer, firstScope);
@@ -193,9 +219,9 @@ describe("netcup/inbox", () => {
         yield* fs.writeFileString(path.join(dir, "INVALID.sqlite"), "not-an-inbox");
         yield* fs.makeDirectory(path.join(dir, "nested"));
 
-        const delivered = yield* Queue.unbounded<string>();
+        const delivered = yield* Queue.unbounded<Readonly<Record<string, string>>>();
         const httpClient = HttpClient.make((request) =>
-          Queue.offer(delivered, request.headers["x-t3-relay-delivery-id"] ?? "").pipe(
+          Queue.offer(delivered, request.headers).pipe(
             Effect.andThen(expectResponse(request, 200)),
           ),
         );
@@ -203,13 +229,17 @@ describe("netcup/inbox", () => {
         const secondScope = yield* Scope.make();
         const secondContext = yield* Layer.buildWithScope(Inbox.layer, secondScope);
         const schedulerFiber = yield* Effect.forkScoped(
-          Inbox.run.pipe(
+          runInbox.pipe(
             Effect.provide(secondContext),
             Effect.provideService(HttpClient.HttpClient, httpClient),
           ),
         );
 
-        expect(yield* Queue.take(delivered)).toBe("boot-hook-1");
+        const headers = yield* Queue.take(delivered);
+        expect(headers["x-t3-relay-delivery-id"]).toBe(held.id);
+        expect(headers[RELAY_HOOK_DELIVERY_HEADER]).toBe(
+          yield* signDeliveryProof(yield* mint, claims),
+        );
         yield* Fiber.interrupt(schedulerFiber);
         yield* Scope.close(secondScope, Exit.void);
       }),
@@ -244,7 +274,7 @@ describe("netcup/inbox", () => {
 
           const inbox = yield* HookInbox.HookInbox;
           const schedulerFiber = yield* Effect.forkScoped(
-            Inbox.run.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
+            runInbox.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
           );
 
           expect(
@@ -299,7 +329,7 @@ describe("netcup/inbox", () => {
           );
 
           const schedulerFiber = yield* Effect.forkScoped(
-            Inbox.run.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
+            runInbox.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
           );
 
           expect(
@@ -395,7 +425,7 @@ describe("netcup/inbox", () => {
 
         const inbox = yield* HookInbox.HookInbox;
         const schedulerFiber = yield* Effect.forkScoped(
-          Inbox.run.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
+          runInbox.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
         );
 
         for (let index = 0; index < totalEndpoints; index++) {
