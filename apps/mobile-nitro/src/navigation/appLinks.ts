@@ -1,4 +1,4 @@
-import { HOSTED_APP_URLS } from "@t3tools/shared/connectAuth";
+import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
 import type { SourceControlProviderKind } from "@t3tools/contracts";
 
@@ -194,13 +194,13 @@ export function parseAppLink(href: string): AppLink | null {
   const routeOnly = trimmed.split(/[?#]/)[0] ?? "";
   if (IGNORED_LIFECYCLE_LINK.test(routeOnly)) return null;
 
-  const route = routeOnly.toLowerCase();
-  const hostedUrl = HOSTED_APP_URLS.find((url) => route === url || route.startsWith(`${url}/`));
   let rest: string;
   if (APP_SCHEME.test(trimmed)) {
     rest = trimmed.replace(APP_SCHEME, "");
-  } else if (hostedUrl !== undefined) {
-    rest = trimmed.slice(hostedUrl.length).replace(/^\//, "");
+  } else if (routeOnly.toLowerCase() === DEFAULT_HOSTED_APP_URL) {
+    return { kind: "chats" };
+  } else if (routeOnly.toLowerCase().startsWith(DEFAULT_HOSTED_APP_URL + "/")) {
+    rest = trimmed.slice(DEFAULT_HOSTED_APP_URL.length + 1);
   } else if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     rest = trimmed.slice(1);
   } else {

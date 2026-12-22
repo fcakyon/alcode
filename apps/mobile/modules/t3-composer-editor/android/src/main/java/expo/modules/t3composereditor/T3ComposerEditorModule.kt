@@ -11,8 +11,7 @@ import org.json.JSONArray
 internal object T3ComposerClipboard {
   // Pasted thread links become chips in JS; packages/shared/src/threadLinks.ts parses them.
   fun hasThreadLink(text: String): Boolean =
-    text.contains("t3-thread://v2/") || text.contains("https://alcode.akyonlabs.com/threads/") ||
-      text.contains("https://t3.akyonlabs.com/threads/")
+    text.contains("t3-thread://v2/") || text.contains("https://alcode.akyonlabs.com/threads/")
 
   // Clipboard bridges can echo our text back without its HTML context metadata.
   private var copiedContext: Pair<String, String>? = null

@@ -349,12 +349,6 @@ describe("hosted thread links", () => {
       ...ref("env-1", "thread-1"),
       hosted: true,
     });
-    // Shared before the hosted app moved to alcode.akyonlabs.com.
-    const oldLink = "https://t3.akyonlabs.com/threads/env-1/thread-1";
-    expect(parseThreadLinkHref(oldLink)).toEqual({ ...ref("env-1", "thread-1"), hosted: true });
-    expect(threadLinkRefs(`See ${oldLink}.`, EnvironmentId.make("local"))).toEqual([
-      ref("env-1", "thread-1"),
-    ]);
     expect(parseThreadLinkHref("https://alcode.akyonlabs.com/threads/env.1/task.foo")).toEqual({
       ...ref("env.1", "task.foo"),
       hosted: true,

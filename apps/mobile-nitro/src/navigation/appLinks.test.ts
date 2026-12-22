@@ -25,9 +25,6 @@ describe("parseAppLink", () => {
       environmentId: "env-1",
       threadId: "thread-2",
     });
-    expect(parseAppLink("https://t3.akyonlabs.com/threads/env-1/thread-2")).toEqual(
-      parseAppLink("/threads/env-1/thread-2"),
-    );
     expect(parseAppLink("https://alcode.akyonlabs.com/threads/env-1/thread-2")).toEqual({
       kind: "thread",
       environmentId: "env-1",

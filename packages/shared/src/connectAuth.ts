@@ -8,11 +8,6 @@ const CONNECT_LOOPBACK_CALLBACK_PATH = "/callback";
 const CONNECT_AUTHORIZE_PATH = "/connect";
 
 export const DEFAULT_HOSTED_APP_URL = "https://alcode.akyonlabs.com";
-/** Every address serving the hosted app. Links shared before the AlCode rename use the second. */
-export const HOSTED_APP_URLS: ReadonlyArray<string> = [
-  DEFAULT_HOSTED_APP_URL,
-  "https://t3.akyonlabs.com",
-];
 
 export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
 

@@ -163,7 +163,6 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("https://alcode.akyonlabs.com/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
-    expect(promptLinkAppPath("https://t3.akyonlabs.com/new?prompt=hi")).toBe("/new?prompt=hi");
     expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1/thread-1")).toBe(
       "/env-1/thread-1",
     );

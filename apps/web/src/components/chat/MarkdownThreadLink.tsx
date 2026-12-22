@@ -5,7 +5,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
-import { HOSTED_APP_URLS } from "@t3tools/shared/connectAuth";
 import {
   formatHostedThreadLink,
   guessThreadLinkRef,
@@ -34,7 +33,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export const threadLinkOrigins = (environmentId: EnvironmentId | null) => [
   window.location.origin,
   configuredHostedAppUrl(),
-  ...HOSTED_APP_URLS,
   ...(environmentId ? [readPreparedConnection(environmentId)?.httpBaseUrl ?? ""] : []),
 ];
 

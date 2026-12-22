@@ -36,7 +36,6 @@
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="https" android:host="alcode.akyonlabs.com" />
-        <data android:scheme="https" android:host="t3.akyonlabs.com" />
       </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.SEND" />

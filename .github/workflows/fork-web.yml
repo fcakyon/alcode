@@ -46,7 +46,5 @@ jobs:
       - name: Verify the hosted application and Apple association
         working-directory: apps/web
         run: |
-          for host in alcode.akyonlabs.com t3.akyonlabs.com; do
-            curl --fail --silent --show-error --retry 5 --retry-all-errors "https://$host/.well-known/apple-app-site-association" | cmp - dist/.well-known/apple-app-site-association
-            curl --fail --silent --show-error --retry 5 --retry-all-errors -H 'Sec-Fetch-Mode: navigate' "https://$host/connect" | cmp - dist/index.html
-          done
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://alcode.akyonlabs.com/.well-known/apple-app-site-association | cmp - dist/.well-known/apple-app-site-association
+          curl --fail --silent --show-error --retry 5 --retry-all-errors -H 'Sec-Fetch-Mode: navigate' https://alcode.akyonlabs.com/connect | cmp - dist/index.html
