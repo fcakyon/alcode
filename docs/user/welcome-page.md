@@ -29,7 +29,7 @@ Projects and the phone open once one agent is ready. Click **Start** then, or **
 
 ## Phone
 
-Select **Set up** to scan the QR code for iOS or Android, then sign in to T3 Connect on both devices. If T3 Connect is unavailable or disabled by policy, pair with a code from **Settings → Sharing & access**.
+Select **Set up** to scan the QR code for iPhone or iPad, then sign in to T3 Connect on both devices. If T3 Connect is unavailable or disabled by policy, pair with a code from **Settings → Sharing & access**.
 
 ## Projects and conversation import
 

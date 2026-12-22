@@ -47,7 +47,7 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
-- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
+- Update the mobile app via TestFlight or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
 
 ## Troubleshooting
 
