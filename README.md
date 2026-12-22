@@ -22,14 +22,30 @@
 </p>
 
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
+  <a href="https://github.com/fcakyon/alcode">
+    <img src="./.github/readme/hero.webp" width="100%" alt="AlCode on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
   </a>
 </p>
 
 T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+
+## What's extra in AlCode
+
+<p align="center">
+  <img src="./.github/readme/alcode-walkthrough.gif" width="100%" alt="Walkthrough of AlCode features: Antigravity global plugin skills in the $ picker, Kalan API and monthly-paced Google Dev credits in Usage Limits, and approval cards with expandable details, inline diffs, and formatted MCP arguments" />
+</p>
+
+1. **Antigravity global plugins and skills.** Enabled global plugins from `~/.gemini/config/plugins` link into every Antigravity profile so plugin skills and MCP servers show up right in `$`.
+2. **Subscription API and Google Dev credits.** [Kalan](https://github.com/fcakyon/kalan) API balances and monthly-paced Google Dev credits appear below your subscription rate limits across desktop, mobile, and `t3 usage limits`.
+3. **Clearer approvals with inline diffs and summaries.** Shell approvals lead with a readable summary and expandable command details, Antigravity and Claude edit approvals show proposed unified diffs inline before you approve, and MCP approvals format `<server>.<tool>` and its arguments cleanly.
+
+**Also in AlCode:**
+
+- **Antigravity background commands** surface directly inside Thread Details.
+- **Linked worktree and sandbox fixes** grant Antigravity access to verified linked Git worktrees and preserve Codex's workspace sandbox in Auto modes.
+- **Self-hosted AlCode Connect** replaces Clerk with PocketBase sign-in and a self-hosted relay while keeping Cloudflare Tunnel managed access.
 
 ## What you get
 
