@@ -13,12 +13,10 @@
 <p align="center">The open-source control plane for coding agents.</p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+  <a href="https://github.com/fcakyon/alcode/releases"><strong>Download for macOS and Windows</strong></a> ·
+  <a href="https://testflight.apple.com/join/RPrt86Cp">iOS TestFlight</a> ·
+  <a href="https://t3.akyonlabs.com/">Web</a> ·
+  <a href="./docs/README.md">Docs</a>
 </p>
 
 <p align="center">
@@ -27,9 +25,9 @@
   </a>
 </p>
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+AlCode runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, AlCode can control it.
 
 ## What's extra in AlCode
 
@@ -49,55 +47,41 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 ## What you get
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
+- **Your subscriptions.** AlCode does not resell tokens. It drives the agents you are already signed in to.
 - **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
+- **Desktop, web, and phone.** One server, and every client shows the same threads. Join the iOS beta on TestFlight.
+- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [AlCode Connect](./docs/user/remote-access.md).
 - **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
 - **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
 - **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
 
 ## Install
 
-### Desktop app
+### Desktop
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+Open the [latest AlCode nightly](https://github.com/fcakyon/alcode/releases) and choose the installer in the first release.
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+- **macOS (Apple silicon)** · Open the `.dmg` and drag AlCode to Applications.
+- **Windows (x64)** · Run the `.exe` installer.
 
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+### iPhone and iPad
+
+[Join the AlCode beta on TestFlight](https://testflight.apple.com/join/RPrt86Cp), then [connect to your computer](./docs/user/remote-access.md). You can also use [AlCode on the web](https://t3.akyonlabs.com/).
 
 ### Command line
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
+On macOS, use the signed desktop app to install the `t3` command from Settings.
 
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
+For a standalone Linux or Windows install, open **Assets** in the [latest nightly](https://github.com/fcakyon/alcode/releases). Extract the archive and open a terminal in the extracted folder.
 
-On Windows, in PowerShell:
-
-```powershell
-irm https://t3.codes/install.ps1 | iex
-```
-
-To try it once without an install, run `npx t3@latest`.
-
-### Phone
-
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+- **Linux (x64)** · Download `t3-…-linux-x64.tar.gz` and run `./t3`.
+- **Windows (x64)** · Download `t3-…-win32-x64.zip` and run `.\t3.exe` in PowerShell.
 
 ### Sign in to an agent
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+AlCode needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+[Provider setup](./docs/user/install.md#providers) has the steps for each agent.
 
 ## "Wait, what are you selling me?"
 
@@ -107,7 +91,6 @@ We wanted something performant, remote-ready, and truly open. If we ever go the 
 
 ## Documentation
 
-- [Install and first run](./docs/user/install.md)
 - [Remote access from a phone or another machine](./docs/user/remote-access.md)
 - [Permission modes](./docs/user/permission-modes.md)
 - [Source control](./docs/user/source-control.md)
@@ -123,7 +106,6 @@ We have limited review capacity. Small, focused fixes are the most likely to be 
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
 - Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
 - Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
 
 ## License
 

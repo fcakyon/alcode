@@ -132,13 +132,14 @@ jobs:
 
           if ! gh release view "$tag" --repo "$repo" --json tagName >/dev/null 2>&1
           then
+            download="https://github.com/$repo/releases/download/$tag/AlCode-$version"
             gh release create "$tag" \
               --repo "$repo" \
               --draft \
               --prerelease \
               --target "$sha" \
               --title "$release_name" \
-              --notes "Nightly build from \`${sha}\`."
+              --notes "### [macOS (Apple silicon)]($download-arm64.dmg) · [Windows (x64)]($download-x64.exe)"$'\n\n'"Nightly build from \`${sha}\`."
           else
             echo "Reusing draft release $tag"
           fi
