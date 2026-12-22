@@ -51,6 +51,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 ## Usage, MCP & other providers
 
+- fix: Keep [usage events and agent feedback](./docs/user/telemetry.md) local unless the operator configures both an analytics host and key.
 - fix: Keep usage notices in English on the server so missing provider limits cannot interrupt orchestration, config subscriptions or `t3 usage limits`. Clients still translate their own notices.
 - feat: Show [Kalan](https://github.com/fcakyon/kalan) browser-session API balances below the existing limits on desktop and both mobile clients, report active `apiCredits` in `t3 usage limits`, pace annual Antigravity benefits on their monthly grant cycle, forward `--refresh` on unscoped limits-only manual refreshes, and expose them in `UsageLimitSources.current`. Show a renewal countdown only when Kalan reports one.
 - fix: Strip the trailing runtime block when an attachment follows the wrapped ACP prompt during replay. [Upstream #60470](https://github.com/pingdotgg/t3code/pull/60470) handles plain follow-ups.
