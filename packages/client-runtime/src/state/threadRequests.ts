@@ -437,7 +437,7 @@ export function pruneResolvedUserInputDrafts<T>(
     : Object.fromEntries(retained);
 }
 
-/** Custom answers typed for `unansweredRequestIds`, which a Stop or expiry closed unsent. */
+/** Custom answers typed for `unansweredRequestIds`, which closed unsent. */
 export function unsentCustomAnswers(
   draftsByRequestKey: Record<string, Record<string, PendingUserInputDraftAnswer>>,
   environmentId: string,
@@ -493,7 +493,7 @@ export interface ThreadRequestsResolved {
   readonly threadId: ThreadId;
   /** Every request the thread still waits on; drafts for any other request are stale. */
   readonly pendingRequestIds: ReadonlyArray<RuntimeRequestId>;
-  /** Requests that closed without an answer (cancelled or expired), so typed drafts were never sent. */
+  /** Requests that closed without an answer (stopped, expired or dismissed), so typed drafts were never sent. */
   readonly unansweredRequestIds: ReadonlyArray<RuntimeRequestId>;
 }
 
@@ -535,11 +535,11 @@ export function makeThreadRequestsResolvedAnnouncer(
 ) {
   let announced: ReadonlySet<RuntimeRequestId> | null = null;
   let lastRuntimeRequests: ReadonlyArray<
-    Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status">
+    Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status" | "answers">
   > | null = null;
   return (
     runtimeRequests: ReadonlyArray<
-      Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status">
+      Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status" | "answers">
     >,
   ) => {
     if (announced !== null && runtimeRequests === lastRuntimeRequests) return;
@@ -552,7 +552,7 @@ export function makeThreadRequestsResolvedAnnouncer(
     announced = pending;
     if (!resolvedSome) return;
     const unansweredRequestIds = runtimeRequests.flatMap((request) =>
-      request.status === "cancelled" || request.status === "expired" ? [request.id] : [],
+      request.status !== "pending" && request.answers === undefined ? [request.id] : [],
     );
     notifyThreadRequestsResolved({
       environmentId,

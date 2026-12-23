@@ -577,7 +577,7 @@ function ClerkSectionHeader(props: { readonly children: string }) {
         color={theme.clerkForegroundMuted}
         layout={{ paddingLeft: 24, paddingRight: 24, paddingTop: 32, paddingBottom: 16 }}
       >
-        {props.children.toLocaleUpperCase()}
+        {props.children.toUpperCase()}
       </Text>
       <View layout={{ height: 1 }} style={{ background: theme.clerkBorder }} />
     </View>
