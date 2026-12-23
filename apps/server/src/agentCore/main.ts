@@ -37,6 +37,7 @@ import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -87,17 +88,28 @@ const FINISHED = ["succeeded", "failed", "cancelled"];
 const OWNER = "host";
 const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AgentCoreRequest));
 
-interface OpenChat {
+interface Chat {
   readonly scope: Scope.Closeable;
+  open: OpenChat | undefined;
+  turns: number;
+  /** From the host's message until its `done`. The provider names the turn some time after. */
+  turn: { id: ProviderTurnId | undefined; stopped: boolean } | undefined;
+  /** The last stop. It outlasts its turn's `done`, and the next turn must not run into it. */
+  stopping: Fiber.Fiber<unknown> | undefined;
+}
+
+interface OpenChat {
   readonly session: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly thread: OrchestrationV2AppThread;
   providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"];
-  providerTurnId: ProviderTurnId | undefined;
-  turns: number;
   /** Length already sent, by message. The adapters report each message whole every time. */
   readonly sent: Map<string, number>;
 }
 
+const messageOf = (cause: Cause.Cause<unknown>) => {
+  const error = Cause.squash(cause);
+  return error instanceof Error ? error.message : String(error);
+};
 const emit = (event: AgentCoreEvent) => void process.stdout.write(`${JSON.stringify(event)}\n`);
 
 const program = Effect.fn("AgentCore.program")(function* (
@@ -108,7 +120,7 @@ const program = Effect.fn("AgentCore.program")(function* (
   const installer = yield* VendorCliInstallation.VendorCliInstallation;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const rootScope = yield* Effect.scope;
-  const chats = new Map<string, OpenChat>();
+  const chats = new Map<string, Chat>();
   const policy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
     runtimeMode: "approval-required",
     interactionMode: "default",
@@ -142,9 +154,8 @@ const program = Effect.fn("AgentCore.program")(function* (
 
   const connect = Effect.fn("AgentCore.connect")(function* (provider: CoreProvider) {
     const instance = yield* instanceOf(provider);
-    const { installed, connected } = yield* status(provider, instance);
-    if (connected) return emit({ event: "connection", provider, phase: "connected" });
-    if (!installed) {
+    let current = yield* status(provider, instance);
+    if (!current.installed) {
       const cli = PROVIDERS[provider].id;
       emit({ event: "connection", provider, phase: "installing" });
       const env = yield* withVendorCliInstallPath(yield* mergeProviderInstanceEnvironment([]));
@@ -155,47 +166,124 @@ const program = Effect.fn("AgentCore.program")(function* (
         Stream.runLast,
       );
       if (Option.isNone(finished) || finished.value.phase !== "succeeded") {
-        const message = Option.getOrUndefined(finished)?.message ?? "Installation stopped.";
-        return emit({ event: "connection", provider, phase: "failed", message });
+        return yield* Effect.die(
+          new Error(Option.getOrUndefined(finished)?.message ?? "Installation stopped."),
+        );
       }
+      current = yield* status(provider, instance);
     }
-    if (!connected) {
+    if (!current.connected) {
       const auth = yield* Effect.fromNullishOr(instance.auth);
-      const { flowId } = yield* auth.start(OWNER);
-      yield* auth.subscribe(OWNER).pipe(
+      // The browser is on this machine, so the sign-in page answers the CLI and shows no code.
+      const { flowId } = yield* auth.start(OWNER, undefined, undefined, undefined, "server");
+      const finished = yield* auth.subscribe(OWNER).pipe(
         Stream.filter((state) => state.flowId === flowId),
         Stream.takeUntil((state) => FINISHED.includes(state.phase)),
-        Stream.runForEach((state) =>
+        Stream.tap((state) =>
           Effect.sync(() => {
-            if (state.phase === "succeeded") return;
+            if (FINISHED.includes(state.phase)) return;
             emit({
               event: "connection",
               provider,
-              phase:
-                state.phase === "failed" || state.phase === "cancelled" ? "failed" : "signing-in",
+              phase: "signing-in",
               ...(state.authorizationUrl === null ? {} : { url: state.authorizationUrl }),
               ...(state.message === null ? {} : { message: state.message }),
             });
           }),
         ),
+        Stream.runLast,
       );
+      current = yield* status(provider, instance);
+      if (!current.connected) {
+        return yield* Effect.die(
+          new Error(Option.getOrUndefined(finished)?.message ?? "Sign-in did not finish."),
+        );
+      }
     }
-    const current = yield* status(provider, instance);
-    if (current.connected) emit({ event: "connection", provider, phase: "connected" });
+    emit({ event: "connection", provider, phase: "connected" });
   });
 
+  const endTurn = (
+    chatId: string,
+    chat: Chat,
+    result: Omit<Extract<AgentCoreEvent, { readonly event: "done" }>, "event" | "chat">,
+  ) => {
+    if (chat.turn === undefined) return;
+    chat.turn = undefined;
+    emit({ event: "done", chat: chatId, ...result });
+  };
+
+  /** Forgets the chat at once, so its id is free for a new one while the CLI shuts down. */
+  const closeChat = (chatId: string, chat: Chat) =>
+    Effect.suspend(() => {
+      if (chats.get(chatId) !== chat) return Effect.void;
+      chats.delete(chatId);
+      tools.close(chatId);
+      return mcpSessions
+        .clear(ThreadId.make(chatId))
+        .pipe(Effect.andThen(Scope.close(chat.scope, Exit.void)));
+    });
+
+  const loseChat = (chatId: string, chat: Chat, cause: Cause.Cause<unknown>) => {
+    // The chat is being closed already.
+    if (Cause.hasInterruptsOnly(cause)) return Effect.void;
+    return Effect.logError("Chat closed", cause).pipe(
+      Effect.andThen(
+        Effect.sync(() =>
+          endTurn(chatId, chat, {
+            status: "failed",
+            error: { kind: "closed", message: messageOf(cause) },
+          }),
+        ),
+      ),
+      Effect.andThen(closeChat(chatId, chat)),
+      // Closing interrupts the chat's own work, which may be what reports the loss.
+      Effect.forkIn(rootScope),
+    );
+  };
+
+  // The turn's own end is what answers the host, so a stop that comes too late needs no answer.
+  const interrupt = (chatId: string, chat: Chat) =>
+    chat.open === undefined || chat.turn?.id === undefined
+      ? Effect.void
+      : chat.open.session
+          .interruptTurn({
+            providerThread: chat.open.providerThread,
+            providerTurnId: chat.turn.id,
+          })
+          .pipe(
+            Effect.catchCause((cause) => Effect.logWarning("Turn was not stopped", cause)),
+            Effect.timeoutOrElse({
+              duration: "15 seconds",
+              orElse: () =>
+                loseChat(chatId, chat, Cause.die(new Error("The provider did not stop."))),
+            }),
+            Effect.forkIn(chat.scope),
+            Effect.map((fiber) => {
+              chat.stopping = fiber;
+            }),
+          );
+
   const onEvent = (
-    chat: string,
+    chatId: string,
+    chat: Chat,
     open: OpenChat,
     event: ProviderAdapter.ProviderAdapterEvent,
-  ): Effect.Effect<void, ProviderAdapter.ProviderAdapterError> => {
+  ): Effect.Effect<unknown, ProviderAdapter.ProviderAdapterError> => {
     switch (event.type) {
       case "provider_thread.updated":
         open.providerThread = event.providerThread;
         return Effect.void;
       case "provider_turn.updated":
-        open.providerTurnId = event.providerTurn.id;
-        return Effect.void;
+        if (
+          chat.turn === undefined ||
+          chat.turn.id === event.providerTurn.id ||
+          event.providerTurn.status !== "running"
+        ) {
+          return Effect.void;
+        }
+        chat.turn.id = event.providerTurn.id;
+        return chat.turn.stopped ? interrupt(chatId, chat) : Effect.void;
       case "turn_item.updated": {
         open.session.onTurnItemDelivered?.(event.turnItem);
         if (event.turnItem.type !== "assistant_message") return Effect.void;
@@ -203,7 +291,7 @@ const program = Effect.fn("AgentCore.program")(function* (
         const before = open.sent.get(id) ?? 0;
         if (text.length > before) {
           open.sent.set(id, text.length);
-          emit({ event: "text", chat, message: id, delta: text.slice(before) });
+          emit({ event: "text", chat: chatId, message: id, delta: text.slice(before) });
         }
         return Effect.void;
       }
@@ -217,9 +305,7 @@ const program = Effect.fn("AgentCore.program")(function* (
           : Effect.void;
       case "turn.terminal":
         return Effect.sync(() =>
-          emit({
-            event: "done",
-            chat,
+          endTurn(chatId, chat, {
             status: event.status,
             ...(event.status === "failed"
               ? { error: { kind: event.failure.class, message: event.failure.message } }
@@ -231,24 +317,13 @@ const program = Effect.fn("AgentCore.program")(function* (
     }
   };
 
-  const openIn = Effect.fn("AgentCore.openIn")(function* (
-    request: ChatRequest,
-    scope: Scope.Closeable,
-  ) {
+  const openChat = Effect.fn("AgentCore.openChat")(function* (request: ChatRequest, chat: Chat) {
     const { orchestrationAdapter: adapter, instanceId } = yield* instanceOf(request.provider);
     const chatId = request.chat;
     const threadId = ThreadId.make(chatId);
     const providerSessionId = ProviderSessionId.make(`session:${chatId}`);
     const selection: ModelSelection = { instanceId, model: request.model };
     const now = yield* DateTime.now;
-    yield* Scope.addFinalizer(
-      scope,
-      Effect.suspend(() => {
-        chats.delete(chatId);
-        tools.close(chatId);
-        return mcpSessions.clear(threadId);
-      }),
-    );
     yield* mcpSessions.set({
       environmentId: EnvironmentId.make("agent-core"),
       threadId,
@@ -264,7 +339,7 @@ const program = Effect.fn("AgentCore.program")(function* (
         modelSelection: selection,
         runtimePolicy: policy,
       })
-      .pipe(Scope.provide(scope));
+      .pipe(Scope.provide(chat.scope));
     const providerThread = yield* session.ensureThread({
       threadId,
       modelSelection: selection,
@@ -272,11 +347,8 @@ const program = Effect.fn("AgentCore.program")(function* (
       providerSessionId,
     });
     const open: OpenChat = {
-      scope,
       session,
       providerThread,
-      providerTurnId: undefined,
-      turns: 0,
       sent: new Map(),
       thread: {
         id: threadId,
@@ -303,22 +375,22 @@ const program = Effect.fn("AgentCore.program")(function* (
       },
     };
     yield* session.events.pipe(
-      Stream.runForEach((event) => onEvent(chatId, open, event)),
-      Effect.forkIn(scope),
+      Stream.runForEach((event) => onEvent(chatId, chat, open, event)),
+      Effect.andThen(Effect.die(new Error("The provider ended the chat."))),
+      Effect.catchCause((cause) => loseChat(chatId, chat, cause)),
+      Effect.forkIn(chat.scope),
     );
-    chats.set(chatId, open);
+    chat.open = open;
     return open;
   });
-  const openChat = (request: ChatRequest) =>
-    Scope.fork(rootScope).pipe(
-      Effect.flatMap((scope) =>
-        openIn(request, scope).pipe(Effect.onError(() => Scope.close(scope, Exit.void))),
-      ),
-    );
 
-  const chat = Effect.fn("AgentCore.chat")(function* (request: ChatRequest) {
-    const open = chats.get(request.chat) ?? (yield* openChat(request));
-    const turn = ++open.turns;
+  const startTurn = Effect.fn("AgentCore.startTurn")(function* (request: ChatRequest, chat: Chat) {
+    const open = chat.open ?? (yield* openChat(request, chat));
+    if (chat.stopping !== undefined) yield* Fiber.await(chat.stopping);
+    if (chat.turn?.stopped === true) {
+      return endTurn(request.chat, chat, { status: "interrupted" });
+    }
+    const turn = ++chat.turns;
     const id = `${request.chat}:${turn}`;
     yield* open.session.startTurn({
       appThread: open.thread,
@@ -353,37 +425,53 @@ const program = Effect.fn("AgentCore.program")(function* (
             ),
           { concurrency: "unbounded", discard: true },
         );
-      case "connect":
-        return yield* connect(request.provider);
-      case "chat":
-        return yield* chat(request).pipe(
-          Effect.tapCause((cause) => Effect.logError("Chat did not start", cause)),
+      case "connect": {
+        const { provider } = request;
+        return yield* connect(provider).pipe(
           Effect.catchCause((cause) =>
             Effect.sync(() =>
               emit({
-                event: "done",
-                chat: request.chat,
-                status: "failed",
-                error: { kind: "start", message: String(Cause.squash(cause)) },
+                event: "connection",
+                provider,
+                phase: "failed",
+                message: messageOf(cause),
               }),
             ),
           ),
         );
+      }
+      case "chat": {
+        const chat: Chat = chats.get(request.chat) ?? {
+          scope: yield* Scope.fork(rootScope),
+          open: undefined,
+          turns: 0,
+          turn: undefined,
+          stopping: undefined,
+        };
+        if (chat.turn !== undefined) {
+          return emit({ event: "error", message: `Chat ${request.chat} is still answering.` });
+        }
+        chat.turn = { id: undefined, stopped: false };
+        chats.set(request.chat, chat);
+        // In the chat's scope, so closing the chat also ends an open still under way.
+        yield* startTurn(request, chat).pipe(
+          Effect.catchCause((cause) => loseChat(request.chat, chat, cause)),
+          Effect.forkIn(chat.scope),
+        );
+        return;
+      }
       case "tool.result":
         return tools.resolve(request.chat, request.call, request);
       case "stop": {
-        const open = chats.get(request.chat);
+        const chat = chats.get(request.chat);
+        if (chat?.turn === undefined) return;
+        chat.turn.stopped = true;
         tools.cancel(request.chat);
-        if (open?.providerTurnId === undefined) return;
-        return yield* open.session.interruptTurn({
-          providerThread: open.providerThread,
-          providerTurnId: open.providerTurnId,
-        });
+        return yield* interrupt(request.chat, chat);
       }
       case "close": {
-        const open = chats.get(request.chat);
-        tools.cancel(request.chat);
-        return open === undefined ? undefined : yield* Scope.close(open.scope, Exit.void);
+        const chat = chats.get(request.chat);
+        return chat === undefined ? undefined : yield* closeChat(request.chat, chat);
       }
     }
   });
@@ -398,7 +486,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       decodeRequest(line).pipe(
         Effect.flatMap(handle),
         Effect.catchCause((cause) =>
-          Effect.sync(() => emit({ event: "error", message: String(Cause.squash(cause)) })),
+          Effect.sync(() => emit({ event: "error", message: messageOf(cause) })),
         ),
         // A sign-in stays open for minutes while other requests go on.
         Effect.forkIn(rootScope, { startImmediately: true }),

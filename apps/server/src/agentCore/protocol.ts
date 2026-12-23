@@ -7,7 +7,7 @@ export type CoreProvider = typeof CoreProvider.Type;
 
 const ChatRequest = Schema.Struct({
   method: Schema.Literal("chat"),
-  /** Repeat the id to ask a follow-up in the same chat. */
+  /** Repeat the id after `done` to ask a follow-up in the same chat. */
   chat: Schema.String,
   provider: CoreProvider,
   model: Schema.String,
@@ -26,7 +26,7 @@ export type ChatRequest = typeof ChatRequest.Type;
 
 export const AgentCoreRequest = Schema.Union([
   Schema.Struct({ method: Schema.Literal("status") }),
-  /** Installs the CLI when it is missing, then signs in when signed out. */
+  /** Installs a missing CLI and signs in when signed out. Ends in `connected` or `failed`. */
   Schema.Struct({ method: Schema.Literal("connect"), provider: CoreProvider }),
   ChatRequest,
   Schema.Struct({
@@ -73,6 +73,7 @@ export type AgentCoreEvent =
       readonly event: "done";
       readonly chat: string;
       readonly status: "completed" | "interrupted" | "cancelled" | "failed";
+      /** Kind `closed` means the CLI is gone: the next message starts the chat without history. */
       readonly error?: { readonly kind: string; readonly message: string };
     }
   | { readonly event: "error"; readonly message: string };

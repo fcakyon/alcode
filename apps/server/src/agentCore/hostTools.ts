@@ -81,7 +81,7 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
     }
   };
 
-  const server = NodeHttp.createServer(async (request, response) => {
+  const serve = async (request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResponse) => {
     const chatId = decodeURIComponent((request.url ?? "").slice(1));
     const chat = chats.get(chatId);
     if (chat === undefined || request.headers.authorization !== `Bearer ${chat.token}`) {
@@ -96,13 +96,26 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
     const result = await answer(chatId, chat, message);
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
-  });
+  };
+  const server = NodeHttp.createServer(
+    // A malformed or dropped request ends alone. Unhandled, it would end every chat.
+    (request, response) => void serve(request, response).catch(() => response.destroy()),
+  );
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as NodeNet.AddressInfo;
 
   const settle = (chat: Chat, call: string, result: HostToolResult) => {
     chat.pending.get(call)?.(result);
     chat.pending.delete(call);
+  };
+
+  /** Answers every open call, so a CLI being stopped does not wait for the host. */
+  const cancel = (chatId: string) => {
+    const chat = chats.get(chatId);
+    if (chat === undefined) return;
+    for (const call of chat.pending.keys()) {
+      settle(chat, call, { output: "Cancelled.", isError: true });
+    }
   };
 
   return {
@@ -120,14 +133,10 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
       const chat = chats.get(chatId);
       if (chat !== undefined) settle(chat, call, result);
     },
-    /** Answers every open call, so a CLI being stopped does not wait for the host. */
-    cancel: (chatId: string) => {
-      const chat = chats.get(chatId);
-      if (chat === undefined) return;
-      for (const call of chat.pending.keys()) {
-        settle(chat, call, { output: "Cancelled.", isError: true });
-      }
+    cancel,
+    close: (chatId: string) => {
+      cancel(chatId);
+      chats.delete(chatId);
     },
-    close: (chatId: string) => void chats.delete(chatId),
   };
 };
