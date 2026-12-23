@@ -13086,5 +13086,8 @@
     ["status", "select", { "completed": "T3-Tools durchsucht", "declined": "Durchsuchen von T3-Tools abgelehnt", "failed": "T3-Tools konnten nicht durchsucht werden", "inProgress": "T3-Tools werden durchsucht", "other": "T3-Tools werden durchsucht", "stopped": "Durchsuchen von T3-Tools abgebrochen" }]
   ],
   "bb2cc407dc0cd403": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der AlCode-App für Handys kann dieses Widget hinzufügen.",
-  "5edef602dbb43c3a": ["Gemeldet: ", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, ", AlCode ", { "i": 3, "v": "v" }]
+  "5edef602dbb43c3a": ["Gemeldet: ", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, ", AlCode ", { "i": 3, "v": "v" }],
+  "37c6a3942269bdd0": "Thread-Schlüssel",
+  "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
+  "5386ebf8dbd74a47": "Der Thread-Schlüssel muss einen gültigen Anfrage-Platzhalter enthalten."
 }

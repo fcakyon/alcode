@@ -7634,5 +7634,8 @@
   "663697a11caf64f9": "Tardó demasiado, así que AlCode no lo hizo. Inténtalo de nuevo.",
   "5a5385e5569ac8ca": "AlCode no pudo leer las ramas del proyecto. Inténtalo de nuevo.",
   "e6d2ecd18d6346bf": ["Mantén pulsado un espacio vacío de la pantalla de inicio, toca Editar y luego Añadir widget. Busca AlCode y añade Custom Widget. Después mantenlo pulsado, toca Editar widget y elige «", ["title"], "»."],
-  "e0185b2ca1c29d44": ["Mantén pulsado un espacio vacío de la pantalla de inicio, toca Widgets y añade Custom Widget de AlCode. Después elige «", ["title"], "»."]
+  "e0185b2ca1c29d44": ["Mantén pulsado un espacio vacío de la pantalla de inicio, toca Widgets y añade Custom Widget de AlCode. Después elige «", ["title"], "»."],
+  "37c6a3942269bdd0": "Clave de hilo",
+  "48a173ea2efad2c6": "Reutiliza un hilo abierto con la misma clave en lugar de iniciar uno nuevo. Los hilos resueltos o archivados inician un hilo nuevo.",
+  "4fa6d82ca0fe0bc3": "Reutiliza un hilo abierto con la misma clave en lugar de iniciar uno nuevo. Los hilos resueltos o archivados inician un hilo nuevo."
 }

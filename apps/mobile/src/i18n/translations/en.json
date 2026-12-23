@@ -7130,5 +7130,8 @@
   "663697a11caf64f9": "That took too long, so AlCode didn't do it. Try again.",
   "5a5385e5569ac8ca": "AlCode couldn't read the project's branches. Try again.",
   "e6d2ecd18d6346bf": ["Touch and hold an empty spot on your Home Screen, tap Edit, then Add Widget. Search for AlCode and add Custom Widget. Then touch and hold it, tap Edit Widget, and choose “", ["title"], "”."],
-  "e0185b2ca1c29d44": ["Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from AlCode. Then choose “", ["title"], "”."]
+  "e0185b2ca1c29d44": ["Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from AlCode. Then choose “", ["title"], "”."],
+  "37c6a3942269bdd0": "Thread key",
+  "48a173ea2efad2c6": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
+  "4fa6d82ca0fe0bc3": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread."
 }

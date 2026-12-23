@@ -7375,5 +7375,8 @@
   "663697a11caf64f9": "Det tog för lång tid, så AlCode gjorde det inte. Försök igen.",
   "5a5385e5569ac8ca": "AlCode kunde inte läsa projektets brancher. Försök igen.",
   "e6d2ecd18d6346bf": ["Håll fingret på en tom plats på hemskärmen, tryck på Redigera och sedan Lägg till widget. Sök efter AlCode och lägg till Custom Widget. Håll sedan fingret på den, tryck på Redigera widget och välj ”", ["title"], "”."],
-  "e0185b2ca1c29d44": ["Håll fingret på en tom plats på hemskärmen, tryck på Widgetar och lägg till Custom Widget från AlCode. Välj sedan ”", ["title"], "”."]
+  "e0185b2ca1c29d44": ["Håll fingret på en tom plats på hemskärmen, tryck på Widgetar och lägg till Custom Widget från AlCode. Välj sedan ”", ["title"], "”."],
+  "37c6a3942269bdd0": "Trådnyckel",
+  "48a173ea2efad2c6": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd.",
+  "4fa6d82ca0fe0bc3": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd."
 }

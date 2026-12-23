@@ -1456,6 +1456,29 @@ function TaskForm({
               <Text className="px-4 pb-3 text-sm text-foreground-muted">
                 <T>Requests with the same key run only once within 7 days.</T>
               </Text>
+              {draft.threadMode === "new_thread" || draft.schedule.threadKey.trim() !== "" ? (
+                <>
+                  <FormField
+                    label={gt`Thread key`}
+                    value={draft.schedule.threadKey}
+                    placeholder="{{body.resourceId}}:{{body.payload.code}}"
+                    disabled={saving}
+                    borderTop
+                    onChange={(threadKey) =>
+                      setDraft((current) => ({
+                        ...current,
+                        schedule: { ...current.schedule, threadKey },
+                      }))
+                    }
+                  />
+                  <Text className="px-4 pb-3 text-sm text-foreground-muted">
+                    <T>
+                      Reuses an open thread with the same key instead of starting a new one. Settled
+                      or archived threads start a new thread.
+                    </T>
+                  </Text>
+                </>
+              ) : null}
               <FormField
                 label={gt`Coalesce key template`}
                 value={draft.schedule.coalesceKey}

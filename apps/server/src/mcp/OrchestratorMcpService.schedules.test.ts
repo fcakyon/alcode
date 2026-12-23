@@ -60,3 +60,41 @@ it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
     expect(result._tag).toBe("Failure");
   }).pipe(Effect.provide(layerCore)),
 );
+
+it.effect("round-trips webhook dedupe threadKey through MCP schedule_task", () =>
+  Effect.gen(function* () {
+    const schedules = yield* Schedules.ScheduledTaskService;
+    const { task } = yield* schedules.upsert({
+      title: "Webhook alert",
+      prompt: "Alert {{body.code}}",
+      projectId: ProjectId.make("project"),
+      schedule: { type: "webhook" },
+      enabled: true,
+      workspaceStrategy: { type: "root" },
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+    });
+    const dedupe = {
+      replayKey: "{{body.id}}",
+      threadKey: "{{body.resourceId}}:{{body.code}}",
+      coalesceKey: "{{body.resourceId}}:{{body.code}}",
+      coalesceWindowSeconds: 60,
+    };
+    const updated = yield* Mcp.OrchestratorMcpService.pipe(
+      Effect.flatMap((mcp) =>
+        mcp.updateScheduledTask(client, {
+          scheduledTaskId: task.id,
+          schedule: { type: "webhook", dedupe },
+        }),
+      ),
+      Effect.provide(Mcp.layer),
+    );
+    expect(updated.schedule).toEqual({
+      type: "webhook",
+      signature: null,
+      maxDeliveryAgeMinutes: null,
+      dedupe,
+    });
+  }).pipe(Effect.provide(layerCore)),
+);

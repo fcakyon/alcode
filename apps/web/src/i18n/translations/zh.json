@@ -11816,5 +11816,8 @@
   "50c86353b0138895": [["count", "plural", { "other": ["尝试搜索 AlCode 工具 ", ["count"], " 次"] }]],
   "4d231b1dde2fdba2": [["status", "select", { "completed": "已搜索 AlCode 工具", "declined": "已拒绝搜索 AlCode 工具", "failed": "搜索 AlCode 工具失败", "inProgress": "正在搜索 AlCode 工具", "other": "正在搜索 AlCode 工具", "stopped": "已停止搜索 AlCode 工具" }]],
   "bb2cc407dc0cd403": "此平台不支持主屏幕小组件。下一版 AlCode 手机应用可以添加此小组件。",
-  "5edef602dbb43c3a": ["自报：", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, "，AlCode ", { "i": 3, "v": "v" }]
+  "5edef602dbb43c3a": ["自报：", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, "，AlCode ", { "i": 3, "v": "v" }],
+  "37c6a3942269bdd0": "线程键",
+  "4fa6d82ca0fe0bc3": "复用具有相同键的打开线程，而不是启动新线程。已解决或已归档的线程会启动新线程。",
+  "5386ebf8dbd74a47": "线程键必须包含有效的请求占位符。"
 }

@@ -12275,5 +12275,8 @@
   "1f8d94c9c0f8e12a": ["Share a thread with a guest who watches it live in a browser and sends messages you approve. Needs AlCode Connect: sign in and link this machine in", " ", { "t": "Link", "i": 1, "c": "Sharing & access" }, ". Turn it off to stop guest links."],
   "85a83d4899ce718a": ["Update AlCode to ", ["version"], " manually on this machine."],
   "bb2cc407dc0cd403": "Home Screen widgets aren't supported on this platform. The next version of the AlCode phone app can add this widget.",
-  "5edef602dbb43c3a": ["Reported: ", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, ", AlCode", " ", { "i": 3, "v": "v" }]
+  "5edef602dbb43c3a": ["Reported: ", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, ", AlCode", " ", { "i": 3, "v": "v" }],
+  "37c6a3942269bdd0": "Thread key",
+  "4fa6d82ca0fe0bc3": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
+  "5386ebf8dbd74a47": "Thread key must contain a valid request placeholder."
 }

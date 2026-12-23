@@ -212,6 +212,7 @@ describe("webhook scheduled tasks", () => {
   it("omits untouched dedupe settings when renaming a webhook", () => {
     const dedupe = {
       replayKey: "{{headers.delivery-id}}",
+      threadKey: "{{body.resourceId}}:{{body.code}}",
       coalesceKey: "{{body.id}}",
       coalesceWindowSeconds: 120,
     };
@@ -228,7 +229,13 @@ describe("webhook scheduled tasks", () => {
       dedupe: { ...dedupe, coalesceWindowSeconds: 240 },
     });
     expect(
-      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
+      scheduleFromDraft({
+        ...draft,
+        replayKey: "",
+        threadKey: "",
+        coalesceKey: "",
+        coalesceWindowSeconds: "",
+      }),
     ).toStrictEqual({ type: "webhook", signature, maxDeliveryAgeMinutes: null, dedupe: {} });
   });
 

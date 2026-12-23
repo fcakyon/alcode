@@ -7800,5 +7800,8 @@
   "663697a11caf64f9": "Das hat zu lange gedauert, daher hat AlCode es nicht ausgeführt. Versuch es noch einmal.",
   "5a5385e5569ac8ca": "AlCode konnte die Branches des Projekts nicht lesen. Versuch es noch einmal.",
   "e6d2ecd18d6346bf": ["Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“. Suche nach AlCode und füge „Custom Widget“ hinzu. Halte es dann gedrückt, tippe auf „Widget bearbeiten“ und wähle „", ["title"], "“."],
-  "e0185b2ca1c29d44": ["Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von AlCode hinzu. Wähle dann „", ["title"], "“."]
+  "e0185b2ca1c29d44": ["Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von AlCode hinzu. Wähle dann „", ["title"], "“."],
+  "37c6a3942269bdd0": "Thread-Schlüssel",
+  "48a173ea2efad2c6": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
+  "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread."
 }

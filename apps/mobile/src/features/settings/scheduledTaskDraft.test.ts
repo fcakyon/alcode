@@ -31,6 +31,7 @@ describe("scheduleDraftForTask", () => {
   it("sends dedupe settings only when the form changes them", () => {
     const dedupe = {
       replayKey: "{{headers.delivery-id}}",
+      threadKey: "{{body.resourceId}}:{{body.code}}",
       coalesceKey: "{{body.id}}",
       coalesceWindowSeconds: 120,
     };
@@ -44,7 +45,13 @@ describe("scheduleDraftForTask", () => {
       dedupe: { ...dedupe, replayKey: "{{body.delivery_id}}" },
     });
     expect(
-      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
+      scheduleFromDraft({
+        ...draft,
+        replayKey: "",
+        threadKey: "",
+        coalesceKey: "",
+        coalesceWindowSeconds: "",
+      }),
     ).toStrictEqual({ type: "webhook", signature: null, maxDeliveryAgeMinutes: null, dedupe: {} });
   });
 

@@ -1,4 +1,4 @@
-import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@t3tools/contracts";
+import { scheduledTaskThreadMode } from "@t3tools/contracts";
 import type {
   ModelSelection,
   ProjectId,
@@ -13,6 +13,7 @@ import type {
 
 import {
   parseMaxDeliveryAge,
+  parseWebhookDedupeDraft,
   parseWebhookFilterDrafts,
   webhookDedupeDraft,
   webhookDedupeDraftChanged,
@@ -44,9 +45,7 @@ export const DEFAULT_SCHEDULE: ScheduleDraft = {
   intervalMinutes: "15",
   signature: null,
   maxDeliveryAgeMinutes: "",
-  replayKey: "",
-  coalesceKey: "",
-  coalesceWindowSeconds: "",
+  ...webhookDedupeDraft(undefined),
   filters: [],
   savedFilters: [],
 };
@@ -95,20 +94,8 @@ export function scheduleFromDraft(
 ): ScheduledTaskUpsertSchedule | null {
   if (draft.mode === "webhook") {
     const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
-    if (maxDeliveryAgeMinutes === undefined) return null;
-    const replayKey = draft.replayKey.trim();
-    const coalesceKey = draft.coalesceKey.trim();
-    if ([replayKey, coalesceKey].some((key) => key && !isWebhookDedupeTemplate(key))) return null;
-    const coalesceWindowSeconds = draft.coalesceWindowSeconds?.trim()
-      ? Number(draft.coalesceWindowSeconds)
-      : undefined;
-    if (
-      coalesceWindowSeconds !== undefined &&
-      (!Number.isInteger(coalesceWindowSeconds) ||
-        coalesceWindowSeconds < 10 ||
-        coalesceWindowSeconds > 3600)
-    )
-      return null;
+    const parsedDedupe = parseWebhookDedupeDraft(draft);
+    if (maxDeliveryAgeMinutes === undefined || parsedDedupe === null) return null;
     const sendFilters =
       sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters);
     const parsedFilters = sendFilters ? parseWebhookFilterDrafts(draft.filters) : null;
@@ -125,15 +112,7 @@ export function scheduleFromDraft(
               prefix: draft.signature.prefix,
             },
       maxDeliveryAgeMinutes,
-      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft)
-        ? {
-            dedupe: {
-              ...(replayKey ? { replayKey } : {}),
-              ...(coalesceKey ? { coalesceKey } : {}),
-              ...(coalesceWindowSeconds === undefined ? {} : { coalesceWindowSeconds }),
-            },
-          }
-        : {}),
+      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft) ? { dedupe: parsedDedupe } : {}),
       // Only edited filters are sent; the server keeps the stored ones otherwise.
       ...(parsedFilters !== null ? { filters: parsedFilters.filters } : {}),
     };
@@ -201,6 +180,7 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.schedule.intervalMinutes,
     draft.schedule.maxDeliveryAgeMinutes,
     draft.schedule.replayKey,
+    draft.schedule.threadKey,
     draft.schedule.coalesceKey,
     draft.schedule.coalesceWindowSeconds,
     draft.schedule.filters.map(({ path, op, value }) => [path, op, value]),

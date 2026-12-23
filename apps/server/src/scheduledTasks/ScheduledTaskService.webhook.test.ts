@@ -4,6 +4,8 @@ import * as NodeCrypto from "node:crypto";
 import { assert, it } from "@effect/vitest";
 import {
   type ManagedPolicyDocument,
+  type OrchestrationV2ThreadShell,
+  ProjectId,
   ScheduledTaskUpsertInput,
   SecretRequestError,
   ThreadId,
@@ -19,6 +21,9 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
 import type * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import { OrchestratorThreadMovedError } from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { makeThread } from "../../testkit/PersistenceFixtures.ts";
 import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
@@ -86,6 +91,14 @@ const withService = <A, E>(
   body: (input: {
     readonly service: ScheduledTaskService.ScheduledTaskService["Service"];
     readonly launches: Queue.Queue<LaunchInput>;
+    readonly sent: Queue.Queue<ThreadManagementService.ThreadManagementSendInput>;
+    readonly shells: Map<ThreadId, OrchestrationV2ThreadShell>;
+    readonly failSendError: Map<
+      ThreadId,
+      | OrchestratorThreadMovedError
+      | ThreadManagementService.ThreadManagementThreadArchivedError
+      | ThreadManagementService.ThreadManagementThreadNotFoundError
+    >;
     readonly sql: SqlClient.SqlClient;
     readonly secretsByRef: Map<string, string>;
   }) => Effect.Effect<A, E, never>,
@@ -95,10 +108,20 @@ const withService = <A, E>(
     readonly sql?: SqlClient.SqlClient;
     readonly workers?: Map<string, Effect.Effect<void>>;
     readonly policy?: ManagedPolicyDocument;
+    readonly shells?: Map<ThreadId, OrchestrationV2ThreadShell>;
+    readonly nextThreadNumber?: { value: number };
   } = {},
 ) =>
   Effect.gen(function* () {
     const launches = yield* Queue.unbounded<LaunchInput>();
+    const sent = yield* Queue.unbounded<ThreadManagementService.ThreadManagementSendInput>();
+    const shells = options.shells ?? new Map<ThreadId, OrchestrationV2ThreadShell>();
+    const failSendError = new Map<
+      ThreadId,
+      | OrchestratorThreadMovedError
+      | ThreadManagementService.ThreadManagementThreadArchivedError
+      | ThreadManagementService.ThreadManagementThreadNotFoundError
+    >();
     const secretsByRef = new Map<string, string>();
 
     const serviceLayer = makeScheduledTaskServiceLayer({
@@ -123,17 +146,47 @@ const withService = <A, E>(
         isNonGitProject: () => Effect.succeed(false),
         launch: (input) =>
           Effect.suspend(() => {
-            const threadId = ThreadId.make("thread-1");
+            const threadId = ThreadId.make(
+              options.nextThreadNumber ? `thread-${++options.nextThreadNumber.value}` : "thread-1",
+            );
+            const stub = makeStubLaunchResult(threadId, input, false);
             return Queue.offer(launches, input).pipe(
               Effect.andThen(options.gate ? Deferred.await(options.gate) : Effect.void),
               Effect.andThen(
                 Effect.sync(() => {
                   if (options.failLaunches && options.failLaunches.remaining-- > 0)
                     throw new Error("injected start failure");
+                  shells.set(
+                    threadId,
+                    stub.projection.thread as unknown as OrchestrationV2ThreadShell,
+                  );
                 }),
               ),
-              Effect.as(makeStubLaunchResult(threadId, input, false)),
+              Effect.as(stub),
             );
+          }),
+      }),
+      decorateThreadManagement: (real) => ({
+        ...real,
+        getThreadShell: (threadId) => Effect.succeed(shells.get(threadId) ?? null),
+        getProjectThreadRecords: () =>
+          Effect.succeed({
+            messages: [],
+            runs: [],
+            turnItems: [],
+            providerThreads: [],
+          } as unknown as Effect.Success<ReturnType<typeof real.getProjectThreadRecords>>),
+        sendToThread: (input) =>
+          Effect.gen(function* () {
+            const injectedError = failSendError.get(input.threadId);
+            if (injectedError !== undefined) {
+              failSendError.delete(input.threadId);
+              return yield* injectedError;
+            }
+            yield* Queue.offer(sent, input);
+            return {
+              delivery: "queued",
+            } as unknown as ThreadManagementService.ThreadManagementSendResult;
           }),
       }),
       decorateSecretRequests: (real) => ({
@@ -151,7 +204,15 @@ const withService = <A, E>(
     return yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const sql = yield* SqlClient.SqlClient;
-      return yield* body({ service, launches, sql, secretsByRef });
+      return yield* body({
+        service,
+        launches,
+        sent,
+        shells,
+        failSendError,
+        sql,
+        secretsByRef,
+      });
     }).pipe(Effect.provide(Layer.fresh(serviceLayer)));
   });
 
@@ -850,4 +911,308 @@ it.effect("checks filters after the signature and max age, and runs only matchin
       ]);
     }),
   ),
+);
+
+const jsonRequest = (
+  task: { readonly id: string; readonly webhook?: { readonly path: string } | undefined },
+  payload: Record<string, unknown>,
+) => {
+  const bodyText = JSON.stringify(payload);
+  return requestFor(task, { bodyText, body: new TextEncoder().encode(bodyText) });
+};
+
+it.effect(
+  "reuses an open thread for matching threadKey across restarts and splits distinct keys",
+  () => {
+    const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
+    const nextThreadNumber = { value: 0 };
+    return withService(
+      ({ service, launches, sent, sql }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({
+              prompt: "Alert {{body.project}}:{{body.code}}",
+              schedule: {
+                type: "webhook",
+                dedupe: { threadKey: "{{body.project}}:{{body.code}}" },
+              },
+            }),
+          );
+
+          yield* service.triggerWebhook(jsonRequest(task, { project: "p1", code: "quota" }));
+          const firstLaunch = yield* Queue.take(launches);
+          assert.equal(firstLaunch.projectId, ProjectId.make("project-webhook"));
+
+          yield* service.triggerWebhook(jsonRequest(task, { project: "p1", code: "quota" }));
+          const reused = yield* Queue.take(sent);
+          assert.equal(reused.threadId, ThreadId.make("thread-1"));
+          assert.equal(reused.mode, "queue");
+          assert.isTrue(reused.commandId.endsWith(":send"));
+          assert.equal(yield* Queue.size(launches), 0);
+
+          yield* withService(
+            ({ service: restarted, launches: rLaunches, sent: rSent }) =>
+              Effect.gen(function* () {
+                yield* restarted.triggerWebhook(
+                  jsonRequest(task, { project: "p1", code: "quota" }),
+                );
+                const afterRestart = yield* Queue.take(rSent);
+                assert.equal(afterRestart.threadId, ThreadId.make("thread-1"));
+                assert.equal(yield* Queue.size(rLaunches), 0);
+
+                yield* restarted.triggerWebhook(
+                  jsonRequest(task, { project: "p1", code: "other" }),
+                );
+                yield* Queue.take(rLaunches);
+                assert.equal(nextThreadNumber.value, 2);
+              }),
+            { sql, shells, nextThreadNumber, workers: new Map() },
+          );
+        }),
+      { shells, nextThreadNumber, workers: new Map() },
+    );
+  },
+);
+
+it.effect(
+  "launches a fresh thread once the mapped thread is settled, archived, deleted, or missing",
+  () => {
+    const now = DateTime.makeUnsafe("2026-07-01T00:00:00.000Z");
+    return withService(
+      ({ service, launches, sent, shells, failSendError }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({
+              prompt: "Alert {{body.key}}",
+              schedule: { type: "webhook", dedupe: { threadKey: "{{body.key}}" } },
+            }),
+          );
+          const fire = () => service.triggerWebhook(jsonRequest(task, { key: "k1" }));
+
+          yield* fire();
+          yield* Queue.take(launches);
+
+          // Settled thread starts a new one.
+          shells.set(
+            ThreadId.make("thread-1"),
+            makeThread(ThreadId.make("thread-1"), now, {
+              projectId: ProjectId.make("project-webhook"),
+              settledOverride: "settled",
+              settledAt: now,
+            }) as unknown as OrchestrationV2ThreadShell,
+          );
+          yield* fire();
+          yield* Queue.take(launches);
+
+          // Archived thread starts a new one.
+          shells.set(
+            ThreadId.make("thread-2"),
+            makeThread(ThreadId.make("thread-2"), now, {
+              projectId: ProjectId.make("project-webhook"),
+              archivedAt: now,
+            }) as unknown as OrchestrationV2ThreadShell,
+          );
+          yield* fire();
+          yield* Queue.take(launches);
+
+          // Deleted thread starts a new one.
+          shells.set(
+            ThreadId.make("thread-3"),
+            makeThread(ThreadId.make("thread-3"), now, {
+              projectId: ProjectId.make("project-webhook"),
+              deletedAt: now,
+            }) as unknown as OrchestrationV2ThreadShell,
+          );
+          yield* fire();
+          yield* Queue.take(launches);
+
+          // Race where sendToThread fails NotFound falls back to launching a fresh thread without disabling the task.
+          failSendError.set(
+            ThreadId.make("thread-4"),
+            new ThreadManagementService.ThreadManagementThreadNotFoundError({
+              projectId: ProjectId.make("project-webhook"),
+              threadId: ThreadId.make("thread-4"),
+            }),
+          );
+          yield* fire();
+          yield* Queue.take(launches);
+          assert.equal(yield* Queue.size(sent), 0);
+          const current = yield* service.find(task.id);
+          assert.isTrue(current?.enabled);
+        }),
+      { nextThreadNumber: { value: 0 }, workers: new Map() },
+    );
+  },
+);
+
+it.effect(
+  "reuses open threads when combined with coalesceKey and launches normally when key is empty",
+  () => {
+    const workers = new Map<string, Effect.Effect<void>>();
+    return withService(
+      ({ service, launches, sent }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({
+              prompt: "Alert {{body.key}} {{body.seq}}",
+              schedule: {
+                type: "webhook",
+                dedupe: {
+                  threadKey: "{{body.key}}",
+                  coalesceKey: "{{body.key}}",
+                  coalesceWindowSeconds: 10,
+                },
+              },
+            }),
+          );
+
+          yield* service.triggerWebhook(jsonRequest(task, { key: "k1", seq: 1 }));
+          yield* TestClock.adjust("10 seconds");
+          yield* workers.get("webhook-coalescing")!;
+          yield* Queue.take(launches);
+
+          yield* service.triggerWebhook(jsonRequest(task, { key: "k1", seq: 2 }));
+          yield* TestClock.adjust("10 seconds");
+          yield* workers.get("webhook-coalescing")!;
+          const reused = yield* Queue.take(sent);
+          assert.equal(reused.threadId, ThreadId.make("thread-1"));
+
+          // Missing placeholder falls back to launching normally.
+          yield* service.triggerWebhook(jsonRequest(task, { seq: 3 }));
+          yield* Queue.take(launches);
+          assert.equal(yield* Queue.size(sent), 0);
+        }),
+      { workers },
+    );
+  },
+);
+
+it.effect(
+  "uses clean launch commandId on moved or archived send errors and clears mappings when threadKey changes",
+  () =>
+    withService(
+      ({ service, launches, sent, shells, failSendError }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({
+              prompt: "Alert {{body.repoId}}",
+              schedule: { type: "webhook", dedupe: { threadKey: "{{body.repoId}}" } },
+            }),
+          );
+          yield* service.triggerWebhook(jsonRequest(task, { repoId: "42" }));
+          const launch1 = yield* Queue.take(launches);
+
+          // Keyed send uses :send so fallback launchFresh always gets the clean base commandId.
+          failSendError.set(
+            ThreadId.make("thread-1"),
+            new OrchestratorThreadMovedError({
+              commandId: launch1.commandId,
+              threadId: ThreadId.make("thread-1"),
+              label: "moved",
+              state: "departed",
+            }),
+          );
+          yield* service.triggerWebhook(jsonRequest(task, { repoId: "42" }));
+          const launch2 = yield* Queue.take(launches);
+          assert.isFalse(launch2.commandId.endsWith(":send"));
+          assert.isFalse(launch2.commandId.endsWith(":fresh"));
+
+          failSendError.set(
+            ThreadId.make("thread-2"),
+            new OrchestratorThreadMovedError({
+              commandId: launch2.commandId,
+              threadId: ThreadId.make("thread-2"),
+              label: "moving",
+              state: "departing",
+            }),
+          );
+          yield* service.triggerWebhook(jsonRequest(task, { repoId: "42" }));
+          const launch3 = yield* Queue.take(launches);
+          assert.isFalse(launch3.commandId.endsWith(":send"));
+          assert.isFalse(launch3.commandId.endsWith(":fresh"));
+
+          failSendError.set(
+            ThreadId.make("thread-3"),
+            new ThreadManagementService.ThreadManagementThreadArchivedError({
+              threadId: ThreadId.make("thread-3"),
+            }),
+          );
+          yield* service.triggerWebhook(jsonRequest(task, { repoId: "42" }));
+          const launch4 = yield* Queue.take(launches);
+          assert.isFalse(launch4.commandId.endsWith(":send"));
+          assert.isFalse(launch4.commandId.endsWith(":fresh"));
+
+          // Departing handoff shell is treated as closed without calling sendToThread.
+          shells.set(ThreadId.make("thread-4"), {
+            ...shells.get(ThreadId.make("thread-4"))!,
+            handoff: { state: "departing" } as OrchestrationV2ThreadShell["handoff"],
+          });
+          yield* service.triggerWebhook(jsonRequest(task, { repoId: "42" }));
+          const launch5 = yield* Queue.take(launches);
+          assert.isFalse(launch5.commandId.endsWith(":send"));
+          assert.isFalse(launch5.commandId.endsWith(":fresh"));
+          assert.equal(yield* Queue.size(sent), 0);
+
+          // Changing threadKey template clears old mappings so same value starts a fresh thread.
+          yield* service.upsert({
+            ...(yield* webhookTaskInput({
+              prompt: "Alert {{body.incidentId}}",
+              schedule: { type: "webhook", dedupe: { threadKey: "{{body.incidentId}}" } },
+            })),
+            id: task.id,
+          });
+          yield* service.triggerWebhook(jsonRequest(task, { incidentId: "42" }));
+          yield* Queue.take(launches);
+          assert.equal(yield* Queue.size(sent), 0);
+        }),
+      { nextThreadNumber: { value: 0 }, workers: new Map() },
+    ),
+);
+
+it.effect(
+  "uses updated new_thread and threadKey when a coalesced task is edited before its window closes",
+  () => {
+    const workers = new Map<string, Effect.Effect<void>>();
+    return withService(
+      ({ service, launches, sent }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({
+              prompt: "Alert {{body.key}} {{body.seq}}",
+              threadMode: "continue",
+              schedule: {
+                type: "webhook",
+                dedupe: { coalesceKey: "{{body.key}}", coalesceWindowSeconds: 10 },
+              },
+            }),
+          );
+          yield* service.triggerWebhook(jsonRequest(task, { key: "k1", seq: 1 }));
+          yield* service.upsert({
+            ...(yield* webhookTaskInput({
+              prompt: "Alert {{body.key}} {{body.seq}}",
+              threadMode: "new_thread",
+              schedule: {
+                type: "webhook",
+                dedupe: {
+                  threadKey: "{{body.key}}",
+                  coalesceKey: "{{body.key}}",
+                  coalesceWindowSeconds: 10,
+                },
+              },
+            })),
+            id: task.id,
+          });
+          yield* TestClock.adjust("10 seconds");
+          yield* workers.get("webhook-coalescing")!;
+          yield* Queue.take(launches);
+
+          yield* service.triggerWebhook(jsonRequest(task, { key: "k1", seq: 2 }));
+          yield* TestClock.adjust("10 seconds");
+          yield* workers.get("webhook-coalescing")!;
+          const reused = yield* Queue.take(sent);
+          assert.equal(reused.threadId, ThreadId.make("thread-1"));
+        }),
+      { nextThreadNumber: { value: 0 }, workers },
+    );
+  },
 );

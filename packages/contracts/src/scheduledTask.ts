@@ -123,12 +123,14 @@ const WebhookDedupeTemplate = Schema.String.check(
 
 const ScheduledTaskWebhookDedupe = Schema.Struct({
   replayKey: Schema.optional(WebhookDedupeTemplate),
+  threadKey: Schema.optional(WebhookDedupeTemplate),
   coalesceKey: Schema.optional(WebhookDedupeTemplate),
   coalesceWindowSeconds: Schema.optional(
     Schema.Int.check(Schema.isBetween({ minimum: 10, maximum: 3600 })),
   ),
 }).annotate({
-  description: "Key templates such as {{body.id}}. Window in seconds, default 120.",
+  description:
+    "Key templates such as {{body.id}}. threadKey reuses an open thread with the same key for new_thread tasks. Window in seconds, default 120.",
 });
 
 export const MAX_WEBHOOK_FILTERS = 16;
