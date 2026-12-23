@@ -390,6 +390,23 @@ function RedeemableSegment({
   );
 }
 
+/** Pace marker cut into a bar's top and bottom edges, clear of the labels drawn on the bar. */
+function PaceNotches({ at }: { readonly at: string }) {
+  return (["top", "bottom"] as const).map((edge) => (
+    <span
+      key={edge}
+      className={
+        edge === "top"
+          ? "absolute top-0 flex h-1 w-1.5 -translate-x-1/2 justify-center rounded-b-xs bg-background pb-px @2xl/pool:h-1.5 @2xl/pool:py-px"
+          : "absolute bottom-0 flex h-1 w-1.5 -translate-x-1/2 justify-center rounded-t-xs bg-background pt-px @2xl/pool:h-1.5 @2xl/pool:py-px"
+      }
+      style={{ left: at }}
+    >
+      <span className="h-full w-0.5 rounded-full bg-foreground" />
+    </span>
+  ));
+}
+
 function SegmentTriggers({
   account,
   window,
@@ -458,51 +475,42 @@ function SegmentTriggers({
           <button
             ref={segmentRef}
             type="button"
-            style={{ gridColumn: index, gridRow: 1, ...paceMark?.gappedTrack }}
+            style={{ gridColumn: index, gridRow: 1 }}
             aria-label={segmentLabel}
             className="relative h-5 min-w-0 cursor-pointer rounded-md bg-muted text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[popup-open]:ring-1 data-[popup-open]:ring-inset data-[popup-open]:ring-border @2xl/pool:h-8"
           />
         }
       >
         <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
-          {/* Clipped inside the rounded clip so the bar's own corners keep their antialiasing. */}
-          <div className="absolute inset-0" style={paceMark?.gap}>
-            <div
-              aria-hidden
-              className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
-              style={{ width: `${displayed}%` }}
-            >
-              <div className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
-              {showUsed && showRefillHatch && displayed > 0 ? (
-                <div
-                  aria-hidden
-                  className="absolute inset-y-0 right-0 opacity-20"
-                  style={{
-                    width: `${(hatchWidth / displayed) * 100}%`,
-                    ...hatchPattern,
-                  }}
-                />
-              ) : null}
-            </div>
-            {!showUsed && showRefillHatch ? (
+          <div
+            aria-hidden
+            className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
+            style={{ width: `${displayed}%` }}
+          >
+            <div className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
+            {showUsed && showRefillHatch && displayed > 0 ? (
               <div
                 aria-hidden
                 className="absolute inset-y-0 right-0 opacity-20"
                 style={{
-                  width: `${hatchWidth}%`,
+                  width: `${(hatchWidth / displayed) * 100}%`,
                   ...hatchPattern,
                 }}
               />
             ) : null}
           </div>
+          {!showUsed && showRefillHatch ? (
+            <div
+              aria-hidden
+              className="absolute inset-y-0 right-0 opacity-20"
+              style={{
+                width: `${hatchWidth}%`,
+                ...hatchPattern,
+              }}
+            />
+          ) : null}
+          {paceMark ? <PaceNotches at={paceMark.tick.left} /> : null}
         </div>
-        {paceMark ? (
-          <span
-            aria-hidden
-            className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-            style={paceMark.tick}
-          />
-        ) : null}
         <span
           aria-hidden
           className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-md text-3xs leading-none font-semibold text-foreground/80 tabular-nums @2xl/pool:hidden"
@@ -759,23 +767,14 @@ function ApiCreditCard({
           role="img"
           aria-label={summary}
           className="relative h-5 min-w-0 rounded-md bg-muted @2xl/pool:h-8"
-          style={paceMark?.gappedTrack}
         >
           <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
-            <div className="absolute inset-0" style={paceMark?.gap}>
-              <div
-                className="absolute inset-y-0 left-0 rounded-md opacity-35"
-                style={{ width: `${credit.percent}%`, backgroundColor: color }}
-              />
-            </div>
-          </div>
-          {paceMark ? (
-            <span
-              aria-hidden
-              className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-              style={paceMark.tick}
+            <div
+              className="absolute inset-y-0 left-0 rounded-md opacity-35"
+              style={{ width: `${credit.percent}%`, backgroundColor: color }}
             />
-          ) : null}
+            {paceMark ? <PaceNotches at={paceMark.tick.left} /> : null}
+          </div>
           <span
             aria-hidden
             className="absolute inset-0 flex items-center justify-center text-3xs leading-none font-semibold text-foreground/80 tabular-nums @2xl/pool:hidden"
