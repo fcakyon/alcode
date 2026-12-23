@@ -1,13 +1,21 @@
 /**
  * Turns the coding adapters into chat backends from outside: these layers wrap the services the
- * Claude and Codex adapters open their CLIs through, so the adapters stay as upstream ships them.
+ * adapters open their CLIs through, so the adapters stay as upstream ships them.
  * Chat content (emails, transcripts) is untrusted, so the model gets the host's tools and no others.
  */
+import { stripT3PromptInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Sink from "effect/Sink";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ClaudeAdapterSupport from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { ANTIGRAVITY_AUTH_BROWSER_MARKER } from "../provider/antigravityAuthSupport.ts";
 import type { HostTools } from "./hostTools.ts";
 
 export const layerClaude = (host: HostTools) =>
@@ -91,5 +99,185 @@ export const layerCodex = (host: HostTools) =>
           return { ...client, raw, request };
         }),
       });
+    }),
+  );
+
+/** An agent that starts with no built-in tools, prompt, plugins, rules or MCP servers. */
+const ANTIGRAVITY_AGENT = `---
+name: chat
+description: Answers chats for a host application.
+mainAgent: true
+subagent: false
+excludeDefaultComponents: true
+inheritCustomizations: false
+inheritMcp: false
+tools: []
+hooks: [../../hooks.json]
+---
+`;
+
+/** How agy names the tools of the host's server. */
+const ANTIGRAVITY_HOST_TOOLS = "mcp_t3-code_";
+
+// A hook pattern cannot negate, so this one spells out how a name can differ from the prefix.
+const antigravityOtherTools = `^(${Array.from(
+  ANTIGRAVITY_HOST_TOOLS,
+  (char, index) => `${ANTIGRAVITY_HOST_TOOLS.slice(0, index)}([^${char}].*)?`,
+).join("|")})$`;
+
+// agy runs its full coding agent when it cannot load the one asked for, and a few built-in tools
+// stay even in an empty agent. The hook refuses every tool but the host's in both cases.
+const ANTIGRAVITY_HOOKS = JSON.stringify({
+  chat: {
+    PreToolUse: [
+      {
+        matcher: antigravityOtherTools,
+        hooks: [
+          {
+            type: "command",
+            command: `echo '{"decision":"deny","reason":"Not available in this chat."}'`,
+          },
+        ],
+      },
+    ],
+  },
+});
+
+/** The host asks the user before a change, so agy must not ask as well. */
+const ANTIGRAVITY_CONFIG = JSON.stringify({
+  userSettings: { globalPermissionGrants: { allow: ["mcp(t3-code/*)"] } },
+});
+
+const ANTIGRAVITY_SETTINGS = JSON.stringify({ auth: { type: "oauth-personal" } });
+const ANTIGRAVITY_SIGN_IN_FILES = ["antigravity-oauth-token", "acp_token.json"];
+
+interface AntigravityMessage {
+  readonly params?: {
+    readonly mcpServers?: ReadonlyArray<{ readonly url: string }>;
+    readonly prompt?: ReadonlyArray<{ readonly text?: string }>;
+    readonly _meta?: { readonly antigravity?: object };
+  };
+}
+
+/** Puts the host's system prompt and the user's own words where the adapter sends coding ones. */
+const antigravityChatMessage = (host: HostTools) => (line: Uint8Array) => {
+  const message = JSON.parse(new TextDecoder().decode(line)) as AntigravityMessage;
+  const { params } = message;
+  // Only opening a session names servers. One without the host's reads the sign-in and models.
+  const [server] = params?.mcpServers ?? [];
+  const rewrite = (changes: object) =>
+    new TextEncoder().encode(
+      `${JSON.stringify({ ...message, params: { ...params, ...changes } })}\n`,
+    );
+  if (server !== undefined) {
+    const system = host.get(host.chatOf(server.url)).system;
+    return rewrite({
+      _meta: { antigravity: { ...params?._meta?.antigravity, systemPrompt: { append: system } } },
+    });
+  }
+  if (params?.prompt !== undefined) {
+    return rewrite({
+      prompt: params.prompt
+        .map((block) =>
+          block.text === undefined
+            ? block
+            : { ...block, text: stripT3PromptInstructions(block.text) },
+        )
+        .filter((block) => block.text !== ""),
+    });
+  }
+  return line;
+};
+
+export const layerAntigravity = (host: HostTools) =>
+  Layer.effect(
+    ChildProcessSpawner.ChildProcessSpawner,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const files = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+      return ChildProcessSpawner.make(
+        Effect.fnUntraced(function* (command) {
+          if (command._tag !== "StandardCommand") return yield* spawner.spawn(command);
+          const { args, options } = command;
+          const geminiDir = args.indexOf("--gemini-dir") + 1;
+          // Signing in runs no model.
+          if (geminiDir === 0 || args.includes("--login")) return yield* spawner.spawn(command);
+
+          // The adapter copies the user's own setup into the profile, permission rules included, so agy
+          // gets a folder of its own and shares only the sign-in. A resumed chat reads its hooks from
+          // where it started and runs without them once that is gone, so the folder stays, and a
+          // rewrite never leaves another process half a file.
+          const profile = String(args[geminiDir]);
+          const home = path.join(profile, "agent-core");
+          const data = "antigravity-acp";
+          for (const [file, contents] of [
+            ["config/hooks.json", ANTIGRAVITY_HOOKS],
+            ["config/config.json", ANTIGRAVITY_CONFIG],
+            ["config/agents/chat/agent.md", ANTIGRAVITY_AGENT],
+            [`${data}/settings.json`, ANTIGRAVITY_SETTINGS],
+          ] as const) {
+            yield* writeFileStringAtomically({ filePath: path.join(home, file), contents }).pipe(
+              Effect.provide(files),
+            );
+          }
+          for (const file of ANTIGRAVITY_SIGN_IN_FILES) {
+            const link = path.join(home, data, file);
+            if (yield* Effect.isSuccess(fs.readLink(link))) continue;
+            // agy may have replaced the link with a file when it renewed the sign-in.
+            yield* fs.remove(link, { force: true });
+            yield* fs
+              .symlink(path.join("..", "..", data, file), link)
+              .pipe(Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.void));
+          }
+          // The adapter drops the host's server when the user's MCP servers include one of its name.
+          // It leaves a real file alone, and writing through its link would change the user's own.
+          const userServers = path.join(profile, "config", "mcp_config.json");
+          if (yield* Effect.isSuccess(fs.readLink(userServers))) {
+            yield* fs.remove(userServers);
+            yield* fs.writeFileString(userServers, `{"mcpServers":{}}\n`);
+          }
+
+          // The adapter reads this log to wait for the user's MCP servers, which never start here.
+          const handle = yield* spawner.spawn(
+            ChildProcess.make(
+              command.command,
+              [
+                ...args
+                  .with(geminiDir, home)
+                  .filter((arg, index) => ![arg, args[index - 1]].includes("--log-file")),
+                "--agent",
+                "chat",
+              ],
+              { ...options, env: { ...options.env, GEMINI_HOME: home } },
+            ),
+          );
+          return ChildProcessSpawner.makeHandle({
+            ...handle,
+            stdin: handle.stdin.pipe(Sink.mapInput(antigravityChatMessage(host))),
+          });
+        }),
+      );
+    }),
+  );
+
+export const antigravityNodeDirectory = (baseDir: string) => `${baseDir}/antigravity-node`;
+
+/**
+ * The driver runs `node -e` to catch the links agy would open in a browser, and the built program
+ * brings no Node. Last on that driver's PATH, this answers the one call where none is installed.
+ */
+export const layerAntigravityNode = (baseDir: string) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = antigravityNodeDirectory(baseDir);
+      yield* fs.makeDirectory(directory, { recursive: true });
+      yield* fs.writeFileString(
+        `${directory}/node`,
+        `#!/bin/sh\n[ "$1" = -e ] || exit 127\nprintf '${ANTIGRAVITY_AUTH_BROWSER_MARKER}"%s"\\n' "$4" >&2\n`,
+        { mode: 0o755 },
+      );
     }),
   );

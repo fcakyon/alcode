@@ -39,7 +39,7 @@ export type HostTools = Awaited<ReturnType<typeof listen>>;
 
 /**
  * Hands each tool call to the host application while the CLI waits for the answer, so tools and
- * their permissions stay in the host. Codex calls `call` directly, Claude over loopback MCP.
+ * their permissions stay in the host. Codex calls `call` directly, the others over loopback MCP.
  */
 export const listen = async (onCall: (call: HostToolCall) => void) => {
   const chats = new Map<string, Chat>();
@@ -50,6 +50,9 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
     if (chat === undefined) throw new Error(`No open chat for ${chatId}.`);
     return chat;
   };
+
+  /** The chat an `endpoint` belongs to, from its path. */
+  const chatOf = (url: string) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
 
   const call = (chatId: string, name: string, args: unknown) =>
     new Promise<HostToolResult>((resolve) => {
@@ -82,7 +85,7 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
   };
 
   const serve = async (request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResponse) => {
-    const chatId = decodeURIComponent((request.url ?? "").slice(1));
+    const chatId = chatOf(request.url ?? "");
     const chat = chats.get(chatId);
     if (chat === undefined || request.headers.authorization !== `Bearer ${chat.token}`) {
       return void response.writeHead(401).end();
@@ -120,6 +123,7 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
 
   return {
     get,
+    chatOf,
     call,
     open: (chatId: string, { system, tools }: HostChat) => {
       const token = NodeCrypto.randomBytes(32).toString("hex");

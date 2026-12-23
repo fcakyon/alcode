@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import type { HostToolCall } from "./hostTools.ts";
 
-export const CoreProvider = Schema.Literals(["claude", "chatgpt"]);
+export const CoreProvider = Schema.Literals(["claude", "chatgpt", "antigravity"]);
 export type CoreProvider = typeof CoreProvider.Type;
 
 const ChatRequest = Schema.Struct({
@@ -28,6 +28,12 @@ export const AgentCoreRequest = Schema.Union([
   Schema.Struct({ method: Schema.Literal("status") }),
   /** Installs a missing CLI and signs in when signed out. Ends in `connected` or `failed`. */
   Schema.Struct({ method: Schema.Literal("connect"), provider: CoreProvider }),
+  /** The code the user copied from the sign-in page, after a `connection` with `needsCode`. */
+  Schema.Struct({
+    method: Schema.Literal("connect.code"),
+    provider: CoreProvider,
+    code: Schema.String,
+  }),
   ChatRequest,
   Schema.Struct({
     method: Schema.Literal("tool.result"),
@@ -60,6 +66,8 @@ export type AgentCoreEvent =
       readonly phase: "installing" | "signing-in" | "connected" | "failed";
       /** The provider's sign-in page, for the host to open. */
       readonly url?: string;
+      /** That page ends with a code instead of returning by itself. Send it as `connect.code`. */
+      readonly needsCode?: true;
       readonly message?: string;
     }
   | {

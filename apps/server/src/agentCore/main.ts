@@ -1,7 +1,7 @@
 /**
- * Runs Claude and ChatGPT chats on the user's own CLI logins for a host application, with no
- * server, database or UI of its own. The host starts this process and exchanges one JSON object
- * per line: requests on stdin, events on stdout, logs on stderr. See protocol.ts.
+ * Runs Claude, ChatGPT and Antigravity chats on the user's own CLI logins for a host application,
+ * with no server, database or UI of its own. The host starts this process and exchanges one JSON
+ * object per line: requests on stdin, events on stdout, logs on stderr. See protocol.ts.
  */
 import * as NodeOS from "node:os";
 import * as NodeReadline from "node:readline";
@@ -59,8 +59,13 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProviderProcesses from "../process/providerProcesses.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as AntigravityInstallation from "../provider/AntigravityInstallation.ts";
 import * as CodexInstallation from "../provider/CodexInstallation.ts";
 import * as CodexManagedTokenBroker from "../provider/CodexManagedTokenBroker.ts";
+import {
+  AntigravityDriver,
+  type AntigravityDriverEnv,
+} from "../provider/Drivers/AntigravityDriver.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "../provider/Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "../provider/Drivers/CodexDriver.ts";
 import * as ModelManifest from "../provider/ModelManifest.ts";
@@ -83,6 +88,7 @@ import {
 const PROVIDERS = {
   claude: { id: "claudeAgent", driver: ClaudeDriver },
   chatgpt: { id: "codex", driver: CodexDriver },
+  antigravity: { id: "antigravity", driver: AntigravityDriver },
 } as const;
 const FINISHED = ["succeeded", "failed", "cancelled"];
 const OWNER = "host";
@@ -138,7 +144,12 @@ const program = Effect.fn("AgentCore.program")(function* (
     provider: CoreProvider,
     instance: ProviderInstance,
   ) {
-    const snapshot = yield* instance.snapshot.refresh;
+    let snapshot = yield* instance.snapshot.refresh;
+    if (snapshot.installed && snapshot.auth.status === "unknown" && instance.refreshModels) {
+      // Antigravity reports its sign-in and models only in a session, and this opens one.
+      yield* Effect.ignore(instance.refreshModels());
+      snapshot = yield* instance.snapshot.getSnapshot;
+    }
     return {
       provider,
       installed: snapshot.installed,
@@ -174,7 +185,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     }
     if (!current.connected) {
       const auth = yield* Effect.fromNullishOr(instance.auth);
-      // The browser is on this machine, so the sign-in page answers the CLI and shows no code.
+      // The browser is on this machine, so the page can answer the CLI. Antigravity's still shows a code.
       const { flowId } = yield* auth.start(OWNER, undefined, undefined, undefined, "server");
       const finished = yield* auth.subscribe(OWNER).pipe(
         Stream.filter((state) => state.flowId === flowId),
@@ -187,6 +198,7 @@ const program = Effect.fn("AgentCore.program")(function* (
               provider,
               phase: "signing-in",
               ...(state.authorizationUrl === null ? {} : { url: state.authorizationUrl }),
+              ...(state.interaction?.type === "credentials" ? { needsCode: true } : {}),
               ...(state.message === null ? {} : { message: state.message }),
             });
           }),
@@ -201,6 +213,28 @@ const program = Effect.fn("AgentCore.program")(function* (
       }
     }
     emit({ event: "connection", provider, phase: "connected" });
+  });
+
+  const sendCode = Effect.fn("AgentCore.sendCode")(function* (
+    provider: CoreProvider,
+    code: string,
+  ) {
+    const instance = yield* instanceOf(provider);
+    const auth = yield* Effect.fromNullishOr(instance.auth);
+    const state = Option.getOrUndefined(yield* Stream.runHead(auth.subscribe(OWNER)));
+    const interaction = state?.interaction;
+    if (!auth.respond || !state?.flowId || interaction?.type !== "credentials") {
+      return yield* Effect.die(new Error(`No ${provider} sign-in is waiting for a code.`));
+    }
+    yield* auth.respond(OWNER, {
+      instanceId: instance.instanceId,
+      flowId: state.flowId,
+      interactionId: interaction.id,
+      response: {
+        type: "credentials",
+        values: Object.fromEntries(interaction.fields.map(({ name }) => [name, code])),
+      },
+    });
   });
 
   const endTurn = (
@@ -440,6 +474,8 @@ const program = Effect.fn("AgentCore.program")(function* (
           ),
         );
       }
+      case "connect.code":
+        return yield* sendCode(request.provider, request.code);
       case "chat": {
         const chat: Chat = chats.get(request.chat) ?? {
           scope: yield* Scope.fork(rootScope),
@@ -528,10 +564,22 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
       ProviderEventLoggers.NoOpProviderEventLoggers,
     ),
   );
-  return ProviderInstanceRegistry.layer<ClaudeDriverEnv | CodexDriverEnv>({
-    drivers: [ClaudeDriver, CodexDriver],
+  const antigravityPath = {
+    name: "PATH",
+    value: `${process.env.PATH ?? ""}:${ChatOnly.antigravityNodeDirectory(baseDir)}`,
+    sensitive: false,
+  };
+  return ProviderInstanceRegistry.layer<ClaudeDriverEnv | CodexDriverEnv | AntigravityDriverEnv>({
+    drivers: Object.values(PROVIDERS).map(({ driver }) => driver),
     configMap: Object.fromEntries(
-      Object.values(PROVIDERS).map(({ id, driver }) => [id, { driver: driver.driverKind }]),
+      Object.values(PROVIDERS).map(({ id, driver }) => [
+        id,
+        {
+          driver: driver.driverKind,
+          enabled: true,
+          environment: driver === AntigravityDriver ? [antigravityPath] : [],
+        },
+      ]),
     ),
   }).pipe(
     Layer.provideMerge(
@@ -540,10 +588,12 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
         ChatOnly.layerCodex(tools).pipe(
           Layer.provide(CodexAdapterSupport.layerAppServerClientFactory),
         ),
+        ChatOnly.layerAntigravity(tools),
       ),
     ),
     Layer.provideMerge(CodexManagedTokenBroker.layer),
     Layer.provideMerge(CodexInstallation.CodexInstallation.layer),
+    Layer.provideMerge(AntigravityInstallation.AntigravityInstallation.layer),
     Layer.provideMerge(ProviderHostLive.layer),
     Layer.provideMerge(SecretResolver.layer),
     Layer.provideMerge(services),
@@ -555,6 +605,7 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
     Layer.provideMerge(ProcessRunner.layer),
     Layer.provideMerge(settings),
     Layer.provideMerge(config),
+    Layer.provideMerge(ChatOnly.layerAntigravityNode(baseDir)),
     Layer.provideMerge(platform),
     Layer.provideMerge(Logger.layer([Logger.withConsoleError(Logger.formatLogFmt)])),
   );
