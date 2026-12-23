@@ -25,7 +25,7 @@ const ChatRequest = Schema.Struct({
 export type ChatRequest = typeof ChatRequest.Type;
 
 export const AgentCoreRequest = Schema.Union([
-  Schema.Struct({ method: Schema.Literal("status") }),
+  Schema.Struct({ method: Schema.Literal("status"), provider: CoreProvider }),
   /** Installs a missing CLI and signs in when signed out. Ends in `connected` or `failed`. */
   Schema.Struct({ method: Schema.Literal("connect"), provider: CoreProvider }),
   /** The code the user copied from the sign-in page, after a `connection` with `needsCode`. */

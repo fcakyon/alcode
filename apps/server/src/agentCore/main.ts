@@ -78,6 +78,7 @@ import * as SecretResolver from "../secrets/SecretResolver.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ChatOnly from "./chatOnly.ts";
 import * as HostTools from "./hostTools.ts";
+import { newestModels } from "./models.ts";
 import {
   type AgentCoreEvent,
   AgentCoreRequest,
@@ -155,7 +156,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       installed: snapshot.installed,
       connected: snapshot.auth.status === "authenticated",
       plan: snapshot.auth.label ?? null,
-      models: snapshot.models.map(({ slug, name, isDefault }) => ({
+      models: newestModels(snapshot.models).map(({ slug, name, isDefault }) => ({
         id: slug,
         name,
         isDefault: isDefault === true,
@@ -449,16 +450,11 @@ const program = Effect.fn("AgentCore.program")(function* (
 
   const handle = Effect.fn("AgentCore.handle")(function* (request: AgentCoreRequest) {
     switch (request.method) {
-      case "status":
-        return yield* Effect.forEach(
-          CoreProvider.literals,
-          (provider) =>
-            instanceOf(provider).pipe(
-              Effect.flatMap((instance) => status(provider, instance)),
-              Effect.map((current) => emit({ event: "status", ...current })),
-            ),
-          { concurrency: "unbounded", discard: true },
-        );
+      case "status": {
+        const { provider } = request;
+        const current = yield* status(provider, yield* instanceOf(provider));
+        return emit({ event: "status", ...current });
+      }
       case "connect": {
         const { provider } = request;
         return yield* connect(provider).pipe(
