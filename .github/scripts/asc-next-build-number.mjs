@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 
 const DEFAULT_API_BASE_URL = "https://api.appstoreconnect.apple.com";
-const DEFAULT_BUNDLE_ID = "com.akyonlabs.alcode";
+export const DEFAULT_BUNDLE_ID = "com.akyonlabs.alcode";
 const DEFAULT_PBXPROJ_PATH = "apps/mobile-nitro/ios/ReactNitro.xcodeproj/project.pbxproj";
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 
