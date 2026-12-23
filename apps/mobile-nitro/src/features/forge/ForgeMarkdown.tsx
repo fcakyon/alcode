@@ -23,6 +23,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Image, Text, View } from "nitro-ui-renderer";
 
@@ -37,12 +38,14 @@ import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import type { ImageGalleryItem } from "../files/FilePreviews.tsx";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
-import { Markdown, type MarkdownImage } from "../markdown/Markdown.tsx";
+import { InlineResolvedMarkdown } from "../markdown/InlineResolvedMarkdown.tsx";
+import { Markdown, type MarkdownImage, type MarkdownProps } from "../markdown/Markdown.tsx";
 import { useTimelineEmbedWidth } from "../thread/embedWidth.ts";
 import { openThreadPullRequest } from "../thread/git/threadGit.ts";
 import { displaySize } from "../thread/ViewedImages.tsx";
 import {
   forgeGalleryIndex,
+  forgeInlineAssets,
   forgeMediaSource,
   forgeMediaUri,
   type ForgeMediaLocation,
@@ -114,13 +117,13 @@ function useForgeMediaLocation(): ForgeMediaLocation | null {
       ? projectAtomOrNone(environmentId, params.projectId)
       : projectAtomOrNone(undefined as unknown as EnvironmentId, undefined),
   );
-  if (explicit !== null) return explicit;
-  if (environmentId === undefined || project?.workspaceRoot === undefined) return null;
-  return {
-    environmentId,
-    cwd: project.workspaceRoot,
-    ...(params?.repository ? { repository: params.repository } : {}),
-  };
+  const cwd = project?.workspaceRoot;
+  const repository = params?.repository;
+  return useMemo(() => {
+    if (explicit !== null) return explicit;
+    if (environmentId === undefined || cwd === undefined) return null;
+    return { environmentId, cwd, ...(repository ? { repository } : {}) };
+  }, [explicit, environmentId, cwd, repository]);
 }
 
 function useForgeMediaUrl(url: string, location: ForgeMediaLocation | null) {
@@ -263,6 +266,29 @@ function ForgeMediaAttachment(props: {
   );
 }
 
+/** Markdown whose inline forge images load through the environment's credentials. */
+function ForgeText(
+  props: MarkdownProps & {
+    readonly location: ForgeMediaLocation | null;
+    readonly resolveUrl: (url: string) => string;
+  },
+) {
+  const { location, resolveUrl, ...markdown } = props;
+  const inlineAssets = useMemo(
+    () => forgeInlineAssets(props.text, location, resolveUrl, Platform.OS === "ios"),
+    [props.text, location, resolveUrl],
+  );
+  return location === null || inlineAssets.length === 0 ? (
+    <Markdown {...markdown} />
+  ) : (
+    <InlineResolvedMarkdown
+      {...markdown}
+      environmentId={location.environmentId}
+      inlineAssets={inlineAssets}
+    />
+  );
+}
+
 function collectGalleryItems(
   segments: ReadonlyArray<PullRequestBodySegment>,
   location: ForgeMediaLocation | null,
@@ -306,6 +332,7 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
   readonly artifactUrl?: string;
   readonly onTaskListItemPress?: (index: number, checked: boolean, text: string) => void;
 }) {
+  const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const params = useRoute().params as
     | { readonly environmentId?: EnvironmentId; readonly projectId?: string }
@@ -361,19 +388,41 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
     [location, gallery, resolveUrl],
   );
 
+  const onImagePress = useCallback(
+    (href: string, signed?: boolean) => {
+      const url = resolveUrl(href);
+      if (location === null) {
+        openUrl(url);
+        return;
+      }
+      openImagePreview(navigation, {
+        environmentId: location.environmentId,
+        title: m(msg("Image")),
+        // An image the server would not sign is on screen from its own URL.
+        ...forgeMediaSource(url, signed ? location : null),
+      });
+    },
+    [location, m, navigation, resolveUrl],
+  );
+
+  const markdownText = (text: string, key?: string) => (
+    <ForgeText
+      key={key}
+      variant="forge"
+      text={text}
+      location={location}
+      resolveUrl={resolveUrl}
+      onLinkPress={onLinkPress}
+      onImagePress={onImagePress}
+      onTaskListItemPress={props.onTaskListItemPress}
+      renderImage={renderImage}
+    />
+  );
+
   const renderSegments = (list: ReadonlyArray<PullRequestBodySegment>) =>
     list.map((segment) => {
       if (segment.kind === "markdown") {
-        return (
-          <Markdown
-            key={segment.id}
-            variant="forge"
-            text={segment.text}
-            onLinkPress={onLinkPress}
-            onTaskListItemPress={props.onTaskListItemPress}
-            renderImage={renderImage}
-          />
-        );
+        return markdownText(segment.text, segment.id);
       }
       if (segment.kind === "attachment") {
         return (
@@ -411,15 +460,7 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
     });
 
   if (segments.length === 1 && segments[0]?.kind === "markdown") {
-    return (
-      <Markdown
-        variant="forge"
-        text={segments[0].text}
-        onLinkPress={onLinkPress}
-        onTaskListItemPress={props.onTaskListItemPress}
-        renderImage={renderImage}
-      />
-    );
+    return markdownText(segments[0].text);
   }
 
   return <View layout={{ gap: 10 }}>{renderSegments(segments)}</View>;

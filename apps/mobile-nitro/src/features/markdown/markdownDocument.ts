@@ -651,11 +651,12 @@ interface LineImageToken {
 
 /**
  * Finds all non-code bare markdown & HTML `<img>` tokens on a single paragraph line,
- * skipping inline code spans and linked images (`[![alt](img)](href)`).
+ * skipping inline code spans and, unless `linked`, linked images (`[![alt](img)](href)`).
  */
 function findLineImages(
   line: string,
   definitions: ReadonlyMap<string, string>,
+  linked = false,
 ): ReadonlyArray<LineImageToken> {
   const tokens: LineImageToken[] = [];
   let pos = 0;
@@ -674,7 +675,13 @@ function findLineImages(
       continue;
     }
     // Skip linked images [![alt](img)](href): RN keeps linked images inline rather than block slots.
-    if (ch === "[" && line[pos + 1] === "!" && line[pos + 2] === "[" && !isEscapedAt(line, pos)) {
+    if (
+      !linked &&
+      ch === "[" &&
+      line[pos + 1] === "!" &&
+      line[pos + 2] === "[" &&
+      !isEscapedAt(line, pos)
+    ) {
       const inner = parseMarkdownImageAt(line, pos + 1, definitions);
       if (inner !== null && line[inner.end] === "]" && line[inner.end + 1] === "(") {
         const closeHref = line.indexOf(")", inner.end + 2);
@@ -822,7 +829,10 @@ export const markdownParts = cached((markdown: string): ReadonlyArray<MarkdownPa
  * Extracts inline markdown image destinations that remained inside a markdown text part
  * (e.g. inside bullet lists, blockquotes, tables, or mid-sentence prose), outside code blocks.
  */
-export function extractInlineMarkdownImageUrls(markdown: string): ReadonlyArray<string> {
+export function extractInlineMarkdownImageUrls(
+  markdown: string,
+  linked = false,
+): ReadonlyArray<string> {
   if (!markdown.includes("![") && !/<img\b/i.test(markdown)) return [];
   const scan = mediaScanSource(markdown);
   const definitions = markdown.includes("]:")
@@ -832,7 +842,7 @@ export function extractInlineMarkdownImageUrls(markdown: string): ReadonlyArray<
   const seen = new Set<string>();
   visitMarkdownLines(scan, (line, _start, code) => {
     if (code) return;
-    for (const token of findLineImages(line, definitions)) {
+    for (const token of findLineImages(line, definitions, linked)) {
       if (!seen.has(token.image.url)) {
         seen.add(token.image.url);
         urls.push(token.image.url);
