@@ -4,6 +4,8 @@ import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@t3tools/contrac
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { AssetUrlState } from "../../state/assets.ts";
+import type { InlineAssetEntry } from "../markdown/InlineResolvedMarkdown.tsx";
+import { extractInlineMarkdownImageUrls, markdownParts } from "../markdown/markdownDocument.ts";
 
 export interface ForgeMediaLocation {
   readonly environmentId: EnvironmentId;
@@ -33,6 +35,25 @@ export function forgeMediaSource(
         },
       }
     : { url: direct };
+}
+
+/**
+ * The forge images the native Markdown view downloads itself (in tables, lists and sentences).
+ * `linked` adds `[![alt](img)](href)`, which only iOS draws: Android reads it as a link to `img`.
+ */
+export function forgeInlineAssets(
+  text: string,
+  location: ForgeMediaLocation | null,
+  resolveUrl: (url: string) => string,
+  linked: boolean,
+): ReadonlyArray<InlineAssetEntry> {
+  const hrefs = markdownParts(text).flatMap((part) =>
+    part.kind === "image" ? [] : extractInlineMarkdownImageUrls(part.text, linked),
+  );
+  return [...new Set(hrefs)].flatMap((href) => {
+    const source = forgeMediaSource(resolveUrl(href), location);
+    return "resource" in source ? [{ href, resource: source.resource, srcFragment: "" }] : [];
+  });
 }
 
 /**

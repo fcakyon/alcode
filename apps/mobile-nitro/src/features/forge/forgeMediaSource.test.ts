@@ -1,6 +1,11 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-import { forgeGalleryIndex, forgeMediaSource, forgeMediaUri } from "./forgeMediaSource.ts";
+import {
+  forgeGalleryIndex,
+  forgeInlineAssets,
+  forgeMediaSource,
+  forgeMediaUri,
+} from "./forgeMediaSource.ts";
 
 describe("forgeMediaSource", () => {
   it("falls back to direct URL when unproxied or when server signing fails", () => {
@@ -60,5 +65,38 @@ describe("forgeMediaSource", () => {
     expect(forgeGalleryIndex(gallery, second)).toBe(1);
     expect(forgeGalleryIndex(gallery, "https://example.com/inline.png")).toBeUndefined();
     expect(forgeGalleryIndex({ ...gallery, items: [{ title: "first" }] }, first)).toBeUndefined();
+  });
+
+  it("authorizes the private images a table draws, not the ones drawn on their own line", () => {
+    const location = {
+      environmentId: EnvironmentId.make("env-1"),
+      cwd: "/repo",
+      repository: "owner/repo",
+    };
+    const asset = (id: string) => `https://github.com/user-attachments/assets/${id}`;
+    const text = [
+      `![Alone](${asset("alone")})`,
+      "",
+      "| Before | After |",
+      "| --- | --- |",
+      `| ![Before](${asset("before")}) | [![After](${asset("after")})](https://example.com) |`,
+      `| ![Before](${asset("before")}) | ![Badge](https://img.shields.io/badge/a-b-green.svg) |`,
+      "| ![File](/owner/repo/raw/main/shot.png) | |",
+    ].join("\n");
+    const resolveUrl = (url: string) => (url.startsWith("/") ? `https://github.com${url}` : url);
+    const assets = forgeInlineAssets(text, location, resolveUrl, true);
+    expect(
+      assets.map(({ href, resource }) => [href, "url" in resource ? resource.url : null]),
+    ).toEqual([
+      [asset("before"), asset("before")],
+      [asset("after"), asset("after")],
+      [
+        "/owner/repo/raw/main/shot.png",
+        "https://raw.githubusercontent.com/owner/repo/main/shot.png",
+      ],
+    ]);
+    expect(
+      forgeInlineAssets(text, location, resolveUrl, false).map(({ href }) => href),
+    ).not.toContain(asset("after"));
   });
 });
