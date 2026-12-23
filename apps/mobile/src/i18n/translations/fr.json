@@ -7635,5 +7635,8 @@
   "663697a11caf64f9": "Cela a pris trop de temps, donc AlCode ne l’a pas fait. Réessayez.",
   "5a5385e5569ac8ca": "AlCode n’a pas pu lire les branches du projet. Réessayez.",
   "e6d2ecd18d6346bf": ["Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Modifier, puis Ajouter un widget. Recherchez AlCode et ajoutez Custom Widget. Maintenez ensuite le doigt dessus, touchez Modifier le widget et choisissez « ", ["title"], " »."],
-  "e0185b2ca1c29d44": ["Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Widgets et ajoutez Custom Widget de AlCode. Choisissez ensuite « ", ["title"], " »."]
+  "e0185b2ca1c29d44": ["Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Widgets et ajoutez Custom Widget de AlCode. Choisissez ensuite « ", ["title"], " »."],
+  "37c6a3942269bdd0": "Clé de fil",
+  "48a173ea2efad2c6": "Réutilise un fil ouvert avec la même clé au lieu d'en démarrer un nouveau. Les fils résolus ou archivés démarrent un nouveau fil.",
+  "4fa6d82ca0fe0bc3": "Réutilise un fil ouvert avec la même clé au lieu d'en démarrer un nouveau. Les fils résolus ou archivés démarrent un nouveau fil."
 }

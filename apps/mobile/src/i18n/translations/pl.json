@@ -8245,5 +8245,8 @@
   "663697a11caf64f9": "Trwało to zbyt długo, więc AlCode tego nie zrobił. Spróbuj ponownie.",
   "5a5385e5569ac8ca": "AlCode nie mógł odczytać gałęzi projektu. Spróbuj ponownie.",
   "e6d2ecd18d6346bf": ["Przytrzymaj puste miejsce na ekranie głównym, stuknij Edytuj, a potem Dodaj widżet. Wyszukaj AlCode i dodaj Custom Widget. Następnie przytrzymaj go, stuknij Edytuj widżet i wybierz „", ["title"], "”."],
-  "e0185b2ca1c29d44": ["Przytrzymaj puste miejsce na ekranie głównym, stuknij Widżety i dodaj Custom Widget z AlCode. Następnie wybierz „", ["title"], "”."]
+  "e0185b2ca1c29d44": ["Przytrzymaj puste miejsce na ekranie głównym, stuknij Widżety i dodaj Custom Widget z AlCode. Następnie wybierz „", ["title"], "”."],
+  "37c6a3942269bdd0": "Klucz wątku",
+  "48a173ea2efad2c6": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek.",
+  "4fa6d82ca0fe0bc3": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek."
 }

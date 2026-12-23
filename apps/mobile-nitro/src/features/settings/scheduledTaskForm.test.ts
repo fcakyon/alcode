@@ -12,6 +12,7 @@ describe("scheduleDraftForTask", () => {
   it("sends dedupe settings only when edited and rejects invalid windows", () => {
     const dedupe = {
       replayKey: "{{headers.delivery-id}}",
+      threadKey: "{{body.resourceId}}:{{body.code}}",
       coalesceKey: "{{body.id}}",
       coalesceWindowSeconds: 3600,
     };
@@ -25,6 +26,7 @@ describe("scheduleDraftForTask", () => {
       scheduleFromDraft({
         ...draft,
         replayKey: " \n ",
+        threadKey: " ",
         coalesceKey: " \t ",
         coalesceWindowSeconds: "",
       }),
@@ -33,12 +35,19 @@ describe("scheduleDraftForTask", () => {
       scheduleFromDraft({
         ...draft,
         replayKey: `  ${dedupe.replayKey}  `,
+        threadKey: `  ${dedupe.threadKey}  `,
         coalesceKey: `\t${dedupe.coalesceKey}\n`,
         coalesceWindowSeconds: "240",
       }),
     ).toMatchObject({ dedupe: { ...dedupe, coalesceWindowSeconds: 240 } });
     expect(
-      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
+      scheduleFromDraft({
+        ...draft,
+        replayKey: "",
+        threadKey: "",
+        coalesceKey: "",
+        coalesceWindowSeconds: "",
+      }),
     ).toMatchObject({ dedupe: {} });
     for (const coalesceWindowSeconds of ["9", "3601", "1.5", "abc"]) {
       expect(scheduleFromDraft({ ...draft, coalesceWindowSeconds })).toBeNull();
@@ -125,6 +134,9 @@ describe("scheduleFromDraft", () => {
 it("rejects dedupe keys without valid request placeholders", () => {
   expect(
     scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "webhook", replayKey: "literal" }),
+  ).toBeNull();
+  expect(
+    scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "webhook", threadKey: "{{body.bad" }),
   ).toBeNull();
   expect(
     scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "webhook", coalesceKey: "{{body.bad" }),

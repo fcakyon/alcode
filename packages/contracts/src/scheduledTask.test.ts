@@ -28,10 +28,25 @@ it.each(["literal", "{{body.bad", "{{unknown.field}}"])(
   (replayKey) => {
     expect(() => decodeUpsertSchedule({ type: "webhook", dedupe: { replayKey } })).toThrow();
     expect(() =>
+      decodeUpsertSchedule({ type: "webhook", dedupe: { threadKey: replayKey } }),
+    ).toThrow();
+    expect(() =>
       decodeUpsertSchedule({ type: "webhook", dedupe: { coalesceKey: replayKey } }),
     ).toThrow();
   },
 );
+
+it("accepts a valid threadKey template", () => {
+  expect(
+    decodeUpsertSchedule({
+      type: "webhook",
+      dedupe: { threadKey: "{{body.resourceId}}:{{body.payload.code}}" },
+    }),
+  ).toEqual({
+    type: "webhook",
+    dedupe: { threadKey: "{{body.resourceId}}:{{body.payload.code}}" },
+  });
+});
 
 describe("WebhookFilterPath", () => {
   it.each(["body", "headers.x-event", "body.items[].name", "body.[].id"])(

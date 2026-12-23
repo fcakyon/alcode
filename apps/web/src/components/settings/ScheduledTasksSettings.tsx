@@ -42,6 +42,7 @@ import {
   emptyWebhookFilterDraft,
   parseWebhookFilterDrafts,
   removeWebhookFilterDraft,
+  webhookDedupeDraft,
   WEBHOOK_FILTER_OPS,
   webhookFilterDraftsChanged,
   type WebhookFilterDraft,
@@ -256,9 +257,7 @@ const EMPTY_DRAFT: DraftState = {
   ...WEBHOOK_SIGNATURE_DEFAULTS,
   signatureSecret: "",
   maxDeliveryAgeMinutes: "",
-  replayKey: "",
-  coalesceKey: "",
-  coalesceWindowSeconds: "",
+  ...webhookDedupeDraft(undefined),
   filters: [],
   savedFilters: [],
 };
@@ -2360,6 +2359,30 @@ function ScheduledTaskEditorForm({
                 <p className="text-xs text-muted-foreground">
                   <T>Requests with the same key run only once within 7 days.</T>
                 </p>
+                {draft.threadMode === "new_thread" || draft.threadKey.trim() !== "" ? (
+                  <>
+                    <Field
+                      label={gt`Thread key`}
+                      hint={gt`template, optional`}
+                      htmlFor="scheduled-task-thread-key"
+                    >
+                      <Input
+                        id="scheduled-task-thread-key"
+                        placeholder="{{body.resourceId}}:{{body.payload.code}}"
+                        value={draft.threadKey}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, threadKey: event.target.value }))
+                        }
+                      />
+                    </Field>
+                    <p className="text-xs text-muted-foreground">
+                      <T>
+                        Reuses an open thread with the same key instead of starting a new one.
+                        Settled or archived threads start a new thread.
+                      </T>
+                    </p>
+                  </>
+                ) : null}
                 <Field
                   label={gt`Coalesce key`}
                   hint={gt`template, optional`}

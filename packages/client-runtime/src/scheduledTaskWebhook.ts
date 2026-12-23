@@ -1,4 +1,5 @@
 import {
+  isWebhookDedupeTemplate,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
   ScheduledTaskUpsertWebhookFilter,
@@ -24,9 +25,11 @@ export function parseMaxDeliveryAge(value: string): number | null | undefined {
 
 export interface WebhookDedupeDraft {
   readonly replayKey: string;
+  readonly threadKey: string;
   readonly coalesceKey: string;
   readonly coalesceWindowSeconds: string;
   readonly savedReplayKey?: string;
+  readonly savedThreadKey?: string;
   readonly savedCoalesceKey?: string;
   readonly savedCoalesceWindowSeconds?: string;
 }
@@ -35,13 +38,16 @@ export function webhookDedupeDraft(
   dedupe: Extract<ScheduledTaskSchedule, { type: "webhook" }>["dedupe"],
 ): WebhookDedupeDraft {
   const replayKey = dedupe?.replayKey ?? "";
+  const threadKey = dedupe?.threadKey ?? "";
   const coalesceKey = dedupe?.coalesceKey ?? "";
   const coalesceWindowSeconds = String(dedupe?.coalesceWindowSeconds ?? "");
   return {
     replayKey,
+    threadKey,
     coalesceKey,
     coalesceWindowSeconds,
     savedReplayKey: replayKey,
+    savedThreadKey: threadKey,
     savedCoalesceKey: coalesceKey,
     savedCoalesceWindowSeconds: coalesceWindowSeconds,
   };
@@ -50,9 +56,36 @@ export function webhookDedupeDraft(
 export function webhookDedupeDraftChanged(draft: WebhookDedupeDraft): boolean {
   return (
     draft.replayKey !== (draft.savedReplayKey ?? "") ||
+    draft.threadKey !== (draft.savedThreadKey ?? "") ||
     draft.coalesceKey !== (draft.savedCoalesceKey ?? "") ||
     draft.coalesceWindowSeconds !== (draft.savedCoalesceWindowSeconds ?? "")
   );
+}
+
+/** Validates and builds webhook dedupe settings from editable draft fields, or null when invalid. */
+export function parseWebhookDedupeDraft(
+  draft: WebhookDedupeDraft,
+): Extract<ScheduledTaskSchedule, { type: "webhook" }>["dedupe"] | null {
+  const replayKey = draft.replayKey.trim();
+  const threadKey = draft.threadKey.trim();
+  const coalesceKey = draft.coalesceKey.trim();
+  if ([replayKey, threadKey, coalesceKey].some((key) => key && !isWebhookDedupeTemplate(key)))
+    return null;
+  const windowText = draft.coalesceWindowSeconds.trim();
+  const coalesceWindowSeconds = windowText ? Number(windowText) : undefined;
+  if (
+    coalesceWindowSeconds !== undefined &&
+    (!Number.isInteger(coalesceWindowSeconds) ||
+      coalesceWindowSeconds < 10 ||
+      coalesceWindowSeconds > 3600)
+  )
+    return null;
+  return {
+    ...(replayKey ? { replayKey } : {}),
+    ...(threadKey ? { threadKey } : {}),
+    ...(coalesceKey ? { coalesceKey } : {}),
+    ...(coalesceWindowSeconds === undefined ? {} : { coalesceWindowSeconds }),
+  };
 }
 
 /**

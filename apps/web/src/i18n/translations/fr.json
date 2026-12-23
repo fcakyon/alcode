@@ -12875,5 +12875,8 @@
     ["status", "select", { "completed": "Outils AlCode recherchés", "declined": "Refus de rechercher des outils AlCode", "failed": "Impossible de rechercher des outils AlCode", "inProgress": "Recherche d’outils AlCode", "other": "Recherche d’outils AlCode", "stopped": "Arrêt de la recherche d’outils AlCode" }]
   ],
   "bb2cc407dc0cd403": "Les widgets de l’écran d’accueil ne sont pas pris en charge sur cette plateforme. La prochaine version de l’app AlCode pour téléphone pourra ajouter ce widget.",
-  "5edef602dbb43c3a": ["Indiqué : ", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, ", AlCode ", { "i": 3, "v": "v" }]
+  "5edef602dbb43c3a": ["Indiqué : ", { "i": 1, "v": "v" }, " ", { "i": 2, "v": "v" }, ", AlCode ", { "i": 3, "v": "v" }],
+  "37c6a3942269bdd0": "Clé de fil",
+  "4fa6d82ca0fe0bc3": "Réutilise un fil ouvert avec la même clé au lieu d'en démarrer un nouveau. Les fils résolus ou archivés démarrent un nouveau fil.",
+  "5386ebf8dbd74a47": "La clé de fil doit contenir un espace réservé de requête valide."
 }

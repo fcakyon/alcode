@@ -18,6 +18,7 @@ import {
 } from "@t3tools/contracts";
 import {
   parseMaxDeliveryAge,
+  parseWebhookDedupeDraft,
   parseWebhookFilterDrafts,
   webhookDedupeDraft,
   webhookDedupeDraftChanged,
@@ -197,6 +198,7 @@ export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver 
   const errors: Array<{ title: string; description: string }> = [];
   for (const [description, value] of [
     [msg("Duplicate request key must contain a valid request placeholder."), draft.replayKey],
+    [msg("Thread key must contain a valid request placeholder."), draft.threadKey],
     [msg("Coalesce key must contain a valid request placeholder."), draft.coalesceKey],
   ] as const) {
     if (value.trim() && !isWebhookDedupeTemplate(value.trim()))
@@ -267,12 +269,8 @@ export function scheduleFromDraft(
   }
   if (draft.scheduleMode === "webhook") {
     const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
-    const replayKey = draft.replayKey.trim();
-    const coalesceKey = draft.coalesceKey.trim();
-    const coalesceWindowSeconds = draft.coalesceWindowSeconds.trim()
-      ? Number(draft.coalesceWindowSeconds)
-      : undefined;
-    if (maxDeliveryAgeMinutes === undefined) return null;
+    const parsedDedupe = parseWebhookDedupeDraft(draft);
+    if (maxDeliveryAgeMinutes === undefined || parsedDedupe === null) return null;
     const sendFilters =
       sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters);
     const parsedFilters = sendFilters ? parseWebhookFilterDrafts(draft.filters) : null;
@@ -289,15 +287,7 @@ export function scheduleFromDraft(
           }
         : null,
       maxDeliveryAgeMinutes,
-      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft)
-        ? {
-            dedupe: {
-              ...(replayKey ? { replayKey } : {}),
-              ...(coalesceKey ? { coalesceKey } : {}),
-              ...(coalesceWindowSeconds === undefined ? {} : { coalesceWindowSeconds }),
-            },
-          }
-        : {}),
+      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft) ? { dedupe: parsedDedupe } : {}),
       // Only edited filters are sent; the server keeps the stored ones otherwise.
       ...(parsedFilters !== null ? { filters: parsedFilters.filters } : {}),
     };

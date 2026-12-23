@@ -1335,6 +1335,28 @@ function ScheduledTaskEditor(props: {
               />
               <Caption>{m(msg("Requests with the same key run only once within 7 days."))}</Caption>
             </View>
+            {draft.threadMode === "new_thread" || draft.schedule.threadKey.trim() !== "" ? (
+              <>
+                <Hairline key="thread-key-separator" />
+                <View key="thread-key">
+                  <FormField
+                    key={`thread-key:${base.schedule.threadKey}`}
+                    label={m(msg("Thread key"))}
+                    placeholder="{{body.resourceId}}:{{body.payload.code}}"
+                    defaultValue={draft.schedule.threadKey}
+                    disabled={disabled}
+                    onChange={(threadKey) => updateSchedule({ threadKey })}
+                  />
+                  <Caption>
+                    {m(
+                      msg(
+                        "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
+                      ),
+                    )}
+                  </Caption>
+                </View>
+              </>
+            ) : null}
             <Hairline key="coalesce-key-separator" />
             <FormField
               key={`coalesce-key:${base.schedule.coalesceKey}`}
