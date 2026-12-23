@@ -1,0 +1,480 @@
+/**
+ * Runs Claude and ChatGPT chats on the user's own CLI logins for a host application, with no
+ * server, database or UI of its own. The host starts this process and exchanges one JSON object
+ * per line: requests on stdin, events on stdout, logs on stderr. See protocol.ts.
+ */
+import * as NodeOS from "node:os";
+import * as NodeReadline from "node:readline";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  EnvironmentId,
+  MessageId,
+  type ModelSelection,
+  NodeId,
+  type OrchestrationV2AppThread,
+  ProjectId,
+  ProviderInstanceId,
+  ProviderSessionId,
+  type ProviderTurnId,
+  RunAttemptId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import {
+  mergeProviderInstanceEnvironment,
+  withVendorCliInstallPath,
+} from "@t3tools/provider-core/server/instanceEnvironment";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
+import * as NetService from "@t3tools/shared/Net";
+import * as Cause from "effect/Cause";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
+import { resolveCliAuthConfig } from "../cli/config.ts";
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as PortScanner from "../preview/PortScanner.ts";
+import * as ProviderProcesses from "../process/providerProcesses.ts";
+import * as ProcessRunner from "../processRunner.ts";
+import * as CodexInstallation from "../provider/CodexInstallation.ts";
+import * as CodexManagedTokenBroker from "../provider/CodexManagedTokenBroker.ts";
+import { ClaudeDriver, type ClaudeDriverEnv } from "../provider/Drivers/ClaudeDriver.ts";
+import { CodexDriver, type CodexDriverEnv } from "../provider/Drivers/CodexDriver.ts";
+import * as ModelManifest from "../provider/ModelManifest.ts";
+import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
+import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ResetCreditCoordinator from "../provider/resetCreditCoordinator.ts";
+import * as VendorCliInstallation from "../provider/VendorCliInstallation.ts";
+import * as SecretResolver from "../secrets/SecretResolver.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as ChatOnly from "./chatOnly.ts";
+import * as HostTools from "./hostTools.ts";
+import {
+  type AgentCoreEvent,
+  AgentCoreRequest,
+  type ChatRequest,
+  CoreProvider,
+} from "./protocol.ts";
+
+const PROVIDERS = {
+  claude: { id: "claudeAgent", driver: ClaudeDriver },
+  chatgpt: { id: "codex", driver: CodexDriver },
+} as const;
+const FINISHED = ["succeeded", "failed", "cancelled"];
+const OWNER = "host";
+const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AgentCoreRequest));
+
+interface OpenChat {
+  readonly scope: Scope.Closeable;
+  readonly session: ProviderAdapter.ProviderAdapterSessionRuntime;
+  readonly thread: OrchestrationV2AppThread;
+  providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"];
+  providerTurnId: ProviderTurnId | undefined;
+  turns: number;
+  /** Length already sent, by message. The adapters report each message whole every time. */
+  readonly sent: Map<string, number>;
+}
+
+const emit = (event: AgentCoreEvent) => void process.stdout.write(`${JSON.stringify(event)}\n`);
+
+const program = Effect.fn("AgentCore.program")(function* (
+  tools: HostTools.HostTools,
+  baseDir: string,
+) {
+  const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+  const installer = yield* VendorCliInstallation.VendorCliInstallation;
+  const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const rootScope = yield* Effect.scope;
+  const chats = new Map<string, OpenChat>();
+  const policy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+    // Empty, because the base directory holds this program's own state.
+    cwd: `${baseDir}/chat`,
+  };
+  yield* (yield* FileSystem.FileSystem).makeDirectory(`${baseDir}/chat`, { recursive: true });
+
+  const instanceOf = Effect.fn("AgentCore.instanceOf")(function* (provider: CoreProvider) {
+    const instance = yield* registry.getInstance(ProviderInstanceId.make(PROVIDERS[provider].id));
+    return yield* Effect.fromNullishOr(instance);
+  });
+
+  const status = Effect.fn("AgentCore.status")(function* (
+    provider: CoreProvider,
+    instance: ProviderInstance,
+  ) {
+    const snapshot = yield* instance.snapshot.refresh;
+    return {
+      provider,
+      installed: snapshot.installed,
+      connected: snapshot.auth.status === "authenticated",
+      plan: snapshot.auth.label ?? null,
+      models: snapshot.models.map(({ slug, name, isDefault }) => ({
+        id: slug,
+        name,
+        isDefault: isDefault === true,
+      })),
+    };
+  });
+
+  const connect = Effect.fn("AgentCore.connect")(function* (provider: CoreProvider) {
+    const instance = yield* instanceOf(provider);
+    const { installed, connected } = yield* status(provider, instance);
+    if (connected) return emit({ event: "connection", provider, phase: "connected" });
+    if (!installed) {
+      const cli = PROVIDERS[provider].id;
+      emit({ event: "connection", provider, phase: "installing" });
+      const env = yield* withVendorCliInstallPath(yield* mergeProviderInstanceEnvironment([]));
+      const { operationId } = yield* installer.start({ driver: cli, env });
+      const finished = yield* installer.changes(cli).pipe(
+        Stream.filter((state) => state.operationId === operationId),
+        Stream.takeUntil((state) => FINISHED.includes(state.phase)),
+        Stream.runLast,
+      );
+      if (Option.isNone(finished) || finished.value.phase !== "succeeded") {
+        const message = Option.getOrUndefined(finished)?.message ?? "Installation stopped.";
+        return emit({ event: "connection", provider, phase: "failed", message });
+      }
+    }
+    if (!connected) {
+      const auth = yield* Effect.fromNullishOr(instance.auth);
+      const { flowId } = yield* auth.start(OWNER);
+      yield* auth.subscribe(OWNER).pipe(
+        Stream.filter((state) => state.flowId === flowId),
+        Stream.takeUntil((state) => FINISHED.includes(state.phase)),
+        Stream.runForEach((state) =>
+          Effect.sync(() => {
+            if (state.phase === "succeeded") return;
+            emit({
+              event: "connection",
+              provider,
+              phase:
+                state.phase === "failed" || state.phase === "cancelled" ? "failed" : "signing-in",
+              ...(state.authorizationUrl === null ? {} : { url: state.authorizationUrl }),
+              ...(state.message === null ? {} : { message: state.message }),
+            });
+          }),
+        ),
+      );
+    }
+    const current = yield* status(provider, instance);
+    if (current.connected) emit({ event: "connection", provider, phase: "connected" });
+  });
+
+  const onEvent = (
+    chat: string,
+    open: OpenChat,
+    event: ProviderAdapter.ProviderAdapterEvent,
+  ): Effect.Effect<void, ProviderAdapter.ProviderAdapterError> => {
+    switch (event.type) {
+      case "provider_thread.updated":
+        open.providerThread = event.providerThread;
+        return Effect.void;
+      case "provider_turn.updated":
+        open.providerTurnId = event.providerTurn.id;
+        return Effect.void;
+      case "turn_item.updated": {
+        open.session.onTurnItemDelivered?.(event.turnItem);
+        if (event.turnItem.type !== "assistant_message") return Effect.void;
+        const { id, text } = event.turnItem;
+        const before = open.sent.get(id) ?? 0;
+        if (text.length > before) {
+          open.sent.set(id, text.length);
+          emit({ event: "text", chat, message: id, delta: text.slice(before) });
+        }
+        return Effect.void;
+      }
+      case "runtime_request.updated":
+        // Host tools never ask, so this is a built-in tool or a question outside the chat.
+        return event.runtimeRequest.status === "pending"
+          ? open.session.respondToRuntimeRequest({
+              requestId: event.runtimeRequest.id,
+              decision: "decline",
+            })
+          : Effect.void;
+      case "turn.terminal":
+        return Effect.sync(() =>
+          emit({
+            event: "done",
+            chat,
+            status: event.status,
+            ...(event.status === "failed"
+              ? { error: { kind: event.failure.class, message: event.failure.message } }
+              : {}),
+          }),
+        );
+      default:
+        return Effect.void;
+    }
+  };
+
+  const openIn = Effect.fn("AgentCore.openIn")(function* (
+    request: ChatRequest,
+    scope: Scope.Closeable,
+  ) {
+    const { orchestrationAdapter: adapter, instanceId } = yield* instanceOf(request.provider);
+    const chatId = request.chat;
+    const threadId = ThreadId.make(chatId);
+    const providerSessionId = ProviderSessionId.make(`session:${chatId}`);
+    const selection: ModelSelection = { instanceId, model: request.model };
+    const now = yield* DateTime.now;
+    yield* Scope.addFinalizer(
+      scope,
+      Effect.suspend(() => {
+        chats.delete(chatId);
+        tools.close(chatId);
+        return mcpSessions.clear(threadId);
+      }),
+    );
+    yield* mcpSessions.set({
+      environmentId: EnvironmentId.make("agent-core"),
+      threadId,
+      providerSessionId,
+      providerInstanceId: instanceId,
+      ...tools.open(chatId, request),
+      browserToolsAvailable: false,
+    });
+    const session = yield* adapter
+      .openSession({
+        threadId,
+        providerSessionId,
+        modelSelection: selection,
+        runtimePolicy: policy,
+      })
+      .pipe(Scope.provide(scope));
+    const providerThread = yield* session.ensureThread({
+      threadId,
+      modelSelection: selection,
+      runtimePolicy: policy,
+      providerSessionId,
+    });
+    const open: OpenChat = {
+      scope,
+      session,
+      providerThread,
+      providerTurnId: undefined,
+      turns: 0,
+      sent: new Map(),
+      thread: {
+        id: threadId,
+        createdBy: "user",
+        creationSource: "web",
+        projectId: ProjectId.make("agent-core"),
+        title: "Chat",
+        providerInstanceId: instanceId,
+        modelSelection: selection,
+        runtimeMode: policy.runtimeMode,
+        interactionMode: policy.interactionMode,
+        branch: null,
+        worktreePath: null,
+        activeProviderThreadId: providerThread.id,
+        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+        forkedFrom: null,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      },
+    };
+    yield* session.events.pipe(
+      Stream.runForEach((event) => onEvent(chatId, open, event)),
+      Effect.forkIn(scope),
+    );
+    chats.set(chatId, open);
+    return open;
+  });
+  const openChat = (request: ChatRequest) =>
+    Scope.fork(rootScope).pipe(
+      Effect.flatMap((scope) =>
+        openIn(request, scope).pipe(Effect.onError(() => Scope.close(scope, Exit.void))),
+      ),
+    );
+
+  const chat = Effect.fn("AgentCore.chat")(function* (request: ChatRequest) {
+    const open = chats.get(request.chat) ?? (yield* openChat(request));
+    const turn = ++open.turns;
+    const id = `${request.chat}:${turn}`;
+    yield* open.session.startTurn({
+      appThread: open.thread,
+      threadId: open.thread.id,
+      runId: RunId.make(`run:${id}`),
+      runOrdinal: turn,
+      providerTurnOrdinal: turn,
+      attemptId: RunAttemptId.make(`attempt:${id}`),
+      rootNodeId: NodeId.make(`node:${id}`),
+      providerThread: open.providerThread,
+      message: {
+        messageId: MessageId.make(`message:${id}`),
+        text: request.text,
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+      },
+      modelSelection: { instanceId: open.thread.providerInstanceId, model: request.model },
+      runtimePolicy: policy,
+    });
+  });
+
+  const handle = Effect.fn("AgentCore.handle")(function* (request: AgentCoreRequest) {
+    switch (request.method) {
+      case "status":
+        return yield* Effect.forEach(
+          CoreProvider.literals,
+          (provider) =>
+            instanceOf(provider).pipe(
+              Effect.flatMap((instance) => status(provider, instance)),
+              Effect.map((current) => emit({ event: "status", ...current })),
+            ),
+          { concurrency: "unbounded", discard: true },
+        );
+      case "connect":
+        return yield* connect(request.provider);
+      case "chat":
+        return yield* chat(request).pipe(
+          Effect.tapCause((cause) => Effect.logError("Chat did not start", cause)),
+          Effect.catchCause((cause) =>
+            Effect.sync(() =>
+              emit({
+                event: "done",
+                chat: request.chat,
+                status: "failed",
+                error: { kind: "start", message: String(Cause.squash(cause)) },
+              }),
+            ),
+          ),
+        );
+      case "tool.result":
+        return tools.resolve(request.chat, request.call, request);
+      case "stop": {
+        const open = chats.get(request.chat);
+        tools.cancel(request.chat);
+        if (open?.providerTurnId === undefined) return;
+        return yield* open.session.interruptTurn({
+          providerThread: open.providerThread,
+          providerTurnId: open.providerTurnId,
+        });
+      }
+      case "close": {
+        const open = chats.get(request.chat);
+        tools.cancel(request.chat);
+        return open === undefined ? undefined : yield* Scope.close(open.scope, Exit.void);
+      }
+    }
+  });
+
+  emit({ event: "ready" });
+  yield* Stream.fromAsyncIterable(
+    NodeReadline.createInterface({ input: process.stdin }),
+    (cause) => new Cause.UnknownError(cause),
+  ).pipe(
+    Stream.filter((line) => line.trim().length > 0),
+    Stream.runForEach((line) =>
+      decodeRequest(line).pipe(
+        Effect.flatMap(handle),
+        Effect.catchCause((cause) =>
+          Effect.sync(() => emit({ event: "error", message: String(Cause.squash(cause)) })),
+        ),
+        // A sign-in stays open for minutes while other requests go on.
+        Effect.forkIn(rootScope, { startImmediately: true }),
+      ),
+    ),
+  );
+});
+
+const layer = (tools: HostTools.HostTools, baseDir: string) => {
+  const platform = Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layer,
+    FetchHttpClient.layer,
+    NetService.layer,
+  );
+  const config = Layer.effect(
+    ServerConfig.ServerConfig,
+    resolveCliAuthConfig({ baseDir: Option.some(baseDir) }, Option.none(), { quietLogs: true }),
+  );
+  const settings = ServerSettings.layer.pipe(
+    Layer.provideMerge(ServerSecretStore.layer),
+    Layer.provideMerge(ManagedPolicy.layer),
+    Layer.provideMerge(SqlitePersistence.layerConfig),
+  );
+  const services = Layer.mergeAll(
+    PortScanner.layer,
+    ProviderProcesses.layer,
+    ProviderInstallationGate.layer,
+    ProviderContinuationRequests.layer,
+    ProviderLatestVersions.layer,
+    ResetCreditCoordinator.layer,
+    ServerEnvironment.layerIdentity,
+    IdAllocator.layer,
+    McpProviderSessions.layer,
+    VendorCliInstallation.layer,
+    ModelManifest.layerModelCatalog.pipe(Layer.provideMerge(ModelManifest.layer)),
+    Layer.succeed(
+      ProviderEventLoggers.ProviderEventLoggers,
+      ProviderEventLoggers.NoOpProviderEventLoggers,
+    ),
+  );
+  return ProviderInstanceRegistry.layer<ClaudeDriverEnv | CodexDriverEnv>({
+    drivers: [ClaudeDriver, CodexDriver],
+    configMap: Object.fromEntries(
+      Object.values(PROVIDERS).map(({ id, driver }) => [id, { driver: driver.driverKind }]),
+    ),
+  }).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ChatOnly.layerClaude(tools),
+        ChatOnly.layerCodex(tools).pipe(
+          Layer.provide(CodexAdapterSupport.layerAppServerClientFactory),
+        ),
+      ),
+    ),
+    Layer.provideMerge(CodexManagedTokenBroker.layer),
+    Layer.provideMerge(CodexInstallation.CodexInstallation.layer),
+    Layer.provideMerge(ProviderHostLive.layer),
+    Layer.provideMerge(SecretResolver.layer),
+    Layer.provideMerge(services),
+    Layer.provideMerge(
+      BackgroundPolicy.layer.pipe(
+        Layer.provide(Layer.effect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make())),
+      ),
+    ),
+    Layer.provideMerge(ProcessRunner.layer),
+    Layer.provideMerge(settings),
+    Layer.provideMerge(config),
+    Layer.provideMerge(platform),
+    Layer.provideMerge(Logger.layer([Logger.withConsoleError(Logger.formatLogFmt)])),
+  );
+};
+
+const baseDir = process.argv[2] ?? `${NodeOS.homedir()}/.agent-core`;
+const tools = await HostTools.listen((call) => emit({ event: "tool", ...call }));
+await Effect.runPromise(
+  program(tools, baseDir).pipe(Effect.scoped, Effect.provide(layer(tools, baseDir))),
+);
+process.exit(0);

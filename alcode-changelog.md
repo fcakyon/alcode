@@ -53,6 +53,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 ## Usage, MCP & other providers
 
+- feat: Run Claude and ChatGPT chats for another app through [AgentCore](./apps/server/src/agentCore/main.ts), one program without the server, a UI or an account of its own. It installs the CLIs, signs in and streams answers over stdin and stdout, and the model can call only the tools the host app sends. `vp pack` in that folder builds it for macOS arm64 and Linux x64.
 - feat: Add MCP servers from a `t3code://mcp/install` or `https://alcode.akyonlabs.com/mcp/install` link on web, desktop and both mobile clients. The link opens [Settings → Tools](./docs/user/tools.md#add-a-server-from-a-link) with the name, URL and optional client ID filled in, and saves nothing until the user presses **Add server**.
 - fix: Keep [usage events and agent feedback](./docs/user/telemetry.md) local unless the operator configures both an analytics host and key.
 - fix: Keep usage notices in English on the server so missing provider limits cannot interrupt orchestration, config subscriptions or `t3 usage limits`. Clients still translate their own notices.

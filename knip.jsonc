@@ -59,6 +59,8 @@
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
+        // The agent-core executable, packed from its own folder.
+        "src/agentCore/{main,vite.config}.ts!",
         // The server reads these scripts as text and embeds them in the CLI bundle.
         "src/**/*.raw.{js,mjs,cjs}!",
         "scripts/cli.ts",

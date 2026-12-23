@@ -1,0 +1,78 @@
+import * as Schema from "effect/Schema";
+
+import type { HostToolCall } from "./hostTools.ts";
+
+export const CoreProvider = Schema.Literals(["claude", "chatgpt"]);
+export type CoreProvider = typeof CoreProvider.Type;
+
+const ChatRequest = Schema.Struct({
+  method: Schema.Literal("chat"),
+  /** Repeat the id to ask a follow-up in the same chat. */
+  chat: Schema.String,
+  provider: CoreProvider,
+  model: Schema.String,
+  /** Read when the chat opens, like `tools`. */
+  system: Schema.String,
+  tools: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      description: Schema.String,
+      inputSchema: Schema.Record(Schema.String, Schema.Unknown),
+    }),
+  ),
+  text: Schema.String,
+});
+export type ChatRequest = typeof ChatRequest.Type;
+
+export const AgentCoreRequest = Schema.Union([
+  Schema.Struct({ method: Schema.Literal("status") }),
+  /** Installs the CLI when it is missing, then signs in when signed out. */
+  Schema.Struct({ method: Schema.Literal("connect"), provider: CoreProvider }),
+  ChatRequest,
+  Schema.Struct({
+    method: Schema.Literal("tool.result"),
+    chat: Schema.String,
+    call: Schema.String,
+    output: Schema.String,
+    isError: Schema.Boolean,
+  }),
+  Schema.Struct({ method: Schema.Literals(["stop", "close"]), chat: Schema.String }),
+]);
+export type AgentCoreRequest = typeof AgentCoreRequest.Type;
+
+export type AgentCoreEvent =
+  | { readonly event: "ready" }
+  | {
+      readonly event: "status";
+      readonly provider: CoreProvider;
+      readonly installed: boolean;
+      readonly connected: boolean;
+      readonly plan: string | null;
+      readonly models: ReadonlyArray<{
+        readonly id: string;
+        readonly name: string;
+        readonly isDefault: boolean;
+      }>;
+    }
+  | {
+      readonly event: "connection";
+      readonly provider: CoreProvider;
+      readonly phase: "installing" | "signing-in" | "connected" | "failed";
+      /** The provider's sign-in page, for the host to open. */
+      readonly url?: string;
+      readonly message?: string;
+    }
+  | {
+      readonly event: "text";
+      readonly chat: string;
+      readonly message: string;
+      readonly delta: string;
+    }
+  | ({ readonly event: "tool" } & HostToolCall)
+  | {
+      readonly event: "done";
+      readonly chat: string;
+      readonly status: "completed" | "interrupted" | "cancelled" | "failed";
+      readonly error?: { readonly kind: string; readonly message: string };
+    }
+  | { readonly event: "error"; readonly message: string };
