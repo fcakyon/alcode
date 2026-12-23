@@ -1082,7 +1082,9 @@
   "81e88eb7eb09297d": [["repository"], " · Offline"],
   "5cd79b8d0ea64179": [["term", "select", { "cr": "Aktionen für Änderungsanfrage", "mr": "Aktionen für Merge Request", "other": "Aktionen für Pull Request" }]],
   "f5241e2cbb0a4c18": "Bearbeiten",
+  "208d81634c27618c": "hat zuvor genehmigt",
   "6e3e39ec5d8319cb": "hat genehmigt",
+  "bfaa7f90c32d95c8": "hat die Genehmigung zurückgezogen",
   "19457e00ddb1a4bb": "hat Änderungen angefordert",
   "c6ddd60e25c3224f": "hat kommentiert",
   "4d4125862abfa642": "hat eine Diskussion gestartet",
@@ -2521,6 +2523,7 @@
   "f58539dda26ef3a3": "Thread verschoben",
   "bec2ae5558e973aa": "von einem anderen Rechner",
   "50f167ba2a9765f4": "Kontextübergabe",
+  "1ab7245a1a413ac2": "Kontext zurückgeführt. Deine nächste Nachricht enthält ihn.",
   "5ba1a795e4ccbb92": "Der Thread konnte nicht verschoben werden.",
   "f3ea92a83471df49": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "1c0a01f61338cfd9": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
@@ -2575,6 +2578,8 @@
   "98766e54ad2d4470": "Keine Ausgabe.",
   "e49f3905197ce71b": "Ausgabe konnte nicht geladen werden.",
   "cebc83d08a9ca1ac": "Die Ausgabe ist nicht mehr verfügbar.",
+  "40adb5cd08074f76": "Ausgabe gekürzt",
+  "08f051faff6541de": "Protokollpfad kopieren",
   "2a114c4f5385d50d": "Ausgabe wird geladen…",
   "6c7a46304d5a10a9": ["Nutzungslimit erreicht. Versuche es nach ", ["resetTime"], " erneut."],
   "1879b8ed43369156": "Nutzungslimit erreicht.",
@@ -4116,6 +4121,7 @@
   "1d14864a4e15c953": "Die Sprachaufnahme konnte nicht abgeschlossen werden.",
   "30ddc1e7b6b674a5": "Der Entwurf hat sich während der Spracheingabe geändert. Das Transkript wurde nicht eingefügt.",
   "b41988d3bac56d0c": "Es wurde keine Sprache erkannt.",
+  "4250f1bc9600c13a": "Unter diesem Pfad passt keine Datei zu einer unterstützten Modellvariante, die noch nicht installiert ist.",
   "7f312331e19e4fea": "Die Live-Transkription reagiert nicht mehr.",
   "2dbbedc82a1e6f3b": "Die Sprachtranskription wurde abgebrochen.",
   "3fe7f357b504912f": "Die Einwilligung zur Spracheingabe wurde widerrufen.",
@@ -6198,9 +6204,17 @@
   "9a6397f82ad26163": ["Gelöste Diskussion in ", ["path"], " öffnen"],
   "2ea75752b27ee653": ["Ungelöste Diskussion in ", ["path"], " öffnen"],
   "61f42539358d6835": ["Commit ", ["sha"], " ansehen, ", ["headline"]],
+  "51086378047a279e": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " hat zuvor genehmigt" }
+  ],
   "928d3424675dfce4": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
     { "t": "Text", "i": 3, "c": " hat genehmigt" }
+  ],
+  "c74217b40d06cd8f": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " hat die Genehmigung zurückgezogen" }
   ],
   "e22ef57cbb035e7f": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
@@ -7571,8 +7585,10 @@
   "79f491c209951d32": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe AlCode Connect für eine öffentliche URL.",
   "f00655c3735fbbb9": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe AlCode Connect für eine öffentliche URL.",
   "80279089be181273": "Warte, bis die Anmeldung bei AlCode Connect geladen ist.",
+  "50d3c7f2d2e72856": "Die AlCode-Connect-Anmeldung wurde nicht geladen.",
   "72de2f041b970348": ["Dieser Client benötigt einen neueren Server. Aktualisiere AlCode auf ", ["host"], ", um dich zu verbinden."],
   "ce58732a09c84ddd": "Dieses Gerät lädt noch seine AlCode-Connect-Anmeldung",
+  "1aab8b3adc72e428": "Die AlCode-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "d53a7156a43e7f5b": [["host"], " verwendet eine ältere AlCode-Version"],
   "2b490801140d9a8e": [["host"], " ist nicht mit deinem AlCode-Connect-Konto verknüpft"],
   "aa1458f5a2920670": "AlCode Connect hat einen Fehler zurückgegeben",
@@ -7587,6 +7603,8 @@
   "6db7b0d2d19b3399": "Verbinde dieses Gerät mit dem Internet. AlCode verbindet sich von selbst neu.",
   "64a46c412d7fd6be": "Warte einen Moment. AlCode versucht es von selbst erneut.",
   "b8b8a6ad867b6a5e": "Wenn es weiter wartet, lade AlCode auf diesem Gerät neu oder starte es neu.",
+  "5226bb3aed56d904": "Lade AlCode auf diesem Gerät neu oder starte es neu.",
+  "e8210a6e8c7baf47": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei AlCode Connect an.",
   "dbee13c8c467f185": ["Aktualisiere AlCode auf ", ["host"], "."],
   "3f3571331de2b34f": "Prüfe, ob dieses Gerät beim selben AlCode-Connect-Konto angemeldet ist wie der Host.",
   "67423b8b5d09859e": ["Öffne auf ", ["host"], " Einstellungen > Freigabe & Zugriff und aktiviere AlCode Connect."],

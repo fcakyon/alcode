@@ -1066,7 +1066,9 @@
   "81e88eb7eb09297d": [["repository"], " · Offline"],
   "5cd79b8d0ea64179": ["Åtgärder för ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]],
   "f5241e2cbb0a4c18": "Redigera",
+  "208d81634c27618c": "godkände tidigare",
   "6e3e39ec5d8319cb": "godkände",
+  "bfaa7f90c32d95c8": "drog tillbaka sitt godkännande",
   "19457e00ddb1a4bb": "begärde ändringar",
   "c6ddd60e25c3224f": "kommenterade",
   "4d4125862abfa642": "startade en diskussion",
@@ -2493,6 +2495,7 @@
   "f58539dda26ef3a3": "Tråd flyttad",
   "bec2ae5558e973aa": "från en annan dator",
   "50f167ba2a9765f4": "Kontextöverlämning",
+  "1ab7245a1a413ac2": "Kontexten har mergats tillbaka. Ditt nästa meddelande tar med den.",
   "5ba1a795e4ccbb92": "Det gick inte att flytta tråden.",
   "f3ea92a83471df49": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",
   "1c0a01f61338cfd9": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
@@ -2547,6 +2550,8 @@
   "98766e54ad2d4470": "Inga utdata.",
   "e49f3905197ce71b": "Kunde inte läsa in utdata.",
   "cebc83d08a9ca1ac": "Utdata är inte längre tillgängliga.",
+  "40adb5cd08074f76": "Utdata har kortats ned",
+  "08f051faff6541de": "Kopiera sökväg till loggen",
   "2a114c4f5385d50d": "Läser in utdata…",
   "6c7a46304d5a10a9": ["Användningsgränsen har nåtts. Försök igen efter ", ["resetTime"], "."],
   "1879b8ed43369156": "Användningsgränsen har nåtts.",
@@ -4088,6 +4093,7 @@
   "1d14864a4e15c953": "Kunde inte slutföra röstinspelningen.",
   "30ddc1e7b6b674a5": "Utkastet ändrades medan röstinmatningen pågick. Transkriptionen lades inte till.",
   "b41988d3bac56d0c": "Inget tal upptäcktes.",
+  "4250f1bc9600c13a": "Ingen fil på den sökvägen matchar en modellvariant som stöds och som inte redan är installerad.",
   "7f312331e19e4fea": "Livetranskriberingen slutade svara.",
   "2dbbedc82a1e6f3b": "Rösttranskriberingen avbröts.",
   "3fe7f357b504912f": "Samtycket till röstinspelning återkallades.",
@@ -5857,9 +5863,17 @@
   "9a6397f82ad26163": ["Öppna löst diskussion i ", ["path"]],
   "2ea75752b27ee653": ["Öppna olöst diskussion i ", ["path"]],
   "61f42539358d6835": ["Visa commit ", ["sha"], ", ", ["headline"]],
+  "51086378047a279e": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " godkände tidigare" }
+  ],
   "928d3424675dfce4": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
     { "t": "Text", "i": 3, "c": " godkände" }
+  ],
+  "c74217b40d06cd8f": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " drog tillbaka sitt godkännande" }
   ],
   "e22ef57cbb035e7f": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
@@ -7200,8 +7214,10 @@
   "79f491c209951d32": "Bara den här datorn kan anropa den här adressen. Länka AlCode Connect för en publik URL.",
   "f00655c3735fbbb9": "Fungerar där den här miljöns adress kan nås, till exempel via Tailscale eller din egen proxy. Länka AlCode Connect för en publik URL.",
   "80279089be181273": "Väntar på att inloggningen till AlCode Connect ska laddas.",
+  "50d3c7f2d2e72856": "AlCode Connect-inloggningen lästes inte in.",
   "72de2f041b970348": ["Den här klienten kräver en nyare server. Uppdatera AlCode på ", ["host"], " för att ansluta."],
   "ce58732a09c84ddd": "Den här enheten läser fortfarande in sin AlCode Connect-inloggning",
+  "1aab8b3adc72e428": "Den här enhetens AlCode Connect-inloggning lästes inte in",
   "d53a7156a43e7f5b": [["host"], " kör en äldre AlCode"],
   "2b490801140d9a8e": [["host"], " är inte länkad till ditt AlCode Connect-konto"],
   "aa1458f5a2920670": "AlCode Connect returnerade ett fel",
@@ -7216,6 +7232,8 @@
   "6db7b0d2d19b3399": "Anslut den här enheten till internet. AlCode återansluter av sig själv.",
   "64a46c412d7fd6be": "Vänta en stund. AlCode försöker igen av sig själv.",
   "b8b8a6ad867b6a5e": "Om den fortsätter att vänta, läs in igen eller starta om AlCode på den här enheten.",
+  "5226bb3aed56d904": "Läs in igen eller starta om AlCode på den här enheten.",
+  "e8210a6e8c7baf47": "Om den fortfarande inte läses in loggar du in på AlCode Connect igen under Inställningar.",
   "dbee13c8c467f185": ["Uppdatera AlCode på ", ["host"], "."],
   "3f3571331de2b34f": "Kontrollera att den här enheten är inloggad på samma AlCode Connect-konto som värden.",
   "67423b8b5d09859e": ["Öppna Inställningar > Delning och åtkomst på ", ["host"], " och aktivera AlCode Connect."],

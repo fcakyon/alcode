@@ -1066,7 +1066,9 @@
   "81e88eb7eb09297d": [["repository"], " · Sin conexión"],
   "5cd79b8d0ea64179": ["Acciones de la ", ["term", "select", { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }]],
   "f5241e2cbb0a4c18": "Editar",
+  "208d81634c27618c": "aprobó anteriormente",
   "6e3e39ec5d8319cb": "aprobó",
+  "bfaa7f90c32d95c8": "retiró su aprobación",
   "19457e00ddb1a4bb": "solicitó cambios",
   "c6ddd60e25c3224f": "comentó",
   "4d4125862abfa642": "inició una conversación",
@@ -2493,6 +2495,7 @@
   "f58539dda26ef3a3": "Hilo movido",
   "bec2ae5558e973aa": "desde otra máquina",
   "50f167ba2a9765f4": "Traspaso de contexto",
+  "1ab7245a1a413ac2": "Contexto fusionado de vuelta. Tu próximo mensaje lo incluirá.",
   "5ba1a795e4ccbb92": "No se pudo mover el hilo.",
   "f3ea92a83471df49": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "1c0a01f61338cfd9": "Esta máquina no tiene máquinas vinculadas. Vincula una en Ajustes desde la app de escritorio o la web.",
@@ -2547,6 +2550,8 @@
   "98766e54ad2d4470": "Sin salida.",
   "e49f3905197ce71b": "No se pudo cargar la salida.",
   "cebc83d08a9ca1ac": "La salida ya no está disponible.",
+  "40adb5cd08074f76": "Salida truncada",
+  "08f051faff6541de": "Copiar ruta del registro",
   "2a114c4f5385d50d": "Cargando la salida…",
   "6c7a46304d5a10a9": ["Se alcanzó el límite de uso. Vuelve a intentarlo después de ", ["resetTime"], "."],
   "1879b8ed43369156": "Se alcanzó el límite de uso.",
@@ -4069,6 +4074,7 @@
   "1d14864a4e15c953": "No se pudo terminar la grabación de voz.",
   "30ddc1e7b6b674a5": "El borrador cambió mientras la entrada de voz estaba activa. No se añadió la transcripción.",
   "b41988d3bac56d0c": "No se detectó voz.",
+  "4250f1bc9600c13a": "Ningún archivo de esa ruta coincide con una variante de modelo compatible que aún no esté instalada.",
   "7f312331e19e4fea": "La transcripción en directo dejó de responder.",
   "2dbbedc82a1e6f3b": "Se canceló la transcripción de voz.",
   "3fe7f357b504912f": "Se revocó el consentimiento de voz.",
@@ -6072,9 +6078,17 @@
   "9a6397f82ad26163": ["Abrir la conversación resuelta en ", ["path"]],
   "2ea75752b27ee653": ["Abrir la conversación sin resolver en ", ["path"]],
   "61f42539358d6835": ["Ver el commit ", ["sha"], ", ", ["headline"]],
+  "51086378047a279e": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " aprobó anteriormente" }
+  ],
   "928d3424675dfce4": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
     { "t": "Text", "i": 3, "c": " aprobó" }
+  ],
+  "c74217b40d06cd8f": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " retiró su aprobación" }
   ],
   "e22ef57cbb035e7f": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
@@ -7427,8 +7441,10 @@
   "79f491c209951d32": "Solo este equipo puede llamar a esta dirección. Vincula AlCode Connect para tener una URL pública.",
   "f00655c3735fbbb9": "Funciona donde se pueda acceder a la dirección de este entorno, por ejemplo a través de Tailscale o de tu propio proxy. Vincula AlCode Connect para tener una URL pública.",
   "80279089be181273": "Esperando a que cargue el inicio de sesión de AlCode Connect.",
+  "50d3c7f2d2e72856": "El inicio de sesión de AlCode Connect no se cargó.",
   "72de2f041b970348": ["Este cliente necesita un servidor más reciente. Actualiza AlCode en ", ["host"], " para conectarte."],
   "ce58732a09c84ddd": "Este dispositivo aún está cargando su inicio de sesión de AlCode Connect",
+  "1aab8b3adc72e428": "El inicio de sesión de AlCode Connect de este dispositivo no se cargó",
   "d53a7156a43e7f5b": [["host"], " ejecuta una versión antigua de AlCode"],
   "2b490801140d9a8e": [["host"], " no está vinculado a tu cuenta de AlCode Connect"],
   "aa1458f5a2920670": "AlCode Connect devolvió un error",
@@ -7443,6 +7459,8 @@
   "6db7b0d2d19b3399": "Conecta este dispositivo a internet. AlCode se vuelve a conectar solo.",
   "64a46c412d7fd6be": "Espera un momento. AlCode lo reintenta solo.",
   "b8b8a6ad867b6a5e": "Si sigue esperando, recarga o reinicia AlCode en este dispositivo.",
+  "5226bb3aed56d904": "Recarga o reinicia AlCode en este dispositivo.",
+  "e8210a6e8c7baf47": "Si sigue sin cargarse, vuelve a iniciar sesión en AlCode Connect en Ajustes.",
   "dbee13c8c467f185": ["Actualiza AlCode en ", ["host"], "."],
   "3f3571331de2b34f": "Comprueba que este dispositivo ha iniciado sesión en la misma cuenta de AlCode Connect que el host.",
   "67423b8b5d09859e": ["En ", ["host"], ", abre Ajustes > Compartir y acceso y activa AlCode Connect."],

@@ -1066,7 +1066,9 @@
   "81e88eb7eb09297d": [["repository"], " · Offline"],
   "5cd79b8d0ea64179": [["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }], " actions"],
   "f5241e2cbb0a4c18": "Edit",
+  "208d81634c27618c": "previously approved",
   "6e3e39ec5d8319cb": "approved",
+  "bfaa7f90c32d95c8": "withdrew approval",
   "19457e00ddb1a4bb": "requested changes",
   "c6ddd60e25c3224f": "commented",
   "4d4125862abfa642": "started a discussion",
@@ -2493,6 +2495,7 @@
   "f58539dda26ef3a3": "Thread moved",
   "bec2ae5558e973aa": "from another machine",
   "50f167ba2a9765f4": "Context handoff",
+  "1ab7245a1a413ac2": "Context merged back. Your next message will include it.",
   "5ba1a795e4ccbb92": "Could not move the thread.",
   "f3ea92a83471df49": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
   "1c0a01f61338cfd9": "This machine has no linked machines. Link one in Settings on desktop or web.",
@@ -2547,6 +2550,8 @@
   "98766e54ad2d4470": "No output.",
   "e49f3905197ce71b": "Couldn't load output.",
   "cebc83d08a9ca1ac": "Output is no longer available.",
+  "40adb5cd08074f76": "Output truncated",
+  "08f051faff6541de": "Copy log path",
   "2a114c4f5385d50d": "Loading output…",
   "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
   "1879b8ed43369156": "Usage limit reached.",
@@ -4057,6 +4062,7 @@
   "1d14864a4e15c953": "Could not finish voice recording.",
   "30ddc1e7b6b674a5": "The draft changed while voice input was running. The transcript was not added.",
   "b41988d3bac56d0c": "No speech was detected.",
+  "4250f1bc9600c13a": "No file at that path matches a supported model variant that is not installed yet.",
   "7f312331e19e4fea": "Live transcription stopped responding.",
   "2dbbedc82a1e6f3b": "Voice transcription was cancelled.",
   "3fe7f357b504912f": "Voice consent was revoked.",
@@ -5615,9 +5621,17 @@
   "9a6397f82ad26163": ["Open resolved discussion in ", ["path"]],
   "2ea75752b27ee653": ["Open unresolved discussion in ", ["path"]],
   "61f42539358d6835": ["View commit ", ["sha"], ", ", ["headline"]],
+  "51086378047a279e": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " previously approved" }
+  ],
   "928d3424675dfce4": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
     { "t": "Text", "i": 3, "c": " approved" }
+  ],
+  "c74217b40d06cd8f": [
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " withdrew approval" }
   ],
   "e22ef57cbb035e7f": [
     { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
@@ -6962,8 +6976,10 @@
   "79f491c209951d32": "Only this computer can call this address. Link AlCode Connect for a public URL.",
   "f00655c3735fbbb9": "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy. Link AlCode Connect for a public URL.",
   "80279089be181273": "Waiting for the AlCode Connect sign-in to load.",
+  "50d3c7f2d2e72856": "The AlCode Connect sign-in did not load.",
   "72de2f041b970348": ["This client requires a newer server. Update AlCode on ", ["host"], " to connect."],
   "ce58732a09c84ddd": "This device is still loading its AlCode Connect sign-in",
+  "1aab8b3adc72e428": "This device's AlCode Connect sign-in did not load",
   "d53a7156a43e7f5b": [["host"], " runs an older AlCode"],
   "2b490801140d9a8e": [["host"], " is not linked to your AlCode Connect account"],
   "aa1458f5a2920670": "AlCode Connect returned an error",
@@ -6978,6 +6994,8 @@
   "6db7b0d2d19b3399": "Connect this device to the internet. AlCode reconnects on its own.",
   "64a46c412d7fd6be": "Wait a moment. AlCode retries on its own.",
   "b8b8a6ad867b6a5e": "If it keeps waiting, reload or restart AlCode on this device.",
+  "5226bb3aed56d904": "Reload or restart AlCode on this device.",
+  "e8210a6e8c7baf47": "If it still does not load, sign in to AlCode Connect again in Settings.",
   "dbee13c8c467f185": ["Update AlCode on ", ["host"], "."],
   "3f3571331de2b34f": "Check that this device is signed in to the same AlCode Connect account as the host.",
   "67423b8b5d09859e": ["On ", ["host"], ", open Settings > Sharing & access and turn AlCode Connect on."],
