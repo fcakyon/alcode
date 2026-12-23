@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
 // Startup runs this file when the app bundle fails to load, so it imports nothing at runtime.

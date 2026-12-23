@@ -1,6 +1,6 @@
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
-import type { SourceControlProviderKind } from "@t3tools/contracts";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
 import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 
@@ -102,14 +102,21 @@ export type SettingsLinkScreen =
       readonly name: Exclude<
         keyof SettingsRoutes,
         | "Environment"
+        | "PairingLink"
         | "AddEnvironment"
         | "ServerSettings"
+        | "ProviderEnvironments"
+        | "Provider"
+        | "ProviderSecret"
+        | "ProviderVariable"
+        | "ClaudeAccount"
         | "SourceControlProvider"
         | "VoiceModels"
         | "CloudVoice"
         | "ScheduledTask"
         | "ScheduledTaskBranch"
         | "ScheduledTaskThread"
+        | "ToolsServer"
         | "McpServer"
         | "McpServerVariable"
         | "Project"
@@ -129,6 +136,7 @@ const IGNORED_LIFECYCLE_LINK =
 const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "": { name: "Settings" },
   environments: { name: "Environments" },
+  access: { name: "Access" },
   "environment-new": { name: "AddEnvironment" },
   notifications: { name: "Notifications" },
   appearance: { name: "Appearance" },

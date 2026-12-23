@@ -3,7 +3,7 @@ import {
   type McpInstallLink,
   parseMcpInstallLink,
 } from "@t3tools/client-runtime/mcp-server-form";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 

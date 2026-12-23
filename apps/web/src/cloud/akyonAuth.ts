@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type AkyonUser, createAkyonSession } from "@t3tools/client-runtime/relay";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { isElectron } from "../env";
 import { appAtomRegistry } from "../rpc/atomRegistry";

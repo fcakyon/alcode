@@ -2,14 +2,11 @@
 import * as NodeCrypto from "node:crypto";
 
 import { assert, it } from "@effect/vitest";
-import {
-  type ManagedPolicyDocument,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ScheduledTaskUpsertInput,
-  SecretRequestError,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
+import { SecretRequestError } from "@t3tools/contracts/secretRequest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

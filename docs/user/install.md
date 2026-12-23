@@ -82,7 +82,7 @@ Install from [TestFlight](https://testflight.apple.com/join/RPrt86Cp) or [Google
 
 ## Providers
 
-Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
+Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. Add and install providers on web or desktop.
 
 | Provider         | Install and authenticate                                                                                                                | Guide                                     |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |

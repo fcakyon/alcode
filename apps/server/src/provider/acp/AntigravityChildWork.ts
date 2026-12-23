@@ -5,11 +5,11 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeURL from "node:url";
 
-import { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts";
-import type {
-  OrchestrationV2NativeChildStep,
-  OrchestrationV2NativeChildWork,
-} from "@t3tools/contracts";
+import {
+  type OrchestrationV2NativeChildStep,
+  type OrchestrationV2NativeChildWork,
+  OrchestrationV2PendingBackgroundTask,
+} from "@t3tools/contracts/orchestrationV2";
 import type {
   AcpPromptBackgroundActivity,
   AcpSubagentTranscriptEntry,

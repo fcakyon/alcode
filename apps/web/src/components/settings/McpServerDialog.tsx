@@ -5,6 +5,8 @@ import {
   keepsSavedValue,
   newVariableDraft,
   saveServerDraft,
+  STARTUP_HINT,
+  STARTUP_LABEL,
   takenServerNames,
   type McpServerDraft,
   type McpServerDraftProblem,
@@ -12,13 +14,16 @@ import {
   type McpServerFormMode,
   type McpVariableDraft,
 } from "@t3tools/client-runtime/mcp-server-form";
-import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@t3tools/contracts";
+import { mcpStartupChoice } from "@t3tools/client-runtime/tools-settings";
+import type { AgentMcpServer, McpServerConfig } from "@t3tools/contracts/agentTools";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironments } from "../../state/environments";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -36,6 +41,7 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
@@ -116,7 +122,14 @@ function McpServerForm({
   const formId = useId();
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
-  const [draft, setDraft] = useState(() => initialDraft(mode));
+  const [draft, setDraft] = useState(() =>
+    initialDraft(
+      mode,
+      appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId))?.eagerMcpServers ??
+        [],
+    ),
+  );
+  const startup = mcpStartupChoice(useManagedPolicy(environmentId));
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -149,6 +162,7 @@ function McpServerForm({
           appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId))?.mcpServers ?? {},
           server,
         ),
+      canSetStartup: startup === "editable",
     });
     setSaving(false);
     if (result === null) {
@@ -316,6 +330,19 @@ function McpServerForm({
               </T>
             </p>
           </div>
+          {http || startup === null ? null : (
+            <label className="flex items-start justify-between gap-6 text-sm">
+              <span className="grid gap-0.5">
+                <span className="font-medium">{m(STARTUP_LABEL)}</span>
+                <span className="text-xs text-muted-foreground">{m(STARTUP_HINT)}</span>
+              </span>
+              <Switch
+                checked={draft.eager}
+                disabled={saving || startup === "locked"}
+                onCheckedChange={(eager) => update({ eager })}
+              />
+            </label>
+          )}
           {http ? (
             <div className="grid gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">

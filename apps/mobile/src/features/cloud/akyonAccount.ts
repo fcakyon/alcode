@@ -4,7 +4,7 @@ import {
   type CloudAccountSource,
   createAkyonSession,
 } from "@t3tools/client-runtime/relay";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
