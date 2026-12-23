@@ -6,10 +6,12 @@ import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.t
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
 
+// Its own workflow installs, type-checks and tests this app. The root install has none of its packages.
+const STANDALONE_CONNECT_WEB = "infra/connect/web/**";
+
 const TEST_EXCLUDE = [
   "**/.repos/**",
-  // The Connect workflow runs this standalone npm app with its own jsdom and React.
-  "infra/connect/web/**",
+  STANDALONE_CONNECT_WEB,
   "**/.t3/**",
   "**/node_modules/**",
   "**/dist/**",
@@ -277,6 +279,7 @@ const EFFECT_RULES = {
 } as const;
 
 export const lintIgnorePatterns = [
+  STANDALONE_CONNECT_WEB,
   ".repos",
   ".repos/**",
   "infra/task-cache/vendor/**",
