@@ -156,6 +156,10 @@ const program = Effect.fn("AgentCore.program")(function* (
       installed: snapshot.installed,
       connected: snapshot.auth.status === "authenticated",
       plan: snapshot.auth.label ?? null,
+      email: snapshot.auth.email ?? null,
+      usage: (snapshot.usageLimits?.windows ?? []).map(
+        ({ label, usedPercent, resetsAt = null }) => ({ label, usedPercent, resetsAt }),
+      ),
       models: newestModels(snapshot.models).map(({ slug, name, isDefault }) => ({
         id: slug,
         name,
