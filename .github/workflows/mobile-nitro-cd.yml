@@ -105,6 +105,10 @@ jobs:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
           install-args: --filter=@t3tools/mobile-nitro...
 
+      # Before the caches: the script rewrites every file it finds, and theirs are third-party.
+      - name: Brand the checkout as AlCode
+        run: node scripts/apply-alcode-brand.ts
+
       - name: Cache T3Markdown vendor
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -120,9 +124,6 @@ jobs:
           key: nitro-swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/mobile-nitro/ios/ReactNitro.xcodeproj/project.pbxproj', 'apps/mobile-nitro/Modules/*/Package.swift', 'pnpm-lock.yaml') }}
           restore-keys: |
             nitro-swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Brand the checkout as AlCode
-        run: node scripts/apply-alcode-brand.ts
 
       - name: Prepare native iOS project
         run: vp run --filter @t3tools/mobile-nitro prepare:native
