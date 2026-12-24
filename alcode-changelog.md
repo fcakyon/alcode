@@ -15,6 +15,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 
 ## Release and fork maintenance
 
+- build: Check pull requests into `nightly` with [Fork CI](./.github/workflows/fork-ci.yml) on GitHub's own runners: lint and types, the server tests, and the desktop, CLI and AgentCore builds. Upstream's `ci.yml` stays disabled because it needs Blacksmith runners.
 - fix: Point the iPhone and iPad links and QR codes in Settings, the Welcome page and the user docs at the [AlCode TestFlight beta](https://testflight.apple.com/join/RPrt86Cp) instead of the upstream App Store app, and the desktop download links at the [AlCode releases](https://github.com/fcakyon/alcode/releases).
 - build: Archive Nitro iOS on manual nightly runs. The nightly sync uploads to TestFlight at most once a day when app code changed, each upload goes to the public link's testers, and builds choose the next build number from App Store Connect ([`516b56b3685`](https://github.com/fcakyon/alcode/commit/516b56b3685)).
 - feat: Brand the apps as AlCode and sign and notarize macOS nightlies with `com.akyonlabs.alcode` as the shared macOS, iOS and Android app ID ([`8f94cf02d97`](https://github.com/fcakyon/alcode/commit/8f94cf02d97)).
