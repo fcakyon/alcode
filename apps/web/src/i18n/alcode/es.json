@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "Este enlace no describe un servidor MCP que AlCode pueda añadir.",
+  "e8b21cd1f34e1de1": [["server"], " ya está añadido"],
+  "ccc9ab7606756a70": "Se renueva hoy",
+  "df09a8ec6cd1f24c": ["Se renueva en ", ["duration"]],
+  "641b013a698ebfe0": "Créditos de Google Dev",
+  "727b8d8e05c9038b": "Créditos de API",
+  "3f87caf2fe3d47b7": [["remaining"], " de ", ["granted"]],
+  "29c6a4518620a3f6": "Tareas en segundo plano",
+  "fbc30e1bfab83e81": "Iniciar sesión en AlCode Connect",
+  "8133aa133534e876": "Código de inicio de sesión",
+  "d40416294305bf5a": "Páginas de la cuenta",
+  "2b9ec1d796b166d7": "Aprueba este dispositivo en la página de AlCode Connect con el código de abajo.",
+  "1d489e6296d9c42a": "Esperando la aprobación…",
+  "342e404b4715a9c0": "Administrar la cuenta de Akyon",
+  "f0685156fe638c7d": "Iniciar sesión con AlCode Connect",
+  "25259ec3261d8223": "App de AlCode para iPhone y iPad",
+  "03f8f38d09d7b2d5": "Escanéalo con tu iPhone o iPad para obtener la app.",
+  "f52544c5b53b4382": "No se añade nada hasta que pulses Añadir servidor.",
+  "0e710f51c45d79e5": [
+    "Comparte un hilo con un invitado que lo ve en directo en un navegador y envía mensajes que tú apruebas. Requiere AlCode Connect: inicia sesión y vincula esta máquina en",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compartir y acceso"
+    },
+    ". Al desactivarlo se detienen todos los enlaces de invitado."
+  ],
+  "37c6a3942269bdd0": "Clave de hilo",
+  "4fa6d82ca0fe0bc3": "Reutiliza un hilo abierto con la misma clave en lugar de iniciar uno nuevo. Los hilos resueltos o archivados inician un hilo nuevo.",
+  "5386ebf8dbd74a47": "La clave de hilo debe contener un marcador de posición de solicitud válido.",
+  "d920b992a7993d04": "teléfono tableta iPhone iPad iOS Android TestFlight App Store Google Play QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " de ", ["granted"], " disponibles"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "de ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

@@ -386,7 +386,7 @@ function ServerSections(props: {
               title={agent.label}
               note={
                 agent.unsupported
-                  ? { tone: "muted", text: gt`Uses SSE, which AlCode doesn't support.` }
+                  ? { tone: "muted", text: gt`Uses SSE, which T3 Code doesn't support.` }
                   : null
               }
               {...(single ? {} : { value: m(toolAgentWhere(agent)) })}

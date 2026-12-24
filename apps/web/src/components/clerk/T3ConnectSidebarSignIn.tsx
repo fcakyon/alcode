@@ -82,7 +82,7 @@ function ConfiguredT3ConnectSidebarSignIn() {
           <SidebarMenuButton onClick={openSignIn}>
             <RotateCwIcon />
             <span>
-              <T>Retry AlCode Connect</T>
+              <T>Retry T3 Connect</T>
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -97,7 +97,7 @@ function ConfiguredT3ConnectSidebarSignIn() {
         <SidebarMenuButton onClick={openSignIn}>
           <LogInIcon />
           <span>
-            <T>Sign in to AlCode Connect</T>
+            <T>Sign in to T3 Connect</T>
           </span>
         </SidebarMenuButton>
       </SidebarMenuItem>

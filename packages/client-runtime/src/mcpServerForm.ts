@@ -219,7 +219,7 @@ export function draftProblemCopy(problem: McpServerDraftProblem): string {
   switch (problem.field) {
     case "name":
       return problem.reason === "taken"
-        ? msg("AlCode already has a server with this name.")
+        ? msg("T3 Code already has a server with this name.")
         : msg("Use lowercase letters, digits, - and _, starting with a letter.");
     case "command":
       return msg("Enter the command that starts the server.");
@@ -274,7 +274,7 @@ export interface McpInstallLink {
 }
 
 export const MCP_INSTALL_LINK_ERROR = msg(
-  "This link does not describe an MCP server AlCode can add.",
+  "This link does not describe an MCP server T3 Code can add.",
 );
 
 // Printable ASCII without credentials, so the form shows exactly which host gets the requests.

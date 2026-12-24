@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "This link does not describe an MCP server T3 Code can add.",
+  "e8b21cd1f34e1de1": [["server"], " is already added"],
+  "ccc9ab7606756a70": "Renews today",
+  "df09a8ec6cd1f24c": ["Renews in ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev credits",
+  "727b8d8e05c9038b": "API credits",
+  "3f87caf2fe3d47b7": [["remaining"], " of ", ["granted"]],
+  "29c6a4518620a3f6": "Background tasks",
+  "fbc30e1bfab83e81": "Sign in to AlCode Connect",
+  "8133aa133534e876": "Sign-in code",
+  "d40416294305bf5a": "Account pages",
+  "2b9ec1d796b166d7": "Approve this device on the AlCode Connect page with the code below.",
+  "1d489e6296d9c42a": "Waiting for approval…",
+  "342e404b4715a9c0": "Manage Akyon account",
+  "f0685156fe638c7d": "Sign in with T3 Connect",
+  "25259ec3261d8223": "T3 Code app for iPhone and iPad",
+  "03f8f38d09d7b2d5": "Scan with your iPhone or iPad to get the app.",
+  "f52544c5b53b4382": "Nothing is added until you press Add server.",
+  "0e710f51c45d79e5": [
+    "Share a thread with a guest who watches it live in a browser and sends messages you approve. Needs T3 Connect: sign in and link this machine in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Sharing & access"
+    },
+    ". Turn it off to stop guest links."
+  ],
+  "37c6a3942269bdd0": "Thread key",
+  "4fa6d82ca0fe0bc3": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
+  "5386ebf8dbd74a47": "Thread key must contain a valid request placeholder.",
+  "d920b992a7993d04": "phone tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " of ", ["granted"], " left"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "of ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

@@ -35,6 +35,8 @@
       "entry": [
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
+        // Upstream's catalog check, kept as is. AlCode runs check-alcode-i18n.ts instead.
+        "i18n-check.ts",
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "macos-after-pack.ts",

@@ -34,6 +34,7 @@ jobs:
           VITE_RELEASE_CHANNEL: nightly
           T3CODE_WEB_SOURCEMAP: "0"
         run: |
+          node scripts/apply-alcode-brand.ts
           vp run --filter @t3tools/web build
           test -s apps/web/dist/index.html
           cp apps/web/dist/.well-known/apple-app-site-association.json apps/web/dist/.well-known/apple-app-site-association

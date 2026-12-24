@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "Este link não descreve um servidor MCP que o AlCode possa adicionar.",
+  "e8b21cd1f34e1de1": [["server"], " já foi adicionado"],
+  "ccc9ab7606756a70": "Renova hoje",
+  "df09a8ec6cd1f24c": ["Renova em ", ["duration"]],
+  "641b013a698ebfe0": "Créditos do Google Dev",
+  "727b8d8e05c9038b": "Créditos de API",
+  "3f87caf2fe3d47b7": [["remaining"], " de ", ["granted"]],
+  "29c6a4518620a3f6": "Tarefas em segundo plano",
+  "fbc30e1bfab83e81": "Entrar no AlCode Connect",
+  "8133aa133534e876": "Código de login",
+  "d40416294305bf5a": "Páginas da conta",
+  "2b9ec1d796b166d7": "Aprove este dispositivo na página do AlCode Connect com o código abaixo.",
+  "1d489e6296d9c42a": "Aguardando aprovação…",
+  "342e404b4715a9c0": "Gerenciar conta Akyon",
+  "f0685156fe638c7d": "Entrar com o AlCode Connect",
+  "25259ec3261d8223": "App do AlCode para iPhone e iPad",
+  "03f8f38d09d7b2d5": "Escaneie com o iPhone ou iPad para baixar o app.",
+  "f52544c5b53b4382": "Nada é adicionado até você clicar em Adicionar servidor.",
+  "0e710f51c45d79e5": [
+    "Compartilhe uma thread com um convidado que a acompanha ao vivo no navegador e envia mensagens que você aprova. Requer AlCode Connect: entre e vincule esta máquina em",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compartilhamento"
+    },
+    ". Desativar encerra todos os links de convidado."
+  ],
+  "37c6a3942269bdd0": "Chave de thread",
+  "4fa6d82ca0fe0bc3": "Reutiliza uma thread aberta com a mesma chave em vez de iniciar uma nova. Threads resolvidas ou arquivadas iniciam uma nova thread.",
+  "5386ebf8dbd74a47": "A chave de thread deve conter um espaço reservado de solicitação válido.",
+  "d920b992a7993d04": "celular tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " de ", ["granted"], " restantes"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "de ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

@@ -711,7 +711,7 @@ function MachineRow(props: {
     : machine.connected
       ? undefined
       : machine.connectOnly
-        ? "AlCode Connect"
+        ? "T3 Connect"
         : m(msg("Not connected"));
   return (
     <ChoiceRow

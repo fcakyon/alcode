@@ -1,0 +1,26 @@
+{
+  "37c6a3942269bdd0": "Clave de hilo",
+  "48a173ea2efad2c6": "Reutiliza un hilo abierto con la misma clave en lugar de iniciar uno nuevo. Los hilos resueltos o archivados inician un hilo nuevo.",
+  "3d66f1248f10fb50": [
+    "Este dispositivo deja de acceder a los servidores a través de ",
+    ["product"],
+    " y de recibir sus notificaciones. Las conexiones locales se mantienen."
+  ],
+  "1938bd55c89b26c4": "No se pudo cerrar sesión",
+  "7358fc924eb75c35": "Gestionar cuenta",
+  "5c0bb05e28929f67": "El inicio de sesión no terminó.",
+  "d4e22ebceb626ed8": "Accede a tus servidores desde cualquier lugar y recibe avisos cuando los agentes te necesiten.",
+  "fcc057cf30e1fbc2": "Comprueba que tu navegador muestra este código",
+  "48a7c8a6d425be03": "Abrir el navegador de nuevo",
+  "dec2737db6ff338b": "Continuar en el navegador",
+  "b2e041fead99c3e4": "Este enlace no describe un servidor MCP que AlCode pueda añadir.",
+  "e8b21cd1f34e1de1": [["server"], " ya está añadido"],
+  "ccc9ab7606756a70": "Se renueva hoy",
+  "df09a8ec6cd1f24c": ["Se renueva en ", ["duration"]],
+  "641b013a698ebfe0": "Créditos de Google Dev",
+  "727b8d8e05c9038b": "Créditos de API",
+  "3f87caf2fe3d47b7": [["remaining"], " de ", ["granted"]],
+  "09f5a8ebd4e3e7a3": "Accede a tus servidores desde cualquier lugar y recibe avisos cuando los agentes te necesiten.",
+  "a78c745bd3f85c75": "Comprueba que tu navegador muestra este código",
+  "4fa6d82ca0fe0bc3": "Reutiliza un hilo abierto con la misma clave en lugar de iniciar uno nuevo. Los hilos resueltos o archivados inician un hilo nuevo."
+}

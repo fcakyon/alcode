@@ -86,9 +86,9 @@ const traceStartupFetch: typeof platformFetch = (input, init) => {
   const request =
     endpoint.origin === relayOrigin
       ? path === "/v1/client/dpop-token"
-        ? "AlCode Connect DPoP token"
+        ? "T3 Connect DPoP token"
         : relayConnectPath.test(path)
-          ? "AlCode Connect environment route"
+          ? "T3 Connect environment route"
           : undefined
       : tracedConnectionRequests.get(path);
   if (request === undefined) return platformFetch(input, init);

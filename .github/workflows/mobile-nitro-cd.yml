@@ -13,6 +13,8 @@ on:
       - pnpm-workspace.yaml
       - apps/mobile/gt.config.json
       - apps/mobile/src/i18n/translations/**
+      - apps/mobile/src/i18n/alcode/**
+      - scripts/apply-alcode-brand.ts
       - apps/mobile/assets/**
       - apps/mobile/deps/**
       - apps/mobile/src/features/browser/preview-stream.browser.ts
@@ -118,6 +120,9 @@ jobs:
           key: nitro-swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/mobile-nitro/ios/ReactNitro.xcodeproj/project.pbxproj', 'apps/mobile-nitro/Modules/*/Package.swift', 'pnpm-lock.yaml') }}
           restore-keys: |
             nitro-swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Brand the checkout as AlCode
+        run: node scripts/apply-alcode-brand.ts
 
       - name: Prepare native iOS project
         run: vp run --filter @t3tools/mobile-nitro prepare:native

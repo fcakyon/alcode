@@ -43,7 +43,7 @@ describe("importPastedComposerText", () => {
 
   it("only keeps the paste inline when it references the copied thread on its machine", () => {
     const target = threadChipCopyTarget(thread, "Fix the login flow");
-    const other = "https://alcode.akyonlabs.com/threads/env-2/thread-1";
+    const other = "https://app.t3.codes/threads/env-2/thread-1";
     const paste = (text: string) =>
       clipboard({
         "text/plain": text,
@@ -54,14 +54,14 @@ describe("importPastedComposerText", () => {
     expect(paste(`${other} ${target.value}`).hasCopiedContext).toBe(true);
   });
 
-  it("makes a chip of a v2 link pasted without AlCode's clipboard format", () => {
+  it("makes a chip of a v2 link pasted without T3's clipboard format", () => {
     const text = importPastedComposerText(
       clipboard({ "text/plain": "[Login](t3-thread://v2/env-1/thread-1)" }),
       importAll([]),
     );
     expect(text).toBe(chip("Login"));
     const withBrackets = clipboard({
-      "text/plain": String.raw`[Fix \[login\]](https://alcode.akyonlabs.com/threads/env-1/thread-1)`,
+      "text/plain": String.raw`[Fix \[login\]](https://app.t3.codes/threads/env-1/thread-1)`,
     });
     expect(importPastedComposerText(withBrackets, importAll([]))).toBe(chip("Fix login"));
   });

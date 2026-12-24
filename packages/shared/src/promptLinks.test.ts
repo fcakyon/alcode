@@ -160,24 +160,24 @@ describe("link round trips", () => {
   it("maps app scheme and hosted links to in-app paths, and nothing else", () => {
     expect(promptLinkAppPath("t3code://new?prompt=hi")).toBe("/new?prompt=hi");
     expect(promptLinkAppPath("t3code-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
-    expect(promptLinkAppPath("https://alcode.akyonlabs.com/env-1/thread-1?prompt=go")).toBe(
+    expect(promptLinkAppPath("https://app.t3.codes/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
-    expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1/thread-1")).toBe(
+    expect(promptLinkAppPath("https://app.t3.codes/threads/env-1/thread-1")).toBe(
       "/env-1/thread-1",
     );
-    expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1/thread-1?prompt=go")).toBe(
+    expect(promptLinkAppPath("https://app.t3.codes/threads/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
     const install = "/mcp/install?name=alim&url=https%3A%2F%2Falim.example%2Fmcp";
-    expect(promptLinkAppPath(`https://alcode.akyonlabs.com${install}`)).toBe(install);
+    expect(promptLinkAppPath(`https://app.t3.codes${install}`)).toBe(install);
     expect(promptLinkDeepLink(install)).toBe(`t3code:/${install}`);
     expect(promptLinkAppPath(promptLinkDeepLink(install))).toBe(install);
     expect(promptLinkAppPath("t3code://mcp/other?name=alim")).toBeNull();
     // The web app's own thread route, reloaded, is no link.
-    expect(promptLinkAppPath("https://alcode.akyonlabs.com/env-1/thread-1")).toBeNull();
-    expect(promptLinkAppPath("https://alcode.akyonlabs.com/threads/env-1")).toBeNull();
-    expect(promptLinkAppPath("https://alcode.akyonlabs.com/settings/general")).toBeNull();
+    expect(promptLinkAppPath("https://app.t3.codes/env-1/thread-1")).toBeNull();
+    expect(promptLinkAppPath("https://app.t3.codes/threads/env-1")).toBeNull();
+    expect(promptLinkAppPath("https://app.t3.codes/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
   });
@@ -186,10 +186,8 @@ describe("link round trips", () => {
     const canParse = URL.canParse;
     Reflect.deleteProperty(URL, "canParse");
     try {
-      expect(promptLinkAppPath("https://alcode.akyonlabs.com/new?prompt=hi")).toBe(
-        "/new?prompt=hi",
-      );
-      expect(promptLinkAppPath("https://alcode.akyonlabs.com/")).toBeNull();
+      expect(promptLinkAppPath("https://app.t3.codes/new?prompt=hi")).toBe("/new?prompt=hi");
+      expect(promptLinkAppPath("https://app.t3.codes/")).toBeNull();
       expect(promptLinkAppPath("not a url")).toBeNull();
     } finally {
       URL.canParse = canParse;

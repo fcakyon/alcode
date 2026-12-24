@@ -590,7 +590,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     const now = yield* Clock.currentTimeMillis;
     if (now < publishPausedUntilMs) return;
     publishPausedUntilMs = now + retryAfterSeconds * 1_000;
-    yield* Effect.logWarning("AlCode Connect is rate limiting agent activity; pausing publishes", {
+    yield* Effect.logWarning("T3 Connect is rate limiting agent activity; pausing publishes", {
       retryAfterSeconds,
     });
     yield* Effect.sleep(retryAfterSeconds * 1_000).pipe(
@@ -1022,7 +1022,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         ) {
           rejectedEnvironmentCredential = rejectedCredential;
           return Effect.logWarning(
-            "AlCode Connect rejected this environment's link; agent activity publishing stops until it is linked again",
+            "T3 Connect rejected this environment's link; agent activity publishing stops until it is linked again",
           ).pipe(Effect.andThen(cancelPublishRetries));
         }
         if (Option.isSome(error) && isRelayPublishRateLimitedError(error.value)) {
@@ -1198,13 +1198,11 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       switch (startupState) {
         case "waiting-for-link":
           yield* Effect.logInfo(
-            "agent activity publishing standby; waiting for AlCode Connect link reconciliation",
+            "agent activity publishing standby; waiting for T3 Connect link reconciliation",
           );
           break;
         case "disabled":
-          yield* Effect.logInfo(
-            "agent activity publishing disabled by AlCode Connect configuration",
-          );
+          yield* Effect.logInfo("agent activity publishing disabled by T3 Connect configuration");
           break;
         case "enabled":
           yield* Effect.logInfo("agent activity publishing enabled", {

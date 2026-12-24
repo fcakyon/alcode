@@ -163,7 +163,7 @@ export function McpServerSheet(props: {
           ? gt`Add an MCP server`
           : mode.kind === "edit"
             ? gt`Edit ${{ server: mode.name }}`
-            : gt`Add ${{ server: mode.name }} to AlCode`
+            : gt`Add ${{ server: mode.name }} to T3 Code`
       }
       fullHeight
       open={finished === null}
@@ -209,7 +209,7 @@ export function McpServerSheet(props: {
     >
       <SheetFormScrollView ref={scroll}>
         {mode.kind === "add" ? (
-          <ListSection title={gt`How AlCode reaches it`} separated>
+          <ListSection title={gt`How T3 Code reaches it`} separated>
             <ListChoiceRow
               label={gt`Command`}
               selected={!http}
@@ -238,7 +238,7 @@ export function McpServerSheet(props: {
             }
             footer={[
               mode.kind === "import"
-                ? gt`Every agent gets it from AlCode. The agent's own config stays as it is.`
+                ? gt`Every agent gets it from T3 Code. The agent's own config stays as it is.`
                 : several
                   ? gt`Every agent on the environments you choose gets it.`
                   : m(
@@ -253,7 +253,7 @@ export function McpServerSheet(props: {
                 : []),
               ...(mode.kind === "import" && mode.server.dropped.length > 0
                 ? [
-                    gt`AlCode doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`,
+                    gt`T3 Code doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`,
                   ]
                 : []),
             ].join("\n")}
@@ -399,10 +399,10 @@ export function McpServerSheet(props: {
               footer={
                 draft.oauth.manual
                   ? [
-                      gt`Use a client you registered with the server, for servers such as Google's that don't let AlCode register one.`,
+                      gt`Use a client you registered with the server, for servers such as Google's that don't let T3 Code register one.`,
                       gt`Set the issuer only if it isn't the server itself, and the token endpoint only if it isn't on the issuer's address.`,
                     ].join("\n")
-                  : gt`AlCode registers a client itself when the server signs in with OAuth and allows it.`
+                  : gt`T3 Code registers a client itself when the server signs in with OAuth and allows it.`
               }
             >
               <ListChoiceRow

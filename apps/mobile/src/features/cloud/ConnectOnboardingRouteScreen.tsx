@@ -67,7 +67,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <AppBar
-        title={gt`Set up ${{ product: "AlCode Connect" }}`}
+        title={gt`Set up ${{ product: "T3 Connect" }}`}
         onClose={handleClose}
         refresh={{
           accessibilityLabel: gt`Refresh environments`,
@@ -99,7 +99,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
         ) : (
           <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              {gt`Sign in to your AlCode account to set up ${{ product: "AlCode Connect" }}.`}
+              {gt`Sign in to your T3 account to set up ${{ product: "T3 Connect" }}.`}
             </Text>
           </View>
         )}
@@ -110,7 +110,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
               <ConnectionTracesSwitch />
             </View>
             <Text className="px-2 text-sm leading-normal text-foreground-muted">
-              {gt`Helps the AlCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About AlCode > Diagnostics.`}
+              {gt`Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.`}
             </Text>
           </View>
         ) : null}

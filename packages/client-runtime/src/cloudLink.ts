@@ -235,9 +235,9 @@ const checkCloudReachability = Effect.fn("linkEnvironment.checkCloudReachability
         request: ({ client, headers }) => client.checkReachability({ headers }),
       },
       {
-        message: msg("Could not check AlCode Connect."),
+        message: msg("Could not check T3 Connect."),
         withDetail: ({ detail }: { detail: string }) =>
-          msg`Could not check AlCode Connect: ${{ detail }}`,
+          msg`Could not check T3 Connect: ${{ detail }}`,
       },
     );
   },
@@ -314,7 +314,7 @@ export const unlinkEnvironmentFromCloud = Effect.fn("linkEnvironment.unlinkEnvir
             decodedRelayClientError(
               m(
                 msg(
-                  "Disconnected locally, but AlCode Connect did not confirm it removed this environment",
+                  "Disconnected locally, but T3 Connect did not confirm it removed this environment",
                 ),
               ),
               m,
@@ -593,9 +593,9 @@ export async function reconcileCloudLink(
   const canManageLink = () =>
     client.hasScope(AuthRelayReadScope) && client.hasScope(AuthRelayWriteScope);
   const noPermission = msg(
-    "This connection needs permission to view and manage AlCode Connect settings.",
+    "This connection needs permission to view and manage T3 Connect settings.",
   );
-  const unread = msg("Wait until the current AlCode Connect settings can be read.");
+  const unread = msg("Wait until the current T3 Connect settings can be read.");
   const wantsLink = desired.managedTunnel || desired.publish;
 
   if (!canManageLink()) return refused(noPermission);
@@ -618,7 +618,7 @@ export async function reconcileCloudLink(
       // Only the relay delete fails with a relay error, and it runs after the local unlink.
       return failure(unlinked, (cause) =>
         isCloudEnvironmentLinkError(cause) && isManagedRelayClientError(cause.cause)
-          ? msg("Disconnected here, but AlCode Connect still lists it. Remove it in Account.")
+          ? msg("Disconnected here, but T3 Connect still lists it. Remove it in Account.")
           : undefined,
       );
     }
@@ -626,13 +626,11 @@ export async function reconcileCloudLink(
     const state = client.readState();
     if (state === null) return refused(unread);
     if (token._tag === "Failure") return failure(token);
-    if (!token.value) return refused(msg("Sign in to AlCode Connect before enabling this."));
+    if (!token.value) return refused(msg("Sign in to T3 Connect before enabling this."));
     if (cloudChangeReplacesLink(state, relayProviderKind, desired)) {
       if (!client.canConfigureRelay()) {
         return refused(
-          msg(
-            "This connection needs the relay configuration permission to configure AlCode Connect.",
-          ),
+          msg("This connection needs the relay configuration permission to configure T3 Connect."),
         );
       }
       const linked = await client.link({
@@ -682,13 +680,13 @@ export function cloudLinkChangeFailure(change: CloudLinkChange, resolve: M): str
     case "interrupted":
       return resolve(msg("The connection dropped before this finished."));
     case "tunnel-limit":
-      return resolve(msg("Your AlCode Connect account is out of tunnels."));
+      return resolve(msg("Your T3 Connect account is out of tunnels."));
     case "failed":
       return (
         (change.reason === undefined ? null : resolve(change.reason)) ??
         relayFailureReason(change.cause, resolve) ??
         thrownErrorMessage(change.cause, resolve) ??
-        resolve(msg("Could not update AlCode Connect access."))
+        resolve(msg("Could not update T3 Connect access."))
       );
   }
 }

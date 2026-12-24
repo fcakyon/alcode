@@ -1,0 +1,26 @@
+{
+  "37c6a3942269bdd0": "Clé de fil",
+  "48a173ea2efad2c6": "Réutilise un fil ouvert avec la même clé au lieu d'en démarrer un nouveau. Les fils résolus ou archivés démarrent un nouveau fil.",
+  "3d66f1248f10fb50": [
+    "Cet appareil n'accède plus aux serveurs via ",
+    ["product"],
+    " et ne reçoit plus ses notifications. Les connexions locales restent."
+  ],
+  "1938bd55c89b26c4": "Impossible de se déconnecter",
+  "7358fc924eb75c35": "Gérer le compte",
+  "5c0bb05e28929f67": "La connexion n'a pas abouti.",
+  "d4e22ebceb626ed8": "Accédez à vos serveurs depuis n'importe où et soyez averti quand les agents ont besoin de vous.",
+  "fcc057cf30e1fbc2": "Vérifiez que votre navigateur affiche ce code",
+  "48a7c8a6d425be03": "Rouvrir le navigateur",
+  "dec2737db6ff338b": "Continuer dans le navigateur",
+  "b2e041fead99c3e4": "Ce lien ne décrit pas un serveur MCP que AlCode peut ajouter.",
+  "e8b21cd1f34e1de1": [["server"], " est déjà ajouté"],
+  "ccc9ab7606756a70": "Renouvellement aujourd’hui",
+  "df09a8ec6cd1f24c": ["Renouvellement dans ", ["duration"]],
+  "641b013a698ebfe0": "Crédits Google Dev",
+  "727b8d8e05c9038b": "Crédits API",
+  "3f87caf2fe3d47b7": [["remaining"], " sur ", ["granted"]],
+  "09f5a8ebd4e3e7a3": "Accédez à vos serveurs depuis n'importe où et soyez averti quand les agents ont besoin de vous.",
+  "a78c745bd3f85c75": "Vérifiez que votre navigateur affiche ce code",
+  "4fa6d82ca0fe0bc3": "Réutilise un fil ouvert avec la même clé au lieu d'en démarrer un nouveau. Les fils résolus ou archivés démarrent un nouveau fil."
+}

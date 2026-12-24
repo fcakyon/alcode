@@ -21,7 +21,7 @@ Native modules in `Modules/`:
   JavaScript listens so a cold-start link or tap still lands). The relay uses the bundle id this app
   registers as the APNs topic, so pushes need the Push Notifications capability on the
   `com.akyonlabs.alcode` App IDs and a relay APNs key from the same team. Thread links use the Apple association file at
-  `https://alcode.akyonlabs.com/.well-known/apple-app-site-association`.
+  `https://app.t3.codes/.well-known/apple-app-site-association`.
   `src/connection/cache.ts` keeps client-runtime's shell, thread and server-config records as files
   under `Library/Caches` (the RN app keeps them in SQLite), so a thread opened after a relaunch
   paints from its cached snapshot during the push. Android stubs the files as empty.
@@ -102,7 +102,7 @@ Release builds compile part of the JavaScript into the binary, so they are not s
 - Swift receives JS callbacks as `any Callback<(Args), Return>` and calls them with
   `callAndForget`, not as closures. Don't name a spec parameter after a C++ keyword such as
   `template`.
-- AlCode targets iOS 17. `patches/nitro-ui-cli@0.6.1.patch` raises the iOS 16 that the
+- T3 Code targets iOS 17. `patches/nitro-ui-cli@0.6.1.patch` raises the iOS 16 that the
   CLI writes into its generated app package.
 - `patches/nitro-ui-renderer@0.6.1.patch` makes `List` re-measure a cell whose
   content changed height (flow layout keeps a cell's first size otherwise) and caches text

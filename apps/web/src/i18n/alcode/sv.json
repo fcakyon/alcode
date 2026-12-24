@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "Den här länken beskriver ingen MCP-server som AlCode kan lägga till.",
+  "e8b21cd1f34e1de1": [["server"], " är redan tillagd"],
+  "ccc9ab7606756a70": "Förnyas idag",
+  "df09a8ec6cd1f24c": ["Förnyas om ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev-krediter",
+  "727b8d8e05c9038b": "API-krediter",
+  "3f87caf2fe3d47b7": [["remaining"], " av ", ["granted"]],
+  "29c6a4518620a3f6": "Bakgrundsuppgifter",
+  "fbc30e1bfab83e81": "Logga in på AlCode Connect",
+  "8133aa133534e876": "Inloggningskod",
+  "d40416294305bf5a": "Kontosidor",
+  "2b9ec1d796b166d7": "Godkänn den här enheten på AlCode Connect-sidan med koden nedan.",
+  "1d489e6296d9c42a": "Väntar på godkännande…",
+  "342e404b4715a9c0": "Hantera Akyon-konto",
+  "f0685156fe638c7d": "Logga in med AlCode Connect",
+  "25259ec3261d8223": "AlCode-appen för iPhone och iPad",
+  "03f8f38d09d7b2d5": "Skanna med din iPhone eller iPad för att skaffa appen.",
+  "f52544c5b53b4382": "Inget läggs till förrän du trycker på Lägg till server.",
+  "0e710f51c45d79e5": [
+    "Dela en tråd med en gäst som följer den live i en webbläsare och skickar meddelanden som du godkänner. Kräver AlCode Connect: logga in och länka den här datorn under",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Delning och åtkomst"
+    },
+    ". Om du stänger av det stoppas alla gästlänkar."
+  ],
+  "37c6a3942269bdd0": "Trådnyckel",
+  "4fa6d82ca0fe0bc3": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd.",
+  "5386ebf8dbd74a47": "Trådnyckeln måste innehålla en giltig förfrågningsplatshållare.",
+  "d920b992a7993d04": "telefon surfplatta iPhone iPad iOS Android TestFlight App Store Google Play QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " av ", ["granted"], " kvar"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "av ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

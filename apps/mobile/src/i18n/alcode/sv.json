@@ -1,0 +1,26 @@
+{
+  "37c6a3942269bdd0": "Trådnyckel",
+  "48a173ea2efad2c6": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd.",
+  "3d66f1248f10fb50": [
+    "Den här enheten når inte längre servrar via ",
+    ["product"],
+    " och får inte längre aviseringar därifrån. Lokala anslutningar finns kvar."
+  ],
+  "1938bd55c89b26c4": "Det gick inte att logga ut",
+  "7358fc924eb75c35": "Hantera konto",
+  "5c0bb05e28929f67": "Inloggningen slutfördes inte.",
+  "d4e22ebceb626ed8": "Nå dina servrar var du än är och få en avisering när agenter behöver dig.",
+  "fcc057cf30e1fbc2": "Kontrollera att webbläsaren visar den här koden",
+  "48a7c8a6d425be03": "Öppna webbläsaren igen",
+  "dec2737db6ff338b": "Fortsätt i webbläsaren",
+  "b2e041fead99c3e4": "Den här länken beskriver ingen MCP-server som AlCode kan lägga till.",
+  "e8b21cd1f34e1de1": [["server"], " är redan tillagd"],
+  "ccc9ab7606756a70": "Förnyas idag",
+  "df09a8ec6cd1f24c": ["Förnyas om ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev-krediter",
+  "727b8d8e05c9038b": "API-krediter",
+  "3f87caf2fe3d47b7": [["remaining"], " av ", ["granted"]],
+  "09f5a8ebd4e3e7a3": "Nå dina servrar var du än är och få en avisering när agenter behöver dig.",
+  "a78c745bd3f85c75": "Kontrollera att webbläsaren visar den här koden",
+  "4fa6d82ca0fe0bc3": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd."
+}

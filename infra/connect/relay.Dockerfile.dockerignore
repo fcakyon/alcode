@@ -6,6 +6,7 @@
 !patches
 !packages
 !infra/relay
+!scripts/apply-alcode-brand.ts
 **/.env*
 **/node_modules
 **/dist
