@@ -1,6 +1,7 @@
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createAkyonSession } from "./akyonSession.ts";
+import { createAkyonAccount, createAkyonSession } from "./akyonSession.ts";
 
 const issuer = "https://connect.example.test";
 const identity = {
@@ -154,5 +155,73 @@ describe("createAkyonSession", () => {
     expect(authCalls[0]?.body.get("label")).toBe("🚀".repeat(80));
     expect(authCalls[1]?.body.get("label")).toBe("Work iPhone");
     expect(authCalls[2]?.body.has("label")).toBe(false);
+  });
+});
+
+describe("createAkyonAccount", () => {
+  it("retries a failed restore on the next foreground, then signs out a revoked session", async () => {
+    const { session, reopen } = setup({
+      device_authorization: [device("ABCD-EFGH")],
+      token: [
+        json(grant),
+        new Error("offline"),
+        json({ ...grant, expires_in: 30 }),
+        json({ error: "invalid_grant" }, 400),
+      ],
+      userinfo: [json(identity), json(identity)],
+    });
+    await session.signIn(() => undefined);
+    const registry = AtomRegistry.make();
+    let appState: (state: string) => void = () => undefined;
+    const dropRelayState = vi.fn(async () => undefined);
+    const reopened = reopen();
+    const restore = vi.spyOn(reopened, "restore");
+    const account = createAkyonAccount({
+      session: reopened,
+      registry,
+      onAppState: (listener) => {
+        appState = listener;
+        return () => undefined;
+      },
+      unregisterPush: async () => undefined,
+      dropRelayState,
+    });
+
+    await expect(account.restore()).rejects.toThrow("offline");
+    expect(registry.get(account.userAtom)).toBeUndefined();
+    appState("active");
+    expect(restore).toHaveBeenCalledTimes(2);
+    await account.restore();
+    expect(registry.get(account.userAtom)?.id).toBe("user-1");
+
+    expect(await account.token()).toBeNull();
+    expect(registry.get(account.userAtom)).toBeNull();
+    expect(dropRelayState).toHaveBeenCalledOnce();
+  });
+
+  it("unregisters push while the token works and drops relay state before revoking", async () => {
+    const { session, calls } = setup({
+      device_authorization: [device("ABCD-EFGH")],
+      token: [json(grant)],
+      userinfo: [json(identity)],
+      revoke: [new Response(null, { status: 200 })],
+    });
+    const steps: Array<string> = [];
+    const account = createAkyonAccount({
+      session,
+      registry: AtomRegistry.make(),
+      onAppState: () => () => undefined,
+      unregisterPush: async (token) => steps.push(`push ${await token()}`),
+      onUser: (user) => steps.push(user ? "signed in" : "signed out"),
+      dropRelayState: async () => {
+        steps.push(`drop after ${calls.at(-1)?.path}`);
+      },
+    });
+    await account.signIn(() => undefined, new AbortController().signal);
+
+    await account.signOut();
+
+    expect(steps).toEqual(["signed in", "push access-1", "signed out", "drop after userinfo"]);
+    expect(calls.at(-1)?.path).toBe("revoke");
   });
 });

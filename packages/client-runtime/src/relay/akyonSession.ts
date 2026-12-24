@@ -2,6 +2,8 @@
 import { type AkyonSessionClient, readAkyonIdentity } from "@t3tools/shared/akyonIdentity";
 import { CONNECT_OAUTH_SCOPES, normalizeConnectDeviceLabel } from "@t3tools/shared/connectAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 import { signInWithDevice } from "pocketbase-auth/device";
 
@@ -135,6 +137,72 @@ export function createAkyonSession(options: {
       const saved = await read();
       await storage.write(null);
       if (saved) await post("revoke", { token: saved.refresh }).catch(() => undefined);
+    },
+  };
+}
+
+/** The signed-in state of an app. The user is `undefined` until the stored session is restored. */
+export function createAkyonAccount(options: {
+  session: ReturnType<typeof createAkyonSession> | null;
+  registry: AtomRegistry.AtomRegistry;
+  onAppState(listener: (state: string) => void): () => void;
+  unregisterPush(token: () => Promise<string | null>): Promise<unknown>;
+  /** Runs before `userAtom` publishes a restored, signed-in or signed-out user. */
+  onUser?(user: AkyonUser | null): void;
+  dropRelayState?(): Promise<void>;
+}) {
+  const { session, registry, dropRelayState } = options;
+  const userAtom = Atom.make<AkyonUser | null | undefined>(session ? undefined : null).pipe(
+    Atom.keepAlive,
+  );
+  const publish = (user: AkyonUser | null) => {
+    if (user === null && registry.get(userAtom) === null) return;
+    options.onUser?.(user);
+    registry.set(userAtom, user);
+  };
+  /** A revoked session reads no token, which signs this device out. */
+  const token = async () => {
+    const value = (await session?.token()) ?? null;
+    if (value === null && registry.get(userAtom)) {
+      publish(null);
+      void dropRelayState?.().catch(() => undefined);
+    }
+    return value;
+  };
+  let restoring: Promise<void> | undefined;
+  /** A failed restore (offline, locked Keychain) stays loading and retries on the next foreground. */
+  const restore = (): Promise<void> => {
+    if (!session || registry.get(userAtom) !== undefined) return Promise.resolve();
+    return (restoring ??= session
+      .restore()
+      .then(publish)
+      .catch((error: unknown) => {
+        restoring = undefined;
+        const stop = options.onAppState((state) => {
+          if (state !== "active") return;
+          stop();
+          void restore().catch(() => undefined);
+        });
+        throw error;
+      }));
+  };
+  return {
+    userAtom,
+    token,
+    restore,
+    async signIn(open: (url: string, code: string) => void | Promise<void>, signal: AbortSignal) {
+      if (!session) throw new Error("This build has no AlCode Connect issuer.");
+      const user = await session.signIn(open, signal);
+      publish(user);
+      return user;
+    },
+    async signOut() {
+      if (!session) return;
+      // While the token still works, so the relay stops pushing to this device.
+      await options.unregisterPush(token);
+      publish(null);
+      await dropRelayState?.();
+      await session.signOut();
     },
   };
 }

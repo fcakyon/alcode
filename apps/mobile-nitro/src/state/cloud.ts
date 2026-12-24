@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/connection";
 import {
   type AkyonUser,
+  createAkyonAccount,
   createAkyonSession,
   createManagedRelayQueryManager,
   deregisterManagedRelayEnvironment,
@@ -46,10 +47,10 @@ export interface CloudAccount {
 }
 
 /** The signed-in Akyon Connect account, or `null`. Read with `useAtomValue`. */
-export const cloudAccountAtom = Atom.make<CloudAccount | null>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("nitro:cloud-account"),
-);
+export const cloudAccountAtom = Atom.make((get): CloudAccount | null => {
+  const user = get(account.userAtom);
+  return user ? { userId: user.id, email: user.email, name: user.name } : null;
+}).pipe(Atom.keepAlive, Atom.withLabel("nitro:cloud-account"));
 
 export const relayEnvironmentDiscovery =
   createRelayEnvironmentDiscoveryAtoms(connectionAtomRuntime);
@@ -68,7 +69,7 @@ export const availableRelayEnvironmentsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("nitro:available-relay-environments"));
 
 /** False until the stored session is restored. */
-export const cloudAccountLoadedAtom = Atom.make(false).pipe(
+export const cloudAccountLoadedAtom = Atom.make((get) => get(account.userAtom) !== undefined).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:cloud-account-loaded"),
 );
@@ -138,35 +139,35 @@ const session = createAkyonSession({
   },
 });
 
-let started: Promise<void> | undefined;
-let retryOnActiveInstalled = false;
+const account = createAkyonAccount({
+  session: {
+    ...session,
+    restore: () => {
+      markStartupPhase("Account restore started");
+      return session.restore().finally(() => markStartupPhase("Account restore finished"));
+    },
+  },
+  registry: appAtomRegistry,
+  onAppState: onAppStateChange,
+  unregisterPush: () => unregisterPushDevice(readRelayToken).catch(() => undefined),
+  onUser: activate,
+  dropRelayState,
+});
 
-function ensureRetryOnActive(): void {
-  if (retryOnActiveInstalled) return;
-  retryOnActiveInstalled = true;
-  onAppStateChange((state) => {
-    if (state === "active" && !appAtomRegistry.get(cloudAccountLoadedAtom)) {
-      void startCloudAccount().catch(() => undefined);
-    }
-  });
-}
-
-/** A revoked session reads no token, which signs this device out. */
-const readRelayToken = async () => {
+const readRelayToken = async (): Promise<string | null> => {
   markStartupPhase("Relay token started");
   try {
-    const token = await session.token();
-    if (token === null && appAtomRegistry.get(cloudAccountAtom) !== null) {
-      deactivate();
-      void dropRelayState().catch(() => undefined);
-    }
-    return token;
+    return await account.token();
   } finally {
     markStartupPhase("Relay token finished");
   }
 };
 
-function activate(user: AkyonUser): void {
+function activate(user: AkyonUser | null): void {
+  if (user === null) {
+    deactivate();
+    return;
+  }
   // The same account keeps the session restored at launch, so its connects stay authorized.
   setManagedRelaySession(appAtomRegistry, { accountId: user.id, readClerkToken: readRelayToken });
   rememberRelayAccount(user.id, readRelayToken);
@@ -177,47 +178,19 @@ function activate(user: AkyonUser): void {
       readClerkToken: () => Effect.runPromise(managedSession.readClerkToken()),
     },
   );
-  appAtomRegistry.set(cloudAccountAtom, { userId: user.id, email: user.email, name: user.name });
 }
 
 function deactivate(): void {
   forgetRelayAccount();
   setPushRegistrationSession(null);
   setManagedRelaySession(appAtomRegistry, null);
-  appAtomRegistry.set(cloudAccountAtom, null);
 }
 
 /** Restores the stored session. Call once at app start; later calls share it. */
-export function startCloudAccount(): Promise<void> {
-  ensureRetryOnActive();
-  if (started) return started;
-  markStartupPhase("Account restore started");
-  started = session
-    .restore()
-    .then((user) => {
-      if (user === null) deactivate();
-      else activate(user);
-      appAtomRegistry.set(cloudAccountLoadedAtom, true);
-    })
-    .catch((error: unknown) => {
-      // Offline or a locked Keychain: stays loading and retries on the next foreground.
-      started = undefined;
-      throw error;
-    })
-    .finally(() => markStartupPhase("Account restore finished"));
-  return started;
-}
+export const startCloudAccount = account.restore;
 
 /** Shows `code` through `open` and resolves once the browser approves it. */
-export async function signInToConnect(
-  open: (url: string, code: string) => void | Promise<void>,
-  signal: AbortSignal,
-): Promise<string> {
-  const user = await session.signIn(open, signal);
-  activate(user);
-  appAtomRegistry.set(cloudAccountLoadedAtom, true);
-  return user.id;
-}
+export const signInToConnect = account.signIn;
 
 const resetRelayTokenCache = createRuntimeCommand(connectionAtomRuntime, {
   label: "nitro:cloud:reset-relay-token-cache",
@@ -233,13 +206,7 @@ async function dropRelayState(): Promise<void> {
 }
 
 /** Drops relay environments and relay tokens locally, then revokes the session. */
-export async function signOutOfConnect(): Promise<void> {
-  // Before the session ends, so the relay stops pushing to this device.
-  await unregisterPushDevice(readRelayToken).catch(() => undefined);
-  deactivate();
-  await dropRelayState();
-  await session.signOut();
-}
+export const signOutOfConnect = account.signOut;
 
 /** Adds a discovered relay environment to this device's catalog. */
 export async function connectRelayEnvironment(
