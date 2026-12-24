@@ -774,6 +774,7 @@ describe("AntigravityAdapter background command tasks", () => {
         });
         const { harness, thread, controller } = yield* openAgyHarness({
           profileDirectory: profile,
+          supportsNativeGoals: Effect.succeed(true),
         });
         assert.deepEqual(thread.currentProviderThread().pendingBackgroundTasks, [task]);
         assert.isTrue(yield* harness.session.hasPendingBackgroundWork!);
@@ -794,9 +795,17 @@ describe("AntigravityAdapter background command tasks", () => {
           );
         };
 
+        yield* thread.turn("/goal Wait for my command");
+        const pending = thread.currentProviderThread();
+        assert.equal(pending.goal?.status, "active");
         const finished = awaitTask(undefined);
         updateStatus.run(3);
-        yield* finished;
+        const settled = (yield* finished).providerThread;
+        assert.isNull(settled.goal);
+        assert.equal(settled.status, "idle");
+        const resumed = yield* harness.session.resumeThread({ providerThread: pending });
+        assert.isNull(resumed.goal);
+        assert.deepEqual(resumed.pendingBackgroundTasks, []);
         assert.isFalse(yield* harness.session.hasPendingBackgroundWork!);
 
         const restarted = awaitTask(task.taskId);

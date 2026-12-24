@@ -2,9 +2,11 @@ import {
   draftProblem,
   draftProblemCopy,
   draftProblemSection,
+  EVERY_AGENT_NOTE,
   isBlankVariable,
   keepsSavedValue,
   newVariableDraft,
+  PROJECT_AGENTS_NOTE,
   takenServerNames,
   VARIABLE_REFERENCE_HINT,
   STARTUP_HINT,
@@ -15,22 +17,24 @@ import {
   type McpVariableDraft,
 } from "@t3tools/client-runtime/mcp-server-form";
 import {
+  environmentFormFixedNote,
+  environmentFormProblem,
+  settleFormSave,
+  startFormSave,
+  toggleFormEnvironment,
+} from "@t3tools/client-runtime/environment-form";
+import {
   saveServerDraftTo,
-  settleToolFormSave,
-  startToolFormSave,
-  toggleToolFormEnvironment,
   toolFormChoice,
-  toolFormEnvironmentProblem,
-  toolFormFixedNote,
   toolFormDraft,
   toolFormTargets,
   toolNames,
+  sameServerDraft,
 } from "@t3tools/client-runtime/tools-matrix";
-import { configOf } from "@t3tools/client-runtime/tools-settings";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
-import { Keyboard, View, type ScrollViewInstance } from "react-native";
+import { Keyboard, View } from "react-native";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -40,10 +44,10 @@ import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { Sheet } from "../../components/ui/Sheet";
-import { SheetFormScrollView } from "../../components/ui/SheetFormScrollView";
-import { SHEET_BAR_OVERLAP } from "../../components/ui/useBarInset";
+import { type SheetFormHandle, SheetFormScrollView } from "../../components/ui/SheetFormScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
+import { ArgumentsSection } from "./ArgumentsSection";
 import { toolCommands, useAllToolsEnvironments } from "./tools";
 
 type FormSection = ReturnType<typeof draftProblemSection> | "environments";
@@ -69,10 +73,10 @@ export function McpServerSheet(props: {
   const [draft, setDraft] = useState(() => toolFormDraft(mode, environments, environmentIds));
   const saving = choice.saving.size > 0;
   const targets = toolFormTargets(mode, environments, environmentIds, draft, choice);
-  const { listed, several, chosen, waiting, startup, fixed } = targets;
-  const fixedNote = toolFormFixedNote(targets);
+  const { listed, several, chosen, waiting, canSetStartup, fixed } = targets;
+  const fixedNote = environmentFormFixedNote(targets);
   const [attempted, setAttempted] = useState(false);
-  const environmentProblem = toolFormEnvironmentProblem(targets, attempted && !saving, m);
+  const environmentProblem = environmentFormProblem(targets, attempted && !saving, m);
   const taken = takenServerNames(mode, toolNames(chosen));
   // Another client or an agent can remove the server while this is open, and saving would add it
   // back. Once gone it stays gone, so a replacement with the same name is never overwritten.
@@ -81,10 +85,10 @@ export function McpServerSheet(props: {
   const problem = attempted ? draftProblem(draft, taken) : undefined;
   const [variableId, setVariableId] = useState<number | null>(null);
   const variable = draft.variables.find(({ id }) => id === variableId);
-  const scroll = useRef<ScrollViewInstance | null>(null);
+  const scroll = useRef<SheetFormHandle | null>(null);
   const sectionTops = useRef(new Map<FormSection, number>());
   const showSection = (section: FormSection) =>
-    scroll.current?.scrollTo({ y: (sectionTops.current.get(section) ?? 0) - SHEET_BAR_OVERLAP });
+    scroll.current?.scrollToSection(sectionTops.current.get(section) ?? 0);
 
   const update = (patch: Partial<McpServerDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
@@ -127,14 +131,11 @@ export function McpServerSheet(props: {
       showSection(draftProblemSection(found));
       return;
     }
-    setChoice(startToolFormSave(choice, chosen));
-    const outcome = await saveServerDraftTo(chosen, mode, draft, toolCommands, (id, name) =>
-      configOf(
-        appAtomRegistry.get(serverEnvironment.settingsValueAtom(id))?.mcpServers ?? {},
-        name,
-      ),
+    setChoice(startFormSave(choice, chosen));
+    const outcome = await saveServerDraftTo(chosen, mode, draft, toolCommands, (id) =>
+      appAtomRegistry.get(serverEnvironment.settingsValueAtom(id)),
     );
-    const next = settleToolFormSave(choice, draft, targets.reached, outcome);
+    const next = settleFormSave(choice, draft, targets.reached, outcome, sameServerDraft);
     if (outcome.failed.length === 0 && waiting.length === 0) {
       finish(next.saved);
       return;
@@ -173,31 +174,36 @@ export function McpServerSheet(props: {
         loading: saving,
         onPress: () => void submit(),
       }}
-      page={
-        variable && {
-          title: http ? gt`Header` : gt`Environment variable`,
-          onBack: () => leaveVariable(variable.id),
-          children: (
-            <VariablePage
-              variable={variable}
-              http={http}
-              fixed={fixed}
-              fixedNote={
-                fixed ? (fixedNote === null ? environmentProblem : m(fixedNote)) : undefined
-              }
-              problem={
-                problem?.field === "variable" && problem.id === variable.id
-                  ? m(draftProblemCopy(problem))
-                  : undefined
-              }
-              onChange={(patch) => updateVariable(variable.id, patch)}
-              onRemove={() => {
-                setVariableId(null);
-                update({ variables: draft.variables.filter(({ id }) => id !== variable.id) });
-              }}
-            />
-          ),
-        }
+      pages={
+        variable === undefined
+          ? []
+          : [
+              {
+                key: "variable",
+                title: http ? gt`Header` : gt`Environment variable`,
+                onBack: () => leaveVariable(variable.id),
+                children: (
+                  <VariablePage
+                    variable={variable}
+                    http={http}
+                    fixed={fixed}
+                    fixedNote={
+                      fixed ? (fixedNote === null ? environmentProblem : m(fixedNote)) : undefined
+                    }
+                    problem={
+                      problem?.field === "variable" && problem.id === variable.id
+                        ? m(draftProblemCopy(problem))
+                        : undefined
+                    }
+                    onChange={(patch) => updateVariable(variable.id, patch)}
+                    onRemove={() => {
+                      setVariableId(null);
+                      update({ variables: draft.variables.filter(({ id }) => id !== variable.id) });
+                    }}
+                  />
+                ),
+              },
+            ]
       }
       onClose={closed}
     >
@@ -235,7 +241,11 @@ export function McpServerSheet(props: {
                 ? gt`Every agent gets it from AlCode. The agent's own config stays as it is.`
                 : several
                   ? gt`Every agent on the environments you choose gets it.`
-                  : gt`Every agent in this environment gets it.`,
+                  : m(
+                      mode.kind === "edit" && mode.projectId
+                        ? PROJECT_AGENTS_NOTE
+                        : EVERY_AGENT_NOTE,
+                    ),
               ...(mode.kind === "copy" && transportHasStoredSecrets(mode.transport)
                 ? [
                     gt`Secrets stay on the environment that has them, so enter them again for this one.`,
@@ -317,7 +327,7 @@ export function McpServerSheet(props: {
                   selected={saved || picked}
                   disabled={saving || saved}
                   onPress={() =>
-                    setChoice(toggleToolFormEnvironment(choice, environment.environmentId))
+                    setChoice(toggleFormEnvironment(choice, environment.environmentId))
                   }
                 />
               ))}
@@ -325,16 +335,11 @@ export function McpServerSheet(props: {
           </View>
         ) : null}
         {http ? null : (
-          <ListSection title={gt`Arguments`} footer={gt`One per line`}>
-            <ListInputRow
-              accessibilityLabel={gt`Arguments`}
-              value={draft.args}
-              keyboard="verbatim"
-              disabled={fixed}
-              multiline
-              onChangeText={(args) => update({ args })}
-            />
-          </ListSection>
+          <ArgumentsSection
+            rows={draft.args}
+            locked={fixed}
+            onChange={(args) => update({ args })}
+          />
         )}
         <View
           onLayout={({ nativeEvent }) => {
@@ -371,12 +376,12 @@ export function McpServerSheet(props: {
             />
           </ListSection>
         </View>
-        {http || startup === null ? null : (
+        {http ? null : (
           <ListSection footer={m(STARTUP_HINT)}>
             <ListToggleRow
               label={m(STARTUP_LABEL)}
               value={draft.eager}
-              disabled={fixed || startup === "locked"}
+              disabled={fixed || !canSetStartup}
               onValueChange={(eager) => update({ eager })}
             />
           </ListSection>

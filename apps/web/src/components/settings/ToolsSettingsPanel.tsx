@@ -78,6 +78,7 @@ import {
   projectMcpServerConfigs,
   removeMcpServer,
   removeMcpServerCopy,
+  saveMcpServerPatch,
   type McpServerNote,
   type McpServerNoteTone,
   type McpServerSource,
@@ -145,12 +146,14 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       : [],
   );
   const configs = settings?.mcpServers ?? {};
-  const names = new Set(Object.keys(configs));
+  const canEditProjectServers = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.projectMcpServerEdits === true,
+  );
   // A server just added at an address signs in as soon as its row shows it offers one.
   const [signInNext, setSignInNext] = useState<string | null>(null);
   const servers = useMcpServerDialog({
     environmentId,
-    names,
     onInstallElsewhere: (link, next) =>
       void navigate({
         to: "/settings/tools",
@@ -317,6 +320,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             canEdit={canChange}
             editDisabledReason={writeDisabledReason}
             lockedReason={lockedReason}
+            {...(canEditProjectServers
+              ? { onEdit: (name, config) => servers.edit(name, config, project.id) }
+              : {})}
             sectionId={`project-mcp-servers-${project.id}`}
             title={gt`This project's servers`}
             description={
@@ -838,7 +844,9 @@ function McpGatewayServerRow({
               onClick={() =>
                 void save({
                   environmentId,
-                  input: { patch: { mcpServers: { [server.name]: { ...config, enabled: true } } } },
+                  input: {
+                    patch: saveMcpServerPatch(server.name, { ...config, enabled: true }, projectId),
+                  },
                 })
               }
             >

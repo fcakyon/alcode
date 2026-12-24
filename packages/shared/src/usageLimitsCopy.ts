@@ -16,6 +16,7 @@ import {
   type LimitPool,
   type LimitPresentations,
   creditPace,
+  limitsNotice as limitsNoticeWith,
   type ResetCreditChoice,
   resetCountdown,
 } from "./usageLimits.ts";
@@ -60,21 +61,22 @@ export function collectExternalUsageLinks(presentations: LimitPresentations, res
   );
 }
 
+const limitNoticeCopy = (resolve: M) => ({
+  needsUsageAccess: () => resolve(msg("Allow usage access to show this agent's limits.")),
+  unsupported: () => resolve(msg("This account has no subscription limits.")),
+  probeFailed: () => resolve(msg("Could not read limits.")),
+  noLimitsReported: () => resolve(msg("No limits reported.")),
+  unreadProviders: (source: string, providers: string) =>
+    resolve(msg`${{ source }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers }}.`),
+  noAccountsReported: (source: string) => resolve(msg`${{ source }}: No accounts reported.`),
+});
+
 /** @public */
 export function limitsNotice(
   limits: ServerProviderUsageLimits,
   resolve: M = mSource,
 ): string | null {
-  if (limits.needsUsageAccess) {
-    return resolve(msg("Allow usage access to show this agent's limits."));
-  }
-  if (limits.unavailable?.reason === "unsupported") {
-    return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
-  }
-  if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
-  }
-  return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
+  return limitsNoticeWith(limits, limitNoticeCopy(resolve));
 }
 
 /** @public */
@@ -82,14 +84,7 @@ export function collectLimitNotices(
   presentations: LimitPresentations,
   resolve: M = mSource,
 ): readonly string[] {
-  return collectLimitNoticesWith(
-    presentations,
-    (limits) => limitsNotice(limits, resolve),
-    (source, providers) =>
-      providers
-        ? resolve(msg`${{ source }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers }}.`)
-        : resolve(msg`${{ source }}: No accounts reported.`),
-  );
+  return collectLimitNoticesWith(presentations, limitNoticeCopy(resolve));
 }
 
 const calendarDate = new Intl.DateTimeFormat("sv-SE");
