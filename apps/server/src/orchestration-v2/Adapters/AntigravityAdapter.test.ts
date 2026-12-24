@@ -814,6 +814,26 @@ describe("AntigravityAdapter background command tasks", () => {
         assert.deepEqual(running.providerThread.pendingBackgroundTasks, [task]);
         assert.isTrue(yield* harness.session.hasPendingBackgroundWork!);
 
+        // Resuming can read a finished command before the database watcher reports it.
+        yield* thread.turn("/goal Wait for my command");
+        assert.equal(thread.currentProviderThread().goal?.status, "active");
+        updateStatus.run(3);
+        const followUp = yield* harness.session.resumeThread({
+          providerThread: thread.currentProviderThread(),
+        });
+        assert.isNull(followUp.goal);
+        assert.equal(followUp.status, "idle");
+        const followUpStart = harness.events().length;
+        yield* thread.turn("Continue");
+        for (const event of harness.events().slice(followUpStart)) {
+          if (event.type !== "provider_thread.updated") continue;
+          assert.deepEqual(event.providerThread.pendingBackgroundTasks ?? [], []);
+          assert.isNull(event.providerThread.goal ?? null);
+        }
+        const rerun = awaitTask(task.taskId);
+        updateStatus.run(2);
+        yield* rerun;
+
         const retired = awaitTask(undefined);
         if (trigger === "exit") {
           yield* controller().terminate(acpTransportError("agent exited"));
