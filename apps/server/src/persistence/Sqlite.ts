@@ -10,6 +10,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
+import { alCodeMigrationsPending } from "./AlCodeMigrations.ts";
 import {
   BUILD_MIGRATION_HEAD,
   checkMigrations,
@@ -34,7 +35,7 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
   { stateDir: Schema.String },
 ) {
   override get message(): string {
-    return `Another AlCode process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
+    return `Another T3 Code process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
   }
 }
 
@@ -60,7 +61,7 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
     reason: new SqlError.UnknownError({
       cause,
       operation: "open",
-      message: `The AlCode database at ${dbPath} is damaged or is not a SQLite database, so AlCode cannot start. To recover, quit AlCode, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. AlCode creates a new database on the next start.`,
+      message: `The T3 Code database at ${dbPath} is damaged or is not a SQLite database, so T3 Code cannot start. To recover, quit T3 Code, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. T3 Code creates a new database on the next start.`,
     }),
   });
 
@@ -104,12 +105,13 @@ const makeLayerSetup = <E, R>(
       // CLI and server write from separate processes; wait rather than fail with SQLITE_BUSY.
       yield* sql`PRAGMA busy_timeout = 5000;`;
       const { latest } = yield* checkMigrations();
+      const outdated = latest < BUILD_MIGRATION_HEAD || (yield* alCodeMigrationsPending);
       yield* sql`PRAGMA foreign_keys = ON;`;
       // FULL fsyncs every event commit; NORMAL syncs only at WAL checkpoints.
       // App crashes lose nothing; OS crashes or power loss can roll back post-checkpoint commits without corruption.
       yield* sql`PRAGMA synchronous = NORMAL;`;
       if (cli) {
-        if (latest < BUILD_MIGRATION_HEAD) {
+        if (outdated) {
           yield* sql`PRAGMA temp_store = FILE;`;
           yield* migrate;
         } else {
@@ -128,7 +130,7 @@ const makeLayerSetup = <E, R>(
         yield* sql`PRAGMA checkpoint_fullfsync = ON;`;
         // PASSIVE checkpoints retain peak WAL size until the last connection closes.
         yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
-        if (latest < BUILD_MIGRATION_HEAD) {
+        if (outdated) {
           // Index builds sort the entire history. Let SQLite spill to disk on the writer worker.
           yield* sql`PRAGMA temp_store = FILE;`;
           yield* migrate;
@@ -143,7 +145,7 @@ const makeLayerSetup = <E, R>(
         }
       }
       lastSetup.durationMs = Math.max(0, (yield* Clock.currentTimeMillis) - startedAtMs);
-      lastSetup.migrated = latest < BUILD_MIGRATION_HEAD;
+      lastSetup.migrated = outdated;
     }).pipe(Effect.withSpan("Sqlite.setup")),
   );
 

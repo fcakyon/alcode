@@ -8,6 +8,11 @@ import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
+import {
+  reconcileAlCodeHistory,
+  runAlCodeMigrations,
+  upstreamHistory,
+} from "./AlCodeMigrations.ts";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -518,8 +523,7 @@ const migrationEntries = [
     () => import("./Migrations/180_ScopedMessageSearchThreadTriggers.ts"),
   ],
   [181, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
-  [182, "WebhookThreadKeys", () => import("./Migrations/182_WebhookThreadKeys.ts")],
-  [183, "WorkflowStepMessage", () => import("./Migrations/183_WorkflowStepMessage.ts")],
+  [182, "WorkflowStepMessage", () => import("./Migrations/182_WorkflowStepMessage.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -609,7 +613,8 @@ export function checkMigrationHistory(
   recorded: ReadonlyArray<MigrationRow>,
   throughId = BUILD_MIGRATION_HEAD,
 ) {
-  const unknown = recorded.findLast(
+  const upstream = upstreamHistory(recorded);
+  const unknown = upstream.findLast(
     ({ id }) => id >= FIRST_V2_MIGRATION_ID && !manifestNames.has(id),
   );
   if (unknown) {
@@ -620,7 +625,7 @@ export function checkMigrationHistory(
 
   // Preview ids move before the migrator skips everything up to the highest recorded id.
   const history =
-    throughId < FIRST_V2_MIGRATION_ID ? recorded : reconciledV2PreviewHistory(recorded);
+    throughId < FIRST_V2_MIGRATION_ID ? upstream : reconciledV2PreviewHistory(upstream);
   if (history === null) {
     return {
       reason:
@@ -638,7 +643,7 @@ export function checkMigrationHistory(
       };
     }
   }
-  return { history, latest, preview: history !== recorded };
+  return { history, latest, preview: history !== upstream };
 }
 
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
@@ -704,6 +709,7 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
+  yield* reconcileAlCodeHistory();
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
   const pending = migrationEntries.filter(
     ([id]) =>
@@ -741,6 +747,7 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     Effect.scoped,
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
+  if (toMigrationInclusive === undefined) yield* runAlCodeMigrations;
   const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
