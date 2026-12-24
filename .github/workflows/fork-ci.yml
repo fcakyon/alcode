@@ -60,9 +60,6 @@ jobs:
 
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
-        with:
-          # Only this pull request could read the store, and it would push nightly's caches out.
-          save-pnpm-store: "false"
 
       - name: Check unused code
         run: vp run knip:check
@@ -103,7 +100,6 @@ jobs:
         with:
           # Same arguments as fork-nightly.yml, whose saved store these jobs restore.
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
-          save-pnpm-store: "false"
 
       - name: Install Chromium for server browser integration tests
         run: node apps/server/node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
@@ -132,7 +128,6 @@ jobs:
         with:
           # Same arguments as fork-nightly.yml, whose saved store these jobs restore.
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
-          save-pnpm-store: "false"
 
       - name: Install browser secret helper build libraries
         run: |
