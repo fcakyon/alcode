@@ -7,7 +7,7 @@
   "scripts": {
     "ensure:electron": "node scripts/ensure-electron-runtime.mjs",
     "start": "node scripts/start-electron.mjs",
-    "i18n:generate": "gt generate"
+    "i18n:generate": "node ../../scripts/check-alcode-i18n.ts --write"
   },
   "dependencies": {
     "@clerk/electron": "catalog:",
@@ -44,5 +44,5 @@
     "tailwindcss": "^4.0.0",
     "vite-plus": "catalog:"
   },
-  "productName": "AlCode (Beta)"
+  "productName": "T3 Code (Beta)"
 }

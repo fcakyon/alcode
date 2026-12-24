@@ -55,7 +55,7 @@ function confirmDeregister(
 ) {
   const title = m(msg("Deregister server?"));
   const message = m(
-    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "AlCode Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
+    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "T3 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
   );
   Dialog.confirm({
     title,
@@ -185,7 +185,7 @@ Trace ID: ${{ traceId }}`
       {environmentsState.error ? (
         <>
           <ClerkRow
-            title={gt`Could not load ${{ product: "AlCode Connect" }} environments`}
+            title={gt`Could not load ${{ product: "T3 Connect" }} environments`}
             subtitle={environmentsState.error}
           />
           {errorTraceId ? (
@@ -249,7 +249,7 @@ Trace ID: ${{ traceId }}`
       ) : (
         <ClerkRow
           title={gt`No servers registered`}
-          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "AlCode Connect" }}.`}
+          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "T3 Connect" }}.`}
         />
       )}
 
@@ -298,7 +298,7 @@ function AccountSection() {
         onPress={() =>
           Dialog.confirm({
             title: gt`Sign out?`,
-            message: gt`This device stops reaching servers through ${{ product: "AlCode Connect" }} and stops getting its notifications. Local connections stay.`,
+            message: gt`This device stops reaching servers through ${{ product: "T3 Connect" }} and stops getting its notifications. Local connections stay.`,
             confirmText: gt`Sign out`,
             destructive: true,
             onConfirm: () => void signOut(),

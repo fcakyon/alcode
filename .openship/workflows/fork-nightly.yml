@@ -214,6 +214,9 @@ jobs:
           [[ "$(node -v)" == "v$node_version" ]]
           vp install --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
 
+      - name: Brand the checkout as AlCode
+        run: node scripts/apply-alcode-brand.ts
+
       - name: Align package versions and build desktop JS bundle
         run: |
           set -euo pipefail

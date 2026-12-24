@@ -606,7 +606,7 @@ function MachineRow(props: {
     : machine.connected
       ? null
       : machine.connectOnly
-        ? "AlCode Connect"
+        ? "T3 Connect"
         : gt`Not connected`;
   return (
     <Pressable

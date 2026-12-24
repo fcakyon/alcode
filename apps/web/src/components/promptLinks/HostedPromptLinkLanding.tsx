@@ -80,7 +80,7 @@ function summarize(
     return {
       ok: true,
       value: {
-        title: resolve(msg`Add ${{ server: link.name }} to AlCode`),
+        title: resolve(msg`Add ${{ server: link.name }} to T3 Code`),
         description: resolve(msg("Nothing is added until you press Add server.")),
         prompt: { text: link.url, hiddenCharacters: 0 },
         details: [],
@@ -97,7 +97,7 @@ function summarize(
           ? {
               title: resolve(msg("Open this thread")),
               description: resolve(
-                msg("It opens in AlCode if you're connected to the machine it runs on."),
+                msg("It opens in T3 Code if you're connected to the machine it runs on."),
               ),
               prompt: null,
               details: [],
@@ -235,8 +235,8 @@ function HostedPromptLinkLanding({
             {gt`${plural(
               { count: prompt.hiddenCharacters },
               {
-                one: part`AlCode removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
-                other: part`AlCode removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
+                one: part`T3 Code removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
+                other: part`T3 Code removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
               },
             )}`}
           </AlertDescription>
@@ -269,7 +269,7 @@ function HostedPromptLinkLanding({
           variant="ghost"
           render={<a href={os === "iOS" ? IOS_APP_URL : CLI_RELEASES_PAGE_URL} />}
         >
-          <T>Get AlCode</T>
+          <T>Get T3 Code</T>
         </Button>
       </div>
       <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">

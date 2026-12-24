@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "Dieser Link beschreibt keinen MCP-Server, den AlCode hinzufügen kann.",
+  "e8b21cd1f34e1de1": [["server"], " ist bereits hinzugefügt"],
+  "ccc9ab7606756a70": "Wird heute erneuert",
+  "df09a8ec6cd1f24c": ["Erneuerung in ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev-Guthaben",
+  "727b8d8e05c9038b": "API-Guthaben",
+  "3f87caf2fe3d47b7": [["remaining"], " von ", ["granted"]],
+  "29c6a4518620a3f6": "Hintergrundaufgaben",
+  "fbc30e1bfab83e81": "Bei AlCode Connect anmelden",
+  "8133aa133534e876": "Anmeldecode",
+  "d40416294305bf5a": "Kontoseiten",
+  "2b9ec1d796b166d7": "Bestätige dieses Gerät auf der Akyon-Connect-Seite mit dem Code unten.",
+  "1d489e6296d9c42a": "Warte auf Bestätigung…",
+  "342e404b4715a9c0": "Akyon-Konto verwalten",
+  "f0685156fe638c7d": "Mit AlCode Connect anmelden",
+  "25259ec3261d8223": "AlCode-App für iPhone und iPad",
+  "03f8f38d09d7b2d5": "Scanne mit deinem iPhone oder iPad, um die App zu holen.",
+  "f52544c5b53b4382": "Es wird nichts hinzugefügt, bis du auf „Server hinzufügen“ klickst.",
+  "0e710f51c45d79e5": [
+    "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert AlCode Connect: Melde dich an und verknüpfe diesen Rechner unter",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Freigabe & Zugriff"
+    },
+    ". Beim Ausschalten werden alle Gastlinks beendet."
+  ],
+  "37c6a3942269bdd0": "Thread-Schlüssel",
+  "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
+  "5386ebf8dbd74a47": "Der Thread-Schlüssel muss einen gültigen Anfrage-Platzhalter enthalten.",
+  "d920b992a7993d04": "telefon tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " von ", ["granted"], " übrig"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "von ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

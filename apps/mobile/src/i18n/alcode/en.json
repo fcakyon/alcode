@@ -1,0 +1,26 @@
+{
+  "37c6a3942269bdd0": "Thread key",
+  "48a173ea2efad2c6": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
+  "3d66f1248f10fb50": [
+    "This device stops reaching servers through ",
+    ["product"],
+    " and stops getting its notifications. Local connections stay."
+  ],
+  "1938bd55c89b26c4": "Could not sign out",
+  "7358fc924eb75c35": "Manage account",
+  "5c0bb05e28929f67": "Sign-in did not finish.",
+  "d4e22ebceb626ed8": "Reach your servers from anywhere and get notified when agents need you.",
+  "fcc057cf30e1fbc2": "Check that your browser shows this code",
+  "48a7c8a6d425be03": "Open browser again",
+  "dec2737db6ff338b": "Continue in browser",
+  "b2e041fead99c3e4": "This link does not describe an MCP server T3 Code can add.",
+  "e8b21cd1f34e1de1": [["server"], " is already added"],
+  "ccc9ab7606756a70": "Renews today",
+  "df09a8ec6cd1f24c": ["Renews in ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev credits",
+  "727b8d8e05c9038b": "API credits",
+  "3f87caf2fe3d47b7": [["remaining"], " of ", ["granted"]],
+  "09f5a8ebd4e3e7a3": "Reach your servers from anywhere and get notified when agents need you.",
+  "a78c745bd3f85c75": "Check that your browser shows this code",
+  "4fa6d82ca0fe0bc3": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread."
+}

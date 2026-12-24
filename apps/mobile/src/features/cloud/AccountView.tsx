@@ -74,7 +74,7 @@ function SignIn() {
     >
       <View className="gap-2">
         <Text className="text-2xl font-semibold text-foreground">
-          {gt`Sign in to ${{ product: "AlCode Connect" }}`}
+          {gt`Sign in to ${{ product: "T3 Connect" }}`}
         </Text>
         <Text className="text-base leading-normal text-foreground-muted">
           <T>Reach your servers from anywhere and get notified when agents need you.</T>

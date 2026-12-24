@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "此链接未描述 AlCode 可以添加的 MCP 服务器。",
+  "e8b21cd1f34e1de1": [["server"], " 已添加"],
+  "ccc9ab7606756a70": "今天续期",
+  "df09a8ec6cd1f24c": [["duration"], "后续期"],
+  "641b013a698ebfe0": "Google Dev 额度",
+  "727b8d8e05c9038b": "API 额度",
+  "3f87caf2fe3d47b7": [["remaining"], " / ", ["granted"]],
+  "29c6a4518620a3f6": "后台任务",
+  "fbc30e1bfab83e81": "登录 AlCode Connect",
+  "8133aa133534e876": "登录码",
+  "d40416294305bf5a": "账户页面",
+  "2b9ec1d796b166d7": "请在 AlCode Connect 页面上使用下方的代码批准此设备。",
+  "1d489e6296d9c42a": "正在等待批准…",
+  "342e404b4715a9c0": "管理 Akyon 账户",
+  "f0685156fe638c7d": "使用 AlCode Connect 登录",
+  "25259ec3261d8223": "适用于 iPhone 和 iPad 的 AlCode 应用",
+  "03f8f38d09d7b2d5": "用 iPhone 或 iPad 扫码获取应用。",
+  "f52544c5b53b4382": "在你点击“添加服务器”之前，不会添加任何内容。",
+  "0e710f51c45d79e5": [
+    "与访客共享会话，访客可在浏览器中实时观看并发送需经你批准的消息。需要 AlCode Connect：请登录并在",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "共享与访问"
+    },
+    "中关联此机器。关闭后会停止所有访客链接。"
+  ],
+  "37c6a3942269bdd0": "线程键",
+  "4fa6d82ca0fe0bc3": "复用具有相同键的打开线程，而不是启动新线程。已解决或已归档的线程会启动新线程。",
+  "5386ebf8dbd74a47": "线程键必须包含有效的请求占位符。",
+  "d920b992a7993d04": "手机 平板 iPhone iPad iOS Android TestFlight App Store Google Play 二维码 QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " / ", ["granted"], " 剩余"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "/ ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

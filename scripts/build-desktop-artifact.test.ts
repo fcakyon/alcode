@@ -191,7 +191,7 @@ const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function
   const stageDistDir = path.join(tempDir, "dist");
   const resourcesDir = path.join(
     stageDistDir,
-    input.resourcesPath ?? "mac-arm64/AlCode.app/Contents/Resources",
+    input.resourcesPath ?? "mac-arm64/T3 Code.app/Contents/Resources",
   );
   yield* fs.makeDirectory(resourcesDir, { recursive: true });
   yield* Effect.promise(() =>
@@ -394,7 +394,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
-  it("signs AlCode without claiming an upstream passkey domain", () => {
+  it("signs T3 Code without claiming an upstream passkey domain", () => {
     const xml = renderMacEntitlements();
     assert.include(xml, "com.apple.security.cs.allow-jit");
     assert.include(xml, "com.apple.security.device.audio-input");

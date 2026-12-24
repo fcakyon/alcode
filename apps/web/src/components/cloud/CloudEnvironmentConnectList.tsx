@@ -176,11 +176,11 @@ export function CloudEnvironmentConnectRows({
       toastManager.add({
         type: "success",
         title: savedWithoutRelay.has(environment.environmentId)
-          ? gt`AlCode Connect route added`
+          ? gt`T3 Connect route added`
           : gt`Environment added`,
         description: savedWithoutRelay.has(environment.environmentId)
-          ? gt`${{ environment: environment.label }} falls back to AlCode Connect when its other routes are unreachable.`
-          : gt`Connecting to ${{ environment: environment.label }} through AlCode Connect.`,
+          ? gt`${{ environment: environment.label }} falls back to T3 Connect when its other routes are unreachable.`
+          : gt`Connecting to ${{ environment: environment.label }} through T3 Connect.`,
       });
       return true;
     }
@@ -189,7 +189,7 @@ export function CloudEnvironmentConnectRows({
     }
     const cause = squashAtomCommandFailure(result);
     const message =
-      thrownErrorMessage(cause, m) ?? gt`Could not connect the AlCode Connect environment.`;
+      thrownErrorMessage(cause, m) ?? gt`Could not connect the T3 Connect environment.`;
     const traceId = findErrorTraceId(cause);
     console.error("[t3-connect] Could not connect environment", { message, traceId, cause });
     toastManager.add({
@@ -280,7 +280,7 @@ export function CloudEnvironmentConnectRows({
       return (
         <div className={ITEM_ROW_CLASSNAME}>
           <p className="text-sm font-medium text-destructive">
-            <T>Could not load AlCode Connect environments</T>
+            <T>Could not load T3 Connect environments</T>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">{discoveryProblem}</p>
           <Button
@@ -343,23 +343,23 @@ export function CloudEnvironmentConnectRows({
             ? "bg-warning"
             : "bg-muted-foreground/35";
     const notAdded = savedWithoutRelay.has(environment.environmentId)
-      ? gt`Saved without AlCode Connect`
+      ? gt`Saved without T3 Connect`
       : gt`Not added`;
     const statusText =
       unsupported && !savedEnvironment
-        ? `AlCode Connect · ${notAdded} · ${gt`Client not supported`}`
+        ? `T3 Connect · ${notAdded} · ${gt`Client not supported`}`
         : offlineReason !== null
           ? offlineReason
           : savedConnection
             ? savedConnection.statusText
             : availability === "online"
-              ? `AlCode Connect · ${notAdded} · ${gt`Relay online`}`
+              ? `T3 Connect · ${notAdded} · ${gt`Relay online`}`
               : availability === "offline"
-                ? `AlCode Connect · ${notAdded} · ${gt`Relay offline`}`
+                ? `T3 Connect · ${notAdded} · ${gt`Relay offline`}`
                 : availability === "checking"
-                  ? `AlCode Connect · ${notAdded} · ${gt`Checking relay status…`}`
+                  ? `T3 Connect · ${notAdded} · ${gt`Checking relay status…`}`
                   : (errorDisplayMessage(Option.getOrNull(error), m) ??
-                    `AlCode Connect · ${notAdded} · ${gt`Relay status unavailable`}`);
+                    `T3 Connect · ${notAdded} · ${gt`Relay status unavailable`}`);
     if (selection) {
       return (
         <label

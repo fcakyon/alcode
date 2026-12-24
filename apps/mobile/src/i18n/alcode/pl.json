@@ -1,0 +1,26 @@
+{
+  "37c6a3942269bdd0": "Klucz wątku",
+  "48a173ea2efad2c6": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek.",
+  "3d66f1248f10fb50": [
+    "To urządzenie przestanie łączyć się z serwerami przez ",
+    ["product"],
+    " i otrzymywać jego powiadomienia. Połączenia lokalne pozostaną."
+  ],
+  "1938bd55c89b26c4": "Nie udało się wylogować",
+  "7358fc924eb75c35": "Zarządzaj kontem",
+  "5c0bb05e28929f67": "Logowanie nie zostało ukończone.",
+  "d4e22ebceb626ed8": "Łącz się ze swoimi serwerami z dowolnego miejsca i otrzymuj powiadomienia, gdy agenci cię potrzebują.",
+  "fcc057cf30e1fbc2": "Sprawdź, czy przeglądarka pokazuje ten kod",
+  "48a7c8a6d425be03": "Otwórz przeglądarkę ponownie",
+  "dec2737db6ff338b": "Kontynuuj w przeglądarce",
+  "b2e041fead99c3e4": "Ten link nie opisuje serwera MCP, który AlCode może dodać.",
+  "e8b21cd1f34e1de1": ["Serwer ", ["server"], " jest już dodany"],
+  "ccc9ab7606756a70": "Odnowienie dzisiaj",
+  "df09a8ec6cd1f24c": ["Odnowienie za ", ["duration"]],
+  "641b013a698ebfe0": "Środki Google Dev",
+  "727b8d8e05c9038b": "Środki API",
+  "3f87caf2fe3d47b7": [["remaining"], " z ", ["granted"]],
+  "09f5a8ebd4e3e7a3": "Łącz się ze swoimi serwerami z dowolnego miejsca i otrzymuj powiadomienia, gdy agenci cię potrzebują.",
+  "a78c745bd3f85c75": "Sprawdź, czy przeglądarka pokazuje ten kod",
+  "4fa6d82ca0fe0bc3": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek."
+}

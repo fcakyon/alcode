@@ -48,10 +48,10 @@ export function RemoveT3ConnectEnvironmentDialog({
         openAccountPage();
       }}
     >
-      <T>AlCode Connect settings</T>
+      <T>T3 Connect settings</T>
     </InlineButton>
   ) : (
-    gt`AlCode Connect settings`
+    gt`T3 Connect settings`
   );
 
   return (
@@ -75,14 +75,14 @@ export function RemoveT3ConnectEnvironmentDialog({
             <AlertDialogDescription>
               {shown.registration === "registered" ? (
                 <T>
-                  It stays on your AlCode Connect account and keeps its host space. Deregister it in{" "}
+                  It stays on your T3 Connect account and keeps its host space. Deregister it in{" "}
                   <Var>{accountPageLink}</Var> to free it.
                 </T>
               ) : shown.registration === "unregistered" ? (
-                gt`It's no longer on your AlCode Connect account.`
+                gt`It's no longer on your T3 Connect account.`
               ) : (
                 <T>
-                  This doesn't change your AlCode Connect account. To deregister it there, use{" "}
+                  This doesn't change your T3 Connect account. To deregister it there, use{" "}
                   <Var>{accountPageLink}</Var>.
                 </T>
               )}

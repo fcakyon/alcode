@@ -1,0 +1,26 @@
+{
+  "37c6a3942269bdd0": "Thread-Schlüssel",
+  "48a173ea2efad2c6": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
+  "3d66f1248f10fb50": [
+    "Dieses Gerät erreicht Server nicht mehr über ",
+    ["product"],
+    " und erhält keine Benachrichtigungen mehr davon. Lokale Verbindungen bleiben bestehen."
+  ],
+  "1938bd55c89b26c4": "Abmelden fehlgeschlagen",
+  "7358fc924eb75c35": "Konto verwalten",
+  "5c0bb05e28929f67": "Die Anmeldung wurde nicht abgeschlossen.",
+  "d4e22ebceb626ed8": "Erreiche deine Server von überall und werde benachrichtigt, wenn Agenten dich brauchen.",
+  "fcc057cf30e1fbc2": "Prüfe, ob dein Browser diesen Code anzeigt",
+  "48a7c8a6d425be03": "Browser erneut öffnen",
+  "dec2737db6ff338b": "Im Browser fortfahren",
+  "b2e041fead99c3e4": "Dieser Link beschreibt keinen MCP-Server, den AlCode hinzufügen kann.",
+  "e8b21cd1f34e1de1": [["server"], " ist bereits hinzugefügt"],
+  "ccc9ab7606756a70": "Wird heute erneuert",
+  "df09a8ec6cd1f24c": ["Erneuerung in ", ["duration"]],
+  "641b013a698ebfe0": "Google Dev-Guthaben",
+  "727b8d8e05c9038b": "API-Guthaben",
+  "3f87caf2fe3d47b7": [["remaining"], " von ", ["granted"]],
+  "09f5a8ebd4e3e7a3": "Erreiche deine Server von überall und werde benachrichtigt, wenn Agenten dich brauchen.",
+  "a78c745bd3f85c75": "Prüfe, ob dein Browser diesen Code anzeigt",
+  "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread."
+}

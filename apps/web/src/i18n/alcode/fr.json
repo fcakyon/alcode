@@ -1,0 +1,56 @@
+{
+  "b2e041fead99c3e4": "Ce lien ne décrit pas un serveur MCP que AlCode peut ajouter.",
+  "e8b21cd1f34e1de1": [["server"], " est déjà ajouté"],
+  "ccc9ab7606756a70": "Renouvellement aujourd’hui",
+  "df09a8ec6cd1f24c": ["Renouvellement dans ", ["duration"]],
+  "641b013a698ebfe0": "Crédits Google Dev",
+  "727b8d8e05c9038b": "Crédits API",
+  "3f87caf2fe3d47b7": [["remaining"], " sur ", ["granted"]],
+  "29c6a4518620a3f6": "Tâches en arrière-plan",
+  "fbc30e1bfab83e81": "Se connecter à AlCode Connect",
+  "8133aa133534e876": "Code de connexion",
+  "d40416294305bf5a": "Pages du compte",
+  "2b9ec1d796b166d7": "Approuvez cet appareil sur la page AlCode Connect avec le code ci-dessous.",
+  "1d489e6296d9c42a": "En attente d’approbation…",
+  "342e404b4715a9c0": "Gérer le compte Akyon",
+  "f0685156fe638c7d": "Se connecter avec AlCode Connect",
+  "25259ec3261d8223": "App AlCode pour iPhone et iPad",
+  "03f8f38d09d7b2d5": "Scannez avec votre iPhone ou iPad pour obtenir l’app.",
+  "f52544c5b53b4382": "Rien n’est ajouté tant que vous n’avez pas cliqué sur Ajouter un serveur.",
+  "0e710f51c45d79e5": [
+    "Partagez un fil avec un invité qui le suit en direct dans un navigateur et envoie des messages que vous approuvez. Nécessite AlCode Connect : connectez-vous et associez cette machine dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Partage et accès"
+    },
+    ". La désactivation arrête tous les liens invités."
+  ],
+  "37c6a3942269bdd0": "Clé de fil",
+  "4fa6d82ca0fe0bc3": "Réutilise un fil ouvert avec la même clé au lieu d'en démarrer un nouveau. Les fils résolus ou archivés démarrent un nouveau fil.",
+  "5386ebf8dbd74a47": "La clé de fil doit contenir un espace réservé de requête valide.",
+  "d920b992a7993d04": "téléphone tablette iPhone iPad iOS Android TestFlight App Store Google Play QR",
+  "0f86c908463c971a": [["label"], ": ", ["remaining"], " sur ", ["granted"], " restants"],
+  "22a7180c3c34b389": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "span",
+      "i": 3,
+      "c": [
+        "sur ",
+        {
+          "i": 4,
+          "v": "v"
+        }
+      ]
+    }
+  ]
+}

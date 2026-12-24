@@ -82,8 +82,8 @@ export function ConnectCliAuthorizeSurface() {
         title={gt`Connecting your terminal`}
         description={
           isSignedIn
-            ? gt`Redirecting to authorize AlCode Connect for your CLI…`
-            : gt`Sign in to continue authorizing AlCode Connect for your CLI.`
+            ? gt`Redirecting to authorize T3 Connect for your CLI…`
+            : gt`Sign in to continue authorizing T3 Connect for your CLI.`
         }
       />
       {loadFailed ? (

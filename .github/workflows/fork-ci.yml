@@ -75,6 +75,11 @@ jobs:
       - name: Check format, lint and types
         run: vpr check
 
+      - name: Check the translations of the AlCode build
+        run: |
+          node scripts/apply-alcode-brand.ts
+          vp run i18n:check
+
   test_server:
     name: Test Server ${{ matrix.shard }}
     needs: changes
@@ -133,6 +138,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libsecret-1-dev pkg-config
+
+      - name: Brand the checkout as AlCode, like a release
+        run: node scripts/apply-alcode-brand.ts
 
       - name: Build server, web and desktop
         run: |

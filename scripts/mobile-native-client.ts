@@ -153,7 +153,7 @@ const clientApps = {
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
     bundleId: { ios: MOBILE_DEV_ID, android: MOBILE_DEV_ID },
-    artifactNames: { ios: "AlCodeDev.app", android: "app-debug.apk" },
+    artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
     next: "start Metro with vp run dev:client",
@@ -804,16 +804,15 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
   yield* prebuild;
   const output = yield* fs.makeTempDirectoryScoped({ prefix: "t3-native-client-" });
   yield* command("pod", ["install"], true, path.join(app, "ios"));
-  const scheme = path.basename(artifactNames.ios, ".app");
   // One device-independent arm64 simulator build installs on every iPhone and iPad simulator.
   yield* command(
     "xcrun",
     [
       "xcodebuild",
       "-workspace",
-      path.join(app, "ios", `${scheme}.xcworkspace`),
+      path.join(app, "ios/T3CodeDev.xcworkspace"),
       "-scheme",
-      scheme,
+      "T3CodeDev",
       ...simulatorBuild,
       "-derivedDataPath",
       output,

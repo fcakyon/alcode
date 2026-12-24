@@ -71,19 +71,19 @@ const RELEASE_ASSETS = {
 
 const VARIANT_CONFIG = {
   development: {
-    appName: "AlCode Dev",
+    appName: "T3 Code Dev",
     scheme: "t3code-dev",
     appId: MOBILE_DEV_ID,
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
-    appName: "AlCode Preview",
+    appName: "T3 Code Preview",
     scheme: "t3code-preview",
     appId: `${MOBILE_APP_ID}.preview`,
     assets: PREVIEW_ASSETS,
   },
   production: {
-    appName: "AlCode",
+    appName: "T3 Code",
     scheme: "t3code",
     appId: MOBILE_APP_ID,
     assets: RELEASE_ASSETS,
@@ -104,7 +104,7 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
-const HOSTED_APP_HOST = "alcode.akyonlabs.com";
+const HOSTED_APP_HOST = "app.t3.codes";
 const iosBundleIdentifier = isIosPersonalTeamBuild ? personalTeamBundleIdentifier! : variant.appId;
 
 const dmSansFonts = {
@@ -131,7 +131,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected AlCode environments.",
+        description: "Subscription quotas from your connected T3 Code environments.",
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -183,7 +183,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "AgentActivity",
         displayName: "Agent Activity",
-        description: "Shows the current state of active AlCode agents.",
+        description: "Shows the current state of active T3 Code agents.",
         android: null,
         ios: {
           supportedFamilies: ["systemSmall", "systemMedium", "accessoryRectangular"],
@@ -223,7 +223,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
 const microphonePermission =
-  "Allow AlCode to use your microphone for voice input and video recording.";
+  "Allow T3 Code to use your microphone for voice input and video recording.";
 
 const config: ExpoConfig = {
   name: variant.appName,
@@ -260,11 +260,11 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow AlCode to connect to AlCode servers on your local network or tailnet.",
+        "Allow T3 Code to connect to T3 Code servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryAddUsageDescription:
-        "Allow AlCode to save images and videos to your photo library.",
+        "Allow T3 Code to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -397,7 +397,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow AlCode to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+          "Allow T3 Code to use your camera to scan pairing QR codes and capture photos and videos to attach.",
         microphonePermission,
         barcodeScannerEnabled: true,
         recordAudioAndroid: true,

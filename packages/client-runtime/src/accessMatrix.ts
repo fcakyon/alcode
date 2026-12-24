@@ -854,7 +854,7 @@ export function deviceRevocationCopy(
       ...(usesConnect && returns.length > 0
         ? [
             resolve(
-              msg`On ${{ environments: labels(returns) }} it can sign back in through AlCode Connect, because approval is off.`,
+              msg`On ${{ environments: labels(returns) }} it can sign back in through T3 Connect, because approval is off.`,
             ),
           ]
         : []),
@@ -1075,7 +1075,7 @@ export function otherClientsRevocationCopy(
         ? []
         : [
             resolve(
-              msg`On ${{ environments: labels(returns) }} they can sign back in through AlCode Connect, because approval is off.`,
+              msg`On ${{ environments: labels(returns) }} they can sign back in through T3 Connect, because approval is off.`,
             ),
           ]),
     ].join("\n\n"),
