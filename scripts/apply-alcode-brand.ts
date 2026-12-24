@@ -52,6 +52,8 @@ const KEPT_PHRASES = [
   // Upstream's GitHub App and store listing, which these labels link to.
   /T3 Code for GitHub/,
   /Rate T3 Code/,
+  // Credits a library fork that upstream maintains.
+  /T3 fork/,
   // A message's context is part of its catalog key and never shown.
   /\bcontext(?:: |=)"[^"]*"/,
   // The global that workflow files read.
@@ -86,7 +88,8 @@ const brandText = (text: string) =>
             .replace("<strong>T3</strong> Code", "<strong>Al</strong>Code")
             .replace(ALONE, "AlCode")
             .replace(/(?:\b|(?<=\\n))([Aa])(?=\s+AlCode\b)/g, "$1n")
-            .replace(HOST, "alcode$1.akyonlabs$1.com"),
+            .replace(HOST, "alcode$1.akyonlabs$1.com")
+            .replace("[AlCode](https://t3.codes)", "[AlCode](https://github.com/fcakyon/alcode)"),
     )
     .join("");
 

@@ -73,7 +73,7 @@ await Promise.all(
     if (problems.length === 0) return;
     process.exitCode = 1;
     console.error(
-      `${app}:\n${problems.join("\n")}\nRun \`vp run i18n:check --write\` and translate the new entries in ${app}/src/i18n/alcode.`,
+      `${app}:\n${problems.join("\n")}\nRun \`vp run i18n:generate\` in the app and translate the new entries in ${app}/src/i18n/alcode.`,
     );
   }),
 );
