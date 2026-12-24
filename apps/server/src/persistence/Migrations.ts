@@ -519,6 +519,7 @@ const migrationEntries = [
   ],
   [181, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
   [182, "WebhookThreadKeys", () => import("./Migrations/182_WebhookThreadKeys.ts")],
+  [183, "WorkflowStepMessage", () => import("./Migrations/183_WorkflowStepMessage.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
