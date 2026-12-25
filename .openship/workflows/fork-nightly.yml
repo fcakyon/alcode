@@ -69,9 +69,16 @@ jobs:
             const sha = process.env.RELEASE_SHA
             const shortSha = sha.slice(0, 12)
             const releases = JSON.parse(
-              execFileSync("gh", ["api", `repos/${repo}/releases?per_page=50`], {
-                encoding: "utf8",
-              }),
+              execFileSync(
+                "gh",
+                [
+                  "api",
+                  `repos/${repo}/releases?per_page=50`,
+                  "--jq",
+                  "[.[] | {draft, prerelease, target_commitish, tag_name, name}]",
+                ],
+                { encoding: "utf8" },
+              ),
             )
             const existingDraft = releases.find(
               (r) =>
