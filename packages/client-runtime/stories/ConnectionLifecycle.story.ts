@@ -766,6 +766,16 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Story.advance("2 seconds"),
         Story.Client.expectConnected(mobileBox, { generation: 1 }),
 
+        // A stalled socket that answers before its replacement connects keeps the session.
+        Story.Host.setProbeBehavior(mobileBox, { mode: "ok", delay: "4 seconds" }),
+        Connection.setEndpoint(mobileBox, { socketOpenDelay: "10 seconds" }),
+        Connection.sendPendingRpc(mobileBox),
+        Story.advance("5 seconds"),
+        Story.Client.expectConnected(mobileBox, { generation: 1 }),
+        Story.advance("12 seconds"),
+        Story.Client.expectConnected(mobileBox, { generation: 1 }),
+        Connection.setEndpoint(mobileBox, { socketOpenDelay: null }),
+
         // Foreground silent-socket stall detection replaces socket under 15s on an unanswered RPC without restoring pongs/probes.
         Connection.setEndpoint(mobileBox, { suppressPong: true }),
         Story.Host.setProbeBehavior(mobileBox, { mode: "silent" }),

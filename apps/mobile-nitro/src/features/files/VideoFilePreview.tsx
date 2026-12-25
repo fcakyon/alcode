@@ -302,18 +302,19 @@ interface VideoFilePreviewProps {
   readonly cornerRadius?: number;
 }
 
-/** Native video player for workspace files, attachments, and inline markdown/forge videos. */
+/**
+ * Native video player for workspace files, attachments, and inline markdown/forge videos. A loaded
+ * video keeps its URL through a reconnect, so one that can become another video needs a key.
+ */
 export function VideoFilePreview(props: VideoFilePreviewProps) {
-  return props.inline ? <VideoFile {...props} /> : <OpenVideoFile {...props} />;
-}
-
-function OpenVideoFile(props: VideoFilePreviewProps) {
   const file = useUnloadedAssetUrl(props.url);
-  return <VideoFile key={file.url} {...props} url={file.url} onLoaded={file.setLoaded} />;
+  // An inline video that was tapped keeps playing when its URL is minted again before it loads.
+  const key = props.inline ? undefined : file.url;
+  return <VideoFile key={key} {...props} url={file.url} onLoaded={file.setLoaded} />;
 }
 
 function VideoFile(
-  props: VideoFilePreviewProps & { readonly onLoaded?: (loaded: boolean) => void },
+  props: VideoFilePreviewProps & { readonly onLoaded: (loaded: boolean) => void },
 ) {
   const theme = useTheme();
   const m = useMessages();
@@ -324,6 +325,14 @@ function VideoFile(
   const [aspect, setAspect] = useState<number>(16 / 9);
   const [playing, setPlaying] = useState(props.autoplay ?? false);
   const radius = props.cornerRadius ?? 12;
+  const onReady = (width: number, heightPx: number) => {
+    props.onLoaded(true);
+    if (width > 0 && heightPx > 0) setAspect(width / heightPx);
+  };
+  const onError = (message: string) => {
+    props.onLoaded(false);
+    setError(message || openElsewhereHint(m));
+  };
 
   if (props.url === null) {
     return (
@@ -382,10 +391,8 @@ function VideoFile(
                   autoplay
                   showsControls
                   layout={{ flex: 1 }}
-                  onReady={(width, heightPx) => {
-                    if (width > 0 && heightPx > 0) setAspect(width / heightPx);
-                  }}
-                  onError={(message) => setError(message || openElsewhereHint(m))}
+                  onReady={onReady}
+                  onError={onError}
                 />
               ) : (
                 <VideoPoster
@@ -434,14 +441,8 @@ function VideoFile(
           autoplay={props.autoplay ?? false}
           showsControls
           layout={{ flex: 1 }}
-          onReady={(width, heightPx) => {
-            props.onLoaded?.(true);
-            if (width > 0 && heightPx > 0) setAspect(width / heightPx);
-          }}
-          onError={(message) => {
-            props.onLoaded?.(false);
-            setError(message || openElsewhereHint(m));
-          }}
+          onReady={onReady}
+          onError={onError}
         />
       )}
       {props.media ? (

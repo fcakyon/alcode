@@ -58,20 +58,22 @@ export function forgeInlineAssets(
 
 /**
  * A connected server that refuses to sign the URL cannot fetch that host (an older release, or a
- * host turned off), so load it directly as the web does: public media still shows.
+ * host turned off), so load it directly as the web does: public media still shows. A failure while
+ * the server is away is not `refused`: private media would fail to load from its own URL.
  */
 export function forgeMediaUri(
   url: string,
   proxied: boolean,
   asset: AssetUrlState,
+  refused: boolean,
 ): { readonly uri: string | null; readonly proxied: boolean; readonly unavailable: boolean } {
-  if (!proxied || (asset._tag === "Failure" && asset.reason !== "missing-file-access")) {
+  if (!proxied || (refused && asset._tag === "Failure" && asset.reason !== "missing-file-access")) {
     return { uri: withHttpsScheme(url), proxied: false, unavailable: false };
   }
   return {
     uri: asset._tag === "Success" ? asset.url : null,
     proxied: true,
-    unavailable: asset._tag === "Failure",
+    unavailable: refused,
   };
 }
 

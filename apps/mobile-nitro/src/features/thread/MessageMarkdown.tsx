@@ -54,7 +54,12 @@ import {
   subscribeClipboardWriteStart,
 } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { refreshAssetUrl, useAssetUrlState, useImageAssetUrlState } from "../../state/assets.ts";
+import {
+  refreshAssetUrl,
+  useAssetUrlState,
+  useImageAssetUrlState,
+  useShownAssetUrl,
+} from "../../state/assets.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { peerLinkEnvironment } from "../../state/peerLinks.ts";
@@ -1202,6 +1207,7 @@ function MessageImage(props: {
     return (
       <View layout={{ gap: IMAGE_BLOCK_LAYOUT.gap, width }}>
         <VideoFilePreview
+          key={resolved.uri}
           url={resolved.uri}
           inline
           media={{ name: resolved.name, mimeType: resolved.mimeType }}
@@ -1272,7 +1278,12 @@ function EnvironmentVideoEmbed(props: {
   const url = state._tag === "Success" ? state.url + props.srcFragment : null;
   return (
     <View layout={{ gap: IMAGE_BLOCK_LAYOUT.gap, width: props.width }}>
-      <VideoFilePreview url={url} inline media={{ name: props.name, mimeType: props.mimeType }} />
+      <VideoFilePreview
+        key={JSON.stringify([props.resource, props.srcFragment])}
+        url={url}
+        inline
+        media={{ name: props.name, mimeType: props.mimeType }}
+      />
       <ImageCaption alt={props.alt} />
     </View>
   );
@@ -1410,9 +1421,21 @@ function DirectMessageImage(props: {
 }) {
   const theme = useTheme();
   const thumbnail = useRef<NativeView | null>(null);
-  const forgeAsset = useAssetUrlState(props.environmentId, props.forgeResource ?? null);
-  const resolved = forgeMediaUri(props.uri, props.forgeResource !== undefined, forgeAsset);
+  const forgeResource = props.forgeResource ?? null;
+  const { state: forgeAsset, refused } = useShownAssetUrl(props.environmentId, forgeResource);
+  const resolved = forgeMediaUri(props.uri, forgeResource !== null, forgeAsset, refused);
   const effectiveUrl = resolved.uri;
+  const stored = useAssetImageLoader(
+    props.environmentId,
+    forgeResource,
+    props.svg ? null : forgeAsset,
+  );
+  const loader =
+    effectiveUrl === null
+      ? null
+      : props.svg
+        ? svgImageLoaderFor(effectiveUrl)
+        : (stored ?? imageLoaderFor(effectiveUrl));
   const cacheKey = props.uri;
   if (forgeAsset._tag === "Success" && forgeAsset.imageDimensions !== undefined) {
     rememberImageDimensions(cacheKey, forgeAsset.imageDimensions);
@@ -1429,9 +1452,8 @@ function DirectMessageImage(props: {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (effectiveUrl === null || knownDimensions !== undefined) return;
+    if (loader === null || knownDimensions !== undefined) return;
     let live = true;
-    const loader = props.svg ? svgImageLoaderFor(effectiveUrl) : imageLoaderFor(effectiveUrl);
     loader.loadImage().then(
       (loaded) => {
         const dimensions = { width: loaded.width, height: loaded.height };
@@ -1445,14 +1467,14 @@ function DirectMessageImage(props: {
     return () => {
       live = false;
     };
-  }, [cacheKey, effectiveUrl, knownDimensions, props.svg]);
+  }, [cacheKey, effectiveUrl, knownDimensions, loader]);
 
   if (resolved.unavailable || (effectiveUrl !== null && failedUrl === effectiveUrl)) {
     return <ImageUnavailableBox width={props.width} alt={props.alt} />;
   }
 
   const size = displaySize(props.width, knownDimensions);
-  if (effectiveUrl === null) {
+  if (loader === null || effectiveUrl === null) {
     return (
       <View layout={IMAGE_BLOCK_LAYOUT}>
         <View
@@ -1466,7 +1488,6 @@ function DirectMessageImage(props: {
     );
   }
 
-  const loader = props.svg ? svgImageLoaderFor(effectiveUrl) : imageLoaderFor(effectiveUrl);
   return (
     <View layout={IMAGE_BLOCK_LAYOUT}>
       <Pressable

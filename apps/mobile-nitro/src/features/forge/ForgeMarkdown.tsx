@@ -30,9 +30,10 @@ import { Image, Text, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { openUrl } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { useAssetUrlState } from "../../state/assets.ts";
+import { useShownAssetUrl } from "../../state/assets.ts";
 import { projectAtomOrNone } from "../../state/threads.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
+import { useAssetImageLoader } from "../../ui/assetImages.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
@@ -129,11 +130,13 @@ function useForgeMediaLocation(): ForgeMediaLocation | null {
 function useForgeMediaUrl(url: string, location: ForgeMediaLocation | null) {
   const source = forgeMediaSource(url, location);
   const resource = "resource" in source ? source.resource : null;
-  const asset = useAssetUrlState(location?.environmentId ?? null, resource);
-  const resolved = forgeMediaUri(url, resource !== null, asset);
+  const { state: asset, refused } = useShownAssetUrl(location?.environmentId ?? null, resource);
+  const resolved = forgeMediaUri(url, resource !== null, asset, refused);
   return {
     ...resolved,
     source,
+    resource,
+    asset,
     dimensions: asset._tag === "Success" ? asset.imageDimensions : undefined,
   };
 }
@@ -150,6 +153,11 @@ function ForgeInlineImage(props: {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const maxWidth = Math.max(160, useTimelineEmbedWidth() - 16);
   const media = useForgeMediaUrl(props.url, props.location);
+  const loader = useAssetImageLoader(
+    props.location?.environmentId ?? null,
+    media.resource,
+    media.asset,
+  );
   const size = displaySize(maxWidth, media.dimensions);
 
   const open = () => {
@@ -208,7 +216,7 @@ function ForgeInlineImage(props: {
   return (
     <Pressable onPress={open}>
       <Image
-        image={imageLoaderFor(media.uri)}
+        image={loader ?? imageLoaderFor(media.uri)}
         resizeMode="contain"
         layout={size}
         style={{ background: theme.subtle, cornerRadius: 10 }}
@@ -252,7 +260,7 @@ function ForgeMediaAttachment(props: {
   if (kind === "video") {
     const mimeType =
       videoMimeType({ name: props.url.split(/[?#]/)[0] ?? props.url, mimeType: "" }) ?? "video/mp4";
-    return <VideoFilePreview url={media.uri} inline media={{ name, mimeType }} />;
+    return <VideoFilePreview key={props.url} url={media.uri} inline media={{ name, mimeType }} />;
   }
 
   return (

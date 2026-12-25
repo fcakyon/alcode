@@ -82,7 +82,20 @@ const ROUTE_CHECK_HEAD_START_MS = 500;
 // even the one used last: a better-route check moves back to it if it answers.
 const NEARBY_ROUTE_GRACE_MS = 100;
 
+/** Why a live socket is being replaced: it went silent, or the app came back to a slow one. */
+export type ReplacedSocket = "silent-socket" | "resume";
+
+// Recorded by the server's request trace: a phone exports no trace of its own.
+const REPLACES_QUERY_PARAM = "replaces";
+
+function withReplacedSocket(prepared: PreparedConnection, replaces: ReplacedSocket) {
+  const socketUrl = new URL(prepared.socketUrl);
+  socketUrl.searchParams.set(REPLACES_QUERY_PARAM, replaces);
+  return { ...prepared, socketUrl: socketUrl.toString() };
+}
+
 export interface ConnectionConnectOptions {
+  readonly replaces?: ReplacedSocket;
   /** Cooled-down routes attempted only after every non-cooled route fails. */
   readonly cooledDownRouteIds?: ReadonlySet<string>;
   /** Zero-based retry offset rotating silent fallback attempts so no silent route starves. */
@@ -472,7 +485,11 @@ export const make = Effect.gen(function* () {
             : undefined;
         const session = yield* Effect.gen(function* () {
           yield* reportProgress({ stage: "opening", prepared });
-          const opened = yield* sessions.connect(prepared);
+          const opened = yield* sessions.connect(
+            options?.replaces === undefined
+              ? prepared
+              : withReplacedSocket(prepared, options.replaces),
+          );
           yield* reportProgress({ stage: "synchronizing", prepared, session: opened });
           yield* opened.ready;
           return opened;
