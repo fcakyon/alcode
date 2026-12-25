@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A one-shot check like scripts/i18n-check.ts; Node APIs keep it small.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A one-shot check; Node APIs keep it small.
 // Fails when a message in the source is in neither upstream's catalogs nor AlCode's own, or when an
-// AlCode entry is unused. `--write` updates AlCode's catalogs. Needs no GT credentials or network.
+// AlCode entry is unused. `--write` updates AlCode's catalogs. Checks every app unless some are named.
+// Needs no GT credentials or network.
 //
 // AlCode's own strings live in `src/i18n/alcode/`, beside upstream's `translations/`, so an upstream
 // sync never conflicts in a catalog. scripts/apply-alcode-brand.ts merges both for a release.
@@ -63,13 +64,15 @@ async function checkCatalogs(cwd: string, write: boolean) {
   }
 }
 
+const { values, positionals } = NodeUtil.parseArgs({
+  options: { write: { type: "boolean", default: false } },
+  allowPositionals: true,
+});
+const apps = positionals.length > 0 ? positionals : ["apps/web", "apps/mobile", "apps/desktop"];
 const root = NodePath.join(import.meta.dirname, "..");
 await Promise.all(
-  ["apps/web", "apps/mobile", "apps/desktop"].map(async (app) => {
-    const problems = await checkCatalogs(
-      NodePath.join(root, app),
-      process.argv.includes("--write"),
-    );
+  apps.map(async (app) => {
+    const problems = await checkCatalogs(NodePath.join(root, app), values.write);
     if (problems.length === 0) return;
     process.exitCode = 1;
     console.error(
@@ -77,4 +80,4 @@ await Promise.all(
     );
   }),
 );
-if (!process.exitCode) console.log("i18n catalogs match the source.");
+if (!process.exitCode) console.log(`i18n catalogs match the source in ${apps.join(", ")}.`);
