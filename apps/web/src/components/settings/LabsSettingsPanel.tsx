@@ -12,11 +12,13 @@ import { T, useGT, useMessages } from "gt-react";
 
 import { useCloudAuth } from "~/cloud/cloudAuth";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import { isElectron } from "~/env";
 import {
   updateClientSettings,
   useClientSettings,
   useClientSettingsHydrationStatus,
 } from "~/hooks/useSettings";
+import { isMacPlatform } from "~/lib/utils";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
@@ -37,7 +39,9 @@ import {
 } from "./useScopedSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
+import { hasDesktopNotifications, hasNotificationSound } from "~/threadNotifications";
 import { threadPopoutsSupported } from "~/threadPopoutStore";
+import { useNotificationMode } from "./useNotificationMode";
 
 export function LabsSettingsPanel() {
   const gt = useGT();
@@ -55,6 +59,7 @@ export function LabsSettingsPanel() {
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />
         <FastWorktreeCheckoutRow />
+        {isElectron && !isMacPlatform(navigator.platform) ? <KeepRunningInTrayRow /> : null}
         <DeleteOldToolCallsRow />
       </SettingsSection>
     </SettingsPageContainer>
@@ -207,6 +212,49 @@ function BroadcastModeRow() {
   );
 }
 
+function KeepRunningInTrayRow() {
+  const searchableSetting = useSearchableSetting();
+  const { mode, setMode, requesting, permissionMessage } = useNotificationMode();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...searchableSetting("keep-running-in-tray")}
+      devicePreference
+      description={
+        navigator.platform.toLowerCase().includes("linux")
+          ? gt`Closing the window keeps T3 Code running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits T3 Code.`
+          : gt`Closing the window keeps T3 Code running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
+      }
+      status={permissionMessage}
+      control={
+        <>
+          {settings.keepRunningInTray && !hasDesktopNotifications(mode) ? (
+            <Button
+              size="xs"
+              variant="secondary"
+              disabled={requesting}
+              onClick={() =>
+                void setMode(
+                  hasNotificationSound(mode) ? "notifications-and-sound" : "notifications",
+                )
+              }
+            >
+              <T>Turn on notifications</T>
+            </Button>
+          ) : null}
+          <Switch
+            checked={settings.keepRunningInTray}
+            onCheckedChange={(checked) => updateSettings({ keepRunningInTray: Boolean(checked) })}
+            aria-label={gt`Keep running in tray`}
+          />
+        </>
+      }
+    />
+  );
+}
+
 function ThreadPopoutWindowsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
@@ -279,7 +327,7 @@ function GuestLinksRow() {
           <Link to="/settings/access" className="underline underline-offset-2">
             Sharing & access
           </Link>
-          . Turn it off to stop guest links.
+          . Turning it off stops every guest link.
         </T>
       }
       control={

@@ -17,16 +17,6 @@
   "25259ec3261d8223": "App do AlCode para iPhone e iPad",
   "03f8f38d09d7b2d5": "Escaneie com o iPhone ou iPad para baixar o app.",
   "f52544c5b53b4382": "Nada é adicionado até você clicar em Adicionar servidor.",
-  "0e710f51c45d79e5": [
-    "Compartilhe uma thread com um convidado que a acompanha ao vivo no navegador e envia mensagens que você aprova. Requer AlCode Connect: entre e vincule esta máquina em",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Compartilhamento"
-    },
-    ". Desativar encerra todos os links de convidado."
-  ],
   "37c6a3942269bdd0": "Chave de thread",
   "4fa6d82ca0fe0bc3": "Reutiliza uma thread aberta com a mesma chave em vez de iniciar uma nova. Threads resolvidas ou arquivadas iniciam uma nova thread.",
   "5386ebf8dbd74a47": "A chave de thread deve conter um espaço reservado de solicitação válido.",

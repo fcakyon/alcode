@@ -17,16 +17,6 @@
   "25259ec3261d8223": "App de AlCode para iPhone y iPad",
   "03f8f38d09d7b2d5": "Escanéalo con tu iPhone o iPad para obtener la app.",
   "f52544c5b53b4382": "No se añade nada hasta que pulses Añadir servidor.",
-  "0e710f51c45d79e5": [
-    "Comparte un hilo con un invitado que lo ve en directo en un navegador y envía mensajes que tú apruebas. Requiere AlCode Connect: inicia sesión y vincula esta máquina en",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Compartir y acceso"
-    },
-    ". Al desactivarlo se detienen todos los enlaces de invitado."
-  ],
   "37c6a3942269bdd0": "Clave de hilo",
   "4fa6d82ca0fe0bc3": "Reutiliza un hilo abierto con la misma clave en lugar de iniciar uno nuevo. Los hilos resueltos o archivados inician un hilo nuevo.",
   "5386ebf8dbd74a47": "La clave de hilo debe contener un marcador de posición de solicitud válido.",

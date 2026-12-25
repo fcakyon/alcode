@@ -17,16 +17,6 @@
   "25259ec3261d8223": "AlCode-App für iPhone und iPad",
   "03f8f38d09d7b2d5": "Scanne mit deinem iPhone oder iPad, um die App zu holen.",
   "f52544c5b53b4382": "Es wird nichts hinzugefügt, bis du auf „Server hinzufügen“ klickst.",
-  "0e710f51c45d79e5": [
-    "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert AlCode Connect: Melde dich an und verknüpfe diesen Rechner unter",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Freigabe & Zugriff"
-    },
-    ". Beim Ausschalten werden alle Gastlinks beendet."
-  ],
   "37c6a3942269bdd0": "Thread-Schlüssel",
   "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
   "5386ebf8dbd74a47": "Der Thread-Schlüssel muss einen gültigen Anfrage-Platzhalter enthalten.",

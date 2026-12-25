@@ -17,16 +17,6 @@
   "25259ec3261d8223": "T3 Code app for iPhone and iPad",
   "03f8f38d09d7b2d5": "Scan with your iPhone or iPad to get the app.",
   "f52544c5b53b4382": "Nothing is added until you press Add server.",
-  "0e710f51c45d79e5": [
-    "Share a thread with a guest who watches it live in a browser and sends messages you approve. Needs T3 Connect: sign in and link this machine in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Sharing & access"
-    },
-    ". Turn it off to stop guest links."
-  ],
   "37c6a3942269bdd0": "Thread key",
   "4fa6d82ca0fe0bc3": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
   "5386ebf8dbd74a47": "Thread key must contain a valid request placeholder.",

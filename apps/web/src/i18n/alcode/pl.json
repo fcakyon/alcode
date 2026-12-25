@@ -17,16 +17,6 @@
   "25259ec3261d8223": "Aplikacja AlCode na iPhone'a i iPada",
   "03f8f38d09d7b2d5": "Zeskanuj iPhone'em lub iPadem, aby pobrać aplikację.",
   "f52544c5b53b4382": "Nic nie zostanie dodane, dopóki nie naciśniesz „Dodaj serwer”.",
-  "0e710f51c45d79e5": [
-    "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Wymaga AlCode Connect: zaloguj się i powiąż ten komputer w",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Udostępnianie i dostęp"
-    },
-    ". Wyłączenie kończy wszystkie linki gości."
-  ],
   "37c6a3942269bdd0": "Klucz wątku",
   "4fa6d82ca0fe0bc3": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek.",
   "5386ebf8dbd74a47": "Klucz wątku musi zawierać prawidłowy symbol zastępczy żądania.",
