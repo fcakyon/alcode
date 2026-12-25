@@ -83,7 +83,12 @@ export function useShownAssetUrl(
   );
   const key = JSON.stringify([environmentId, resource]);
   const [shown, setShown] = useState<ShownAssetUrl | null>(null);
-  const refused = isAssetUrlRefused(state, connectionPhase, waiting);
+  // A refusal stands while the host is away or asked again, so what is shown for it stays too.
+  const [refusedKey, setRefusedKey] = useState<string | null>(null);
+  const refused =
+    state._tag === "Failure" &&
+    (refusedKey === key || isAssetUrlRefused(state, connectionPhase, waiting));
+  if (refused !== (refusedKey === key)) setRefusedKey(refused ? key : null);
   const next = retainShownAssetUrl(shown, key, state, refused);
   if (next !== shown) setShown(next);
   return { state: state._tag === "Success" ? state : (next?.state ?? state), refused };

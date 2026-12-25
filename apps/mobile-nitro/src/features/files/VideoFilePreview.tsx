@@ -310,11 +310,23 @@ export function VideoFilePreview(props: VideoFilePreviewProps) {
   const file = useUnloadedAssetUrl(props.url);
   // An inline video that was tapped keeps playing when its URL is minted again before it loads.
   const key = props.inline ? undefined : file.url;
-  return <VideoFile key={key} {...props} url={file.url} onLoaded={file.setLoaded} />;
+  return (
+    <VideoFile
+      key={key}
+      {...props}
+      url={file.url}
+      latestUrl={props.url}
+      onLoaded={file.setLoaded}
+    />
+  );
 }
 
 function VideoFile(
-  props: VideoFilePreviewProps & { readonly onLoaded: (loaded: boolean) => void },
+  props: VideoFilePreviewProps & {
+    /** For downloads: the loaded URL can have expired, or name a route the phone has left. */
+    readonly latestUrl: string | null;
+    readonly onLoaded: (loaded: boolean) => void;
+  },
 ) {
   const theme = useTheme();
   const m = useMessages();
@@ -349,11 +361,12 @@ function VideoFile(
     );
   }
 
+  const downloadUrl = props.latestUrl ?? props.url;
   if (props.inline) {
     const height = Math.round(Math.max(160, Math.min(360, 320 / Math.max(aspect, 0.5))));
     return (
       // Long press keeps Save, Share and Open in Safari reachable when playback fails too.
-      <MaybeMediaMenu url={props.url} media={props.media}>
+      <MaybeMediaMenu url={downloadUrl} media={props.media}>
         <View layout={{ width: "100%" }}>
           {error !== null ? (
             <View
@@ -454,7 +467,7 @@ function VideoFile(
             paddingRight: insets.right + 16,
           }}
         >
-          <VideoActionBar url={props.url} media={props.media} dark={error === null} />
+          <VideoActionBar url={downloadUrl} media={props.media} dark={error === null} />
         </View>
       ) : null}
     </View>

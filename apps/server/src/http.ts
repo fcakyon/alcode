@@ -27,7 +27,7 @@ import {
   DESKTOP_READINESS_PROOF_PATH,
   desktopReadinessProof,
 } from "@t3tools/shared/desktopReadinessProof";
-import { decodeOtlpTraceRecords } from "@t3tools/shared/observability";
+import { compactTraceAttributes, decodeOtlpTraceRecords } from "@t3tools/shared/observability";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
@@ -853,11 +853,13 @@ export const withRootRequestSpans = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
 
 // With the span's duration, tells a slow link from a large file.
 const annotateAssetResponse = (response: HttpServerResponse.HttpServerResponse) =>
-  Effect.annotateCurrentSpan({
-    "http.response.body.size": response.headers["content-length"],
-    "http.response.header.content-type": response.headers["content-type"],
-    "http.response.header.content-range": response.headers["content-range"],
-  });
+  Effect.annotateCurrentSpan(
+    compactTraceAttributes({
+      "http.response.body.size": response.headers["content-length"],
+      "http.response.header.content-type": response.headers["content-type"],
+      "http.response.header.content-range": response.headers["content-range"],
+    }),
+  );
 
 export const layerAssetRoute = HttpRouter.add(
   "GET",

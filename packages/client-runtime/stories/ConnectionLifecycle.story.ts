@@ -198,6 +198,27 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     },
   );
 
+  it.effect("replaces a silent socket that closes while the network reports offline", () => {
+    const box = Story.Host.define("env-silent-close", {
+      label: "Workstation",
+      httpBaseUrl: "http://192.168.1.20:3773",
+    });
+    return Story.make({ name: "silent-socket-closes-while-offline", hosts: [box] })(
+      Story.Client.registerBearer(box),
+      Story.Client.awaitConnected(box, { minGeneration: 1 }),
+      Connection.setEndpoint(box, { suppressPong: true, socketOpenDelay: "6 seconds" }),
+      Story.Host.setProbeBehavior(box, { mode: "silent" }),
+      Story.Network.setStatus("offline"),
+      Story.advance("2700 millis"),
+      Story.Client.expectConnected(box, { generation: 1 }),
+      Story.Host.dropSockets(box, { code: 1012 }),
+      Story.advance("1 second"),
+      Story.Host.setProbeBehavior(box, { mode: "ok" }),
+      Story.advance("8 seconds"),
+      Story.Client.awaitConnected(box, { minGeneration: 2 }),
+    );
+  });
+
   it.effect(
     "switches from silent LAN HTTP origin to answering tailnet route on checkHttpOrigin",
     () => {

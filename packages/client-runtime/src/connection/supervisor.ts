@@ -1000,6 +1000,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   // The replacement connected before the live socket answered, so the session
   // on screen stays until the next attempt publishes its successor.
   let replacementReady = false;
+  // The host answered while the live socket stayed silent. However that socket
+  // ends, it is replaced, even while the network reports offline.
+  let judgedSilent = false;
   // Counted apart from the attempt that adopts the replacement, so that attempt
   // still gives a route that reached synchronizing its snapshot budget.
   const replacementSynchronizedRoutes = yield* Ref.make(0);
@@ -1396,7 +1399,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         yield* startSilentSocketCheck;
       });
       yield* armSilentSocketCheck(next);
-      let judgedSilent = false;
       const startReplacement = Effect.fnUntraced(function* (
         replaces: ConnectionDriver.ReplacedSocket,
       ) {
@@ -1513,6 +1515,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (probeEvent._tag === "ProbeCompleted") {
           if (silentSocket) yield* Fiber.interrupt(silentSocket);
           if (Exit.isSuccess(probeEvent.exit)) {
+            judgedSilent = false;
             yield* Ref.set(probeUnanswered, false);
             yield* cancelLosingReplacement;
             if (resuming) yield* confirmResume;
@@ -1722,6 +1725,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       yield* requestBetterRouteCheck(connectedLease);
     }
 
+    judgedSilent = false;
     const connectedExit = yield* Effect.raceFirst(
       connectedLease.session.closed.pipe(
         Effect.mapError((error): TracedAttemptFailure => ({
@@ -1735,7 +1739,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           attemptSpan: active.attemptSpan,
         })),
       ),
-    ).pipe(Effect.exit);
+    ).pipe(
+      Effect.catchIf(
+        () => judgedSilent,
+        () => Effect.succeed(true),
+      ),
+      Effect.exit,
+    );
     const connectedForMs = (yield* Clock.currentTimeMillis) - connectedAt;
     const stable = connectedForMs >= BACKOFF_RESET_AFTER_MS;
     if (Exit.isSuccess(connectedExit)) {
