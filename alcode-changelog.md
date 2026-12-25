@@ -50,6 +50,8 @@ Upstream provides device linking, remote access, webhooks and push notifications
 - fix: Keep running workflows in the Agents screen and timeline on Nitro mobile. [Upstream #63009](https://github.com/pingdotgg/t3code/pull/63009) hides finished workflows but still stacks running cards above the composer without a height limit.
 - fix: Load private images inside pull request and issue tables, lists and links on both mobile clients. React Native takes [PR #43495](https://github.com/pingdotgg/t3code/pull/43495), and Nitro uses the signed URLs its chats already use.
 - fix: Track Nitro-managed children explicitly in iOS `KeyboardInsetHostView` so UIKit system subviews inserted during text editing cannot displace the composer behind the keyboard ([#55288](https://github.com/pingdotgg/t3code/issues/55288), [PR #59216](https://github.com/pingdotgg/t3code/pull/59216)).
+- fix: Keep a silent remote connection until its replacement has connected, so a link that stalls for a few seconds no longer restarts every subscription ([#65141](https://github.com/pingdotgg/t3code/issues/65141)). The replacement's `/ws` URL carries `replaces=silent-socket` or `replaces=resume`, and asset request traces record the response size and range, so a server trace shows why a client reconnected and how large its downloads were.
+- fix: Keep inline videos loaded on Nitro mobile when the connection drops, instead of restarting them or falling back to the raw GitHub URL, and reuse downloaded pull request and message images after a reconnect.
 
 ## Codex
 

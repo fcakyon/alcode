@@ -18,19 +18,30 @@ describe("forgeMediaSource", () => {
       url: "https://example.com/pic.png",
     });
 
-    expect(forgeMediaUri("https://example.com/pic.png", true, { _tag: "Failure" })).toEqual({
+    expect(forgeMediaUri("https://example.com/pic.png", true, { _tag: "Failure" }, true)).toEqual({
       uri: "https://example.com/pic.png",
       proxied: false,
       unavailable: false,
     });
+    // The server is away: private media has to wait for it.
+    expect(forgeMediaUri("https://example.com/pic.png", true, { _tag: "Failure" }, false)).toEqual({
+      uri: null,
+      proxied: true,
+      unavailable: false,
+    });
 
     expect(
-      forgeMediaUri("https://github.com/user-attachments/assets/abc", true, {
-        _tag: "Success",
-        url: "https://env/signed/abc",
-        expiresAt: 1_700_000_000_000,
-        imageDimensions: undefined,
-      }),
+      forgeMediaUri(
+        "https://github.com/user-attachments/assets/abc",
+        true,
+        {
+          _tag: "Success",
+          url: "https://env/signed/abc",
+          expiresAt: 1_700_000_000_000,
+          imageDimensions: undefined,
+        },
+        false,
+      ),
     ).toEqual({
       uri: "https://env/signed/abc",
       proxied: true,
@@ -44,10 +55,10 @@ describe("forgeMediaSource", () => {
     const source = forgeMediaSource(url, location);
     expect("resource" in source).toBe(true);
     expect(source).toEqual(forgeMediaSource(`https:${url}`, location));
-    expect(forgeMediaUri(url, false, { _tag: "Failure" }).uri).toBe(`https:${url}`);
+    expect(forgeMediaUri(url, false, { _tag: "Failure" }, false).uri).toBe(`https:${url}`);
 
     expect(forgeMediaSource("///repo/pic.png", location)).toEqual({ url: "///repo/pic.png" });
-    expect(forgeMediaUri("///repo/pic.png", false, { _tag: "Failure" }).uri).toBe(
+    expect(forgeMediaUri("///repo/pic.png", false, { _tag: "Failure" }, false).uri).toBe(
       "///repo/pic.png",
     );
   });

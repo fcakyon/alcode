@@ -118,8 +118,8 @@ function holdImage(image: AssetImage) {
  * stays on the phone as a file and leaves the memory after its last view. Others load by URL.
  */
 export function useAssetImageLoader(
-  environmentId: EnvironmentId,
-  resource: AssetResource,
+  environmentId: EnvironmentId | null,
+  resource: AssetResource | null,
   state: AssetUrlState | null,
 ): ImageLoader | null {
   // The React Compiler would keep a loader from an earlier render, which may be freed by now.
@@ -129,9 +129,13 @@ export function useAssetImageLoader(
   useInspectorPane();
   const asset = state?._tag === "Success" ? state : null;
   const key =
-    asset === null ? undefined : assetImageCacheKey(environmentId, resource, asset.fileRevision);
+    asset === null || environmentId === null || resource === null
+      ? undefined
+      : assetImageCacheKey(environmentId, resource, asset.fileRevision);
   const image =
-    asset === null || key === undefined ? null : assetImage(environmentId, key, asset.url);
+    asset === null || environmentId === null || key === undefined
+      ? null
+      : assetImage(environmentId, key, asset.url);
   // Before the next task, so an image that a view has just taken is never freed.
   useLayoutEffect(() => (image === null ? undefined : holdImage(image)), [image]);
   if (asset === null) return null;
