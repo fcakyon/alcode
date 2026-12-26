@@ -4354,3 +4354,60 @@ describe("AntigravityAdapter forwarded child tool calls", () => {
       }).pipe(Effect.provide(layerSession)),
   );
 });
+
+describe("AntigravityAdapter live runtime policy updates", () => {
+  it.effect(
+    "applies Full access mid-turn, respawns on the next turn, and flags downgrade detach",
+    () =>
+      Effect.gen(function* () {
+        const launchModes: Array<string | undefined> = [];
+        const releaseFirst = yield* Deferred.make<void>();
+        const agy = yield* openAgyHarness({
+          runtimeMode: "approval-required",
+          runtime: (index, runtimeInput) => {
+            launchModes.push(runtimeInput.runtimePolicy?.runtimeMode);
+            return {
+              onPrompt: () =>
+                index === 0 ? Deferred.await(releaseFirst).pipe(Effect.as(END_TURN)) : Effect.never,
+            };
+          },
+        });
+        const turn = yield* agy.thread.startTurn("run commands");
+        yield* turn.awaitStarted();
+        assert.isFalse(agy.harness.session.requiresRestartForRuntimeMode!("full-access"));
+
+        const fullAccessPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: process.cwd(),
+        });
+        yield* agy.harness.session.applyRuntimePolicy!({
+          providerThread: agy.thread.currentProviderThread(),
+          runtimePolicy: fullAccessPolicy,
+        });
+        assert.deepEqual(
+          yield* agy.controller().requestPermission({
+            sessionId: SESSION_ID,
+            toolCall: { toolCallId: "call_cat", kind: "execute", title: "cat f1.txt" },
+            options: [
+              { optionId: "allow", name: "Allow", kind: "allow_once" },
+              { optionId: "deny", name: "Deny", kind: "reject_once" },
+            ],
+          }),
+          { outcome: { outcome: "selected", optionId: "allow" } },
+        );
+
+        yield* Deferred.succeed(releaseFirst, undefined);
+        assert.equal((yield* turn.awaitTerminal()).status, "completed");
+
+        const nextTurn = yield* agy.thread.startTurn("continue", {
+          runtimePolicy: fullAccessPolicy,
+        });
+        yield* nextTurn.awaitStarted();
+        assert.deepEqual(launchModes, ["approval-required", "full-access"]);
+        assert.isTrue(agy.harness.session.requiresRestartForRuntimeMode!("auto"));
+        assert.isTrue(agy.harness.session.requiresRestartForRuntimeMode!("approval-required"));
+        assert.isFalse(agy.harness.session.requiresRestartForRuntimeMode!("full-access"));
+      }).pipe(Effect.provide(layerSession)),
+  );
+});

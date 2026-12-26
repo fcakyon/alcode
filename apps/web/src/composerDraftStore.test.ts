@@ -1742,6 +1742,21 @@ describe("composerDraftStore modelSelection", () => {
     },
   );
 
+  it("releases only the matching runtime mode pick and drops an empty draft", () => {
+    const store = useComposerDraftStore.getState();
+    store.setRuntimeMode(threadRef, "full-access");
+    store.releaseRuntimeMode(threadRef, "auto");
+    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.runtimeMode).toBe("full-access");
+    store.releaseRuntimeMode(threadRef, "full-access");
+    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toBeUndefined();
+
+    store.setPrompt(threadRef, "keep prompt");
+    store.setRuntimeMode(threadRef, "auto");
+    store.releaseRuntimeMode(threadRef, "auto");
+    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.runtimeMode).toBeNull();
+    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("keep prompt");
+  });
+
   it("releases an inactive thread pick only after its queued model becomes durable", () => {
     const store = useComposerDraftStore.getState();
     const pick = modelSelection(CODEX_DRIVER, "gpt-5.5", { fastMode: false });

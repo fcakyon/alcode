@@ -16,6 +16,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as EffectAcpErrors from "effect-acp/errors";
 
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import type { AntigravityAuth } from "../../provider/AntigravityAuth.ts";
@@ -25,6 +26,7 @@ import {
   antigravityPermissionDisposition,
   antigravityPermissionMode,
   antigravityRuntimeModeForSessionMode,
+  antigravitySkipsPermissions,
   antigravitySteersWithPrompt,
   applyAntigravityAcpModelSelection,
   buildAntigravityPrompt,
@@ -97,13 +99,14 @@ const ANTIGRAVITY_PROMPT_ACTIVITY: ReadonlySet<string> = new Set([
   "plan",
 ]);
 
-/** Thread variables reach the driver here; `makeAntigravityAcpRuntime` never reads them. */
+/** Thread variables and launch-time permission policy reach the driver here (`makeAntigravityAcpRuntime` ignores them). */
 export type AntigravityAdapterRuntimeInput = Omit<
   AntigravityAcpRuntimeInput,
   "spawn" | "childProcessSpawner"
 > & {
   readonly processEnvironment?: NodeJS.ProcessEnv;
   readonly profileMcpLogFile?: string;
+  readonly runtimePolicy?: ProviderAdapter.ProviderAdapterRuntimePolicy;
 };
 
 // A child transcript can still encode the thinking level in the model ID.
@@ -509,6 +512,12 @@ export function makeAntigravityAcpAdapterFlavor(
     }),
     sessionModeForPolicy: (policy) => antigravityPermissionMode(policy.runtimeMode),
     runtimeModeForSessionMode: antigravityRuntimeModeForSessionMode,
+    // `--dangerously-skip-permissions` is a launch flag agy cannot clear via set_mode, so leaving
+    // unrestricted Full access must end and respawn the process.
+    requiresRuntimeRestartForPolicy: (launchedPolicy, nextPolicy) =>
+      antigravitySkipsPermissions(launchedPolicy) !== antigravitySkipsPermissions(nextPolicy),
+    requiresSessionDetachForRuntimeMode: (launchedPolicy, nextRuntimeMode) =>
+      antigravitySkipsPermissions(launchedPolicy) && nextRuntimeMode !== "full-access",
     clientFileSystem: {
       readTextFile: Effect.fn("AntigravityAdapter.readTextFile")(
         function* (request, cwd, extraRoots) {

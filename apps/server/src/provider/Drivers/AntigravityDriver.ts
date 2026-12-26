@@ -54,6 +54,7 @@ import {
   AntigravityProviderCapabilities,
   antigravityServesT3Code,
   antigravitySessionMode,
+  antigravitySkipsPermissions,
   isAntigravityTextGenerationAvailable,
   legacyAntigravityFamily,
   OPEN_MODEL_ACCESS_RELEASE,
@@ -627,6 +628,7 @@ export const AntigravityDriver: ProviderDriver<
       baseEnv: NodeJS.ProcessEnv,
       extraRoots?: ReadonlyArray<string>,
       profileMcpLogFile?: string,
+      skipPermissions?: boolean,
     ): Effect.fn.Return<
       {
         readonly executable: AntigravityInstallation.AntigravityExecutable;
@@ -724,6 +726,7 @@ export const AntigravityDriver: ProviderDriver<
           baseEnv,
           auth,
           logFile,
+          ...(skipPermissions === true ? { skipPermissions: true } : {}),
         }),
       };
     });
@@ -788,7 +791,12 @@ export const AntigravityDriver: ProviderDriver<
     > {
       // `buildAntigravityAcpSpawnInput` sets `extendEnv: false`, so thread variables only reach the
       // agent's shell through `baseEnv`.
-      const { processEnvironment: threadEnvironment, profileMcpLogFile, ...runtimeInput } = input;
+      const {
+        processEnvironment: threadEnvironment,
+        profileMcpLogFile,
+        runtimePolicy,
+        ...runtimeInput
+      } = input;
       const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
         runtimeInput.cwd,
         threadEnvironment === undefined
@@ -796,6 +804,7 @@ export const AntigravityDriver: ProviderDriver<
           : { ...processEnvironment, ...threadEnvironment },
         runtimeInput.extraRoots,
         profileMcpLogFile,
+        antigravitySkipsPermissions(runtimePolicy),
       );
       const { makeAntigravityAcpRuntime } = yield* loadAcpSupport;
       const runtime = yield* makeAntigravityAcpRuntime({

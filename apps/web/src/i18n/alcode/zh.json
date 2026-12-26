@@ -7,6 +7,8 @@
   "727b8d8e05c9038b": "API 额度",
   "3f87caf2fe3d47b7": [["remaining"], " / ", ["granted"]],
   "29c6a4518620a3f6": "后台任务",
+  "70b968ba3ec22127": "无法更新权限",
+  "d4ff1d2c93dc9fc0": ["权限未保存。", ["detail"]],
   "fbc30e1bfab83e81": "登录 AlCode Connect",
   "8133aa133534e876": "登录码",
   "d40416294305bf5a": "账户页面",

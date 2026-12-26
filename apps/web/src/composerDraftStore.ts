@@ -777,6 +777,8 @@ interface ComposerDraftStoreState {
     threadRef: ComposerThreadTarget,
     runtimeMode: RuntimeMode | null | undefined,
   ) => void;
+  /** Lets the thread's runtime mode show again once the server replied to this pick. */
+  releaseRuntimeMode: (threadRef: ScopedThreadRef, runtimeMode: RuntimeMode) => void;
   setInteractionMode: (
     threadRef: ComposerThreadTarget,
     interactionMode: ProviderInteractionMode | null | undefined,
@@ -3818,6 +3820,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
+        },
+        releaseRuntimeMode: (threadRef, runtimeMode) => {
+          const threadKey = scopedThreadKey(threadRef);
+          if (get().draftsByThreadKey[threadKey]?.runtimeMode !== runtimeMode) return;
+          get().setRuntimeMode(threadRef, null);
         },
         setInteractionMode: (threadRef, interactionMode) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";

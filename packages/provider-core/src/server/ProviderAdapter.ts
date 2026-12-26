@@ -1076,12 +1076,19 @@ export interface ProviderAdapterSessionRuntime {
   readonly steerTurn: (
     input: ProviderAdapterSteerInput,
   ) => Effect.Effect<void, ProviderAdapterError>;
-  /** Applies a thread's new selection to its running process where the provider can; otherwise it waits for the next turn. */
+  /** Applies a thread's new selection to its running process where the provider can. Otherwise it waits for the next turn. */
   readonly applyModelSelection?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly modelSelection: ModelSelection;
   }) => Effect.Effect<void, ProviderAdapterError>;
-  /** Renames the provider's native session while its process is running; otherwise the next turn does. */
+  /** Applies a thread's new policy to its running turn's client-answered requests. Otherwise the next turn does. */
+  readonly applyRuntimePolicy?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+    readonly runtimePolicy: ProviderAdapterRuntimePolicy;
+  }) => Effect.Effect<void, ProviderAdapterError>;
+  /** True when this live process cannot safely honor `nextRuntimeMode` without being detached or restarted. */
+  readonly requiresRestartForRuntimeMode?: (nextRuntimeMode: RuntimeMode) => boolean;
+  /** Renames the provider's native session while its process is running. Otherwise the next turn does. */
   readonly applyThreadTitle?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly title: string;

@@ -1,9 +1,11 @@
+import * as Cause from "effect/Cause";
 import { describe, expect, it } from "vite-plus/test";
 import { RunId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 
 import {
   canForkProjectedAssistantItem,
+  createThreadRuntimeModePicker,
   deriveThreadQueueWorkflowState,
   resolveLatestMergeBackRun,
   queuedRunMoves,
@@ -520,5 +522,56 @@ describe("thread workflows", () => {
     expect(targets(2)).toEqual([b, undefined]);
     expect(targets(-1)).toEqual([]);
     expect(queuedRunMoves(queued.slice(0, 1), 0)).toEqual([]);
+  });
+
+  it("persists runtime modes only when allowed, drops stale replies, and releases on settlement", async () => {
+    const picker = createThreadRuntimeModePicker();
+    const calls: Array<string> = [];
+    await picker({
+      key: "thread-1",
+      runtimeMode: "full-access",
+      canPersist: false,
+      setDraft: (m) => calls.push(`set:${m}`),
+      releaseDraft: (m) => calls.push(`release:${m}`),
+      persist: async (m) => {
+        calls.push(`persist:${m}`);
+        return { _tag: "Success", value: undefined } as never;
+      },
+      onFailure: () => calls.push("fail"),
+    });
+    expect(calls).toEqual([]);
+
+    let resolveFirst!: (value: unknown) => void;
+    let resolveSecond!: (value: unknown) => void;
+    const first = picker({
+      key: "thread-1",
+      runtimeMode: "auto",
+      canPersist: true,
+      setDraft: (m) => calls.push(`set:${m}`),
+      releaseDraft: (m) => calls.push(`release:${m}`),
+      persist: () => new Promise((resolve) => (resolveFirst = resolve)) as never,
+      onFailure: () => calls.push("fail:auto"),
+    });
+    const second = picker({
+      key: "thread-1",
+      runtimeMode: "full-access",
+      canPersist: true,
+      setDraft: (m) => calls.push(`set:${m}`),
+      releaseDraft: (m) => calls.push(`release:${m}`),
+      persist: () => new Promise((resolve) => (resolveSecond = resolve)) as never,
+      onFailure: () => calls.push("fail:full-access"),
+    });
+    resolveFirst({ _tag: "Failure", cause: Cause.fail(new Error("old")) });
+    await first;
+    expect(calls).toEqual(["set:auto", "set:full-access"]);
+
+    resolveSecond({ _tag: "Failure", cause: Cause.fail(new Error("boom")) });
+    await second;
+    expect(calls).toEqual([
+      "set:auto",
+      "set:full-access",
+      "release:full-access",
+      "fail:full-access",
+    ]);
   });
 });

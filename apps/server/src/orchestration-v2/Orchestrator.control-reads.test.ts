@@ -53,6 +53,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import { makeProviderSession } from "../../testkit/PersistenceFixtures.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
@@ -5233,4 +5234,173 @@ it.effect("a wake reads a delegated child's history only to join an open follow-
     assert.equal((yield* send("joins-owner", "wake")).delegatedTaskId, first.delegatedTaskId);
     assert.lengthOf(yield* tasks, 4);
   }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect(
+  "thread.runtime-mode.set queues apply-runtime-policy and honors requiresRestartForRuntimeMode",
+  () => {
+    const detachFlag = { value: false };
+    const restartAdapter: typeof adapter = {
+      ...adapter,
+      openSession: ({ providerSessionId, runtimePolicy }) =>
+        Effect.map(
+          DateTime.now,
+          (now) =>
+            ({
+              instanceId,
+              driver: adapter.driver,
+              providerSessionId,
+              providerSession: makeProviderSession(providerSessionId, now, {
+                driver: adapter.driver,
+                providerInstanceId: instanceId,
+                cwd: runtimePolicy.cwd ?? process.cwd(),
+                model: modelSelection.model,
+                capabilities: {
+                  ...CodexProviderCapabilities,
+                  sessions: {
+                    ...CodexProviderCapabilities.sessions,
+                    supportsRuntimeModeSwitchInSession: true,
+                  },
+                },
+              }),
+              applyRuntimePolicy: () => Effect.void,
+              requiresRestartForRuntimeMode: () => detachFlag.value,
+              events: Stream.never,
+            }) as unknown as ProviderAdapter.ProviderAdapterSessionRuntime,
+        ),
+    };
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("thread:runtime-mode-restart-guard");
+        const sessionId = ProviderSessionId.make("session:runtime-mode-restart-guard");
+
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create-runtime-mode-restart-guard"),
+          threadId,
+          projectId: ProjectId.make("project:runtime-mode-restart-guard"),
+          title: "Mode switch",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* sessions.open({
+          threadId,
+          providerSessionId: sessionId,
+          modelSelection,
+          runtimePolicy: {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: process.cwd(),
+          },
+        });
+        yield* projections.apply({
+          id: EventId.make("runtime-mode-restart-session"),
+          type: "provider-session.attached",
+          threadId,
+          occurredAt: now,
+          payload: makeProviderSession(sessionId, now, {
+            driver: adapter.driver,
+            providerInstanceId: instanceId,
+            model: modelSelection.model,
+            capabilities: {
+              ...CodexProviderCapabilities,
+              sessions: {
+                ...CodexProviderCapabilities.sessions,
+                supportsRuntimeModeSwitchInSession: true,
+              },
+            },
+          }),
+        });
+
+        // Same mode does not queue an effect or detach even when the flag is true.
+        detachFlag.value = true;
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("runtime-mode-noop"),
+          threadId,
+          runtimeMode: "full-access",
+        });
+        assert.deepEqual(
+          (yield* outbox.listByCommandId(CommandId.make("runtime-mode-noop"))).map(
+            (effect) => effect.request.type,
+          ),
+          [],
+        );
+
+        // An active turn cannot downgrade a process that requires restart.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("start-active-turn-mode-guard"),
+          threadId,
+          messageId: MessageId.make("message:active-turn-mode-guard"),
+          text: "Run",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const run = (yield* projections.getThreadRecords(threadId, ["runs"])).runs[0]!;
+        yield* projections.apply({
+          id: EventId.make("active-turn-running"),
+          type: "run.updated",
+          threadId,
+          occurredAt: now,
+          payload: { ...run, status: "running" },
+        });
+        const blocked = yield* orchestrator
+          .dispatch({
+            type: "thread.runtime-mode.set",
+            commandId: CommandId.make("runtime-mode-blocked-active"),
+            threadId,
+            runtimeMode: "auto",
+          })
+          .pipe(Effect.flip);
+        assert.include(String(blocked.cause), "Stop the current turn to change the runtime mode.");
+
+        // Once idle, downgrading detaches the session without queuing a redundant apply-runtime-policy.
+        yield* projections.apply({
+          id: EventId.make("active-turn-completed"),
+          type: "run.updated",
+          threadId,
+          occurredAt: now,
+          payload: { ...run, status: "completed", completedAt: now },
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("runtime-mode-detach-idle"),
+          threadId,
+          runtimeMode: "auto",
+        });
+        const detachEffectTypes = (yield* outbox.listByCommandId(
+          CommandId.make("runtime-mode-detach-idle"),
+        )).map((effect) => effect.request.type);
+        assert.include(detachEffectTypes, "provider-session.detach");
+        assert.notInclude(detachEffectTypes, "provider-session.apply-runtime-policy");
+
+        // In-session mode switches keep the session attached and queue apply-runtime-policy.
+        detachFlag.value = false;
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("runtime-mode-in-session"),
+          threadId,
+          runtimeMode: "full-access",
+        });
+        const inSessionEffectTypes = (yield* outbox.listByCommandId(
+          CommandId.make("runtime-mode-in-session"),
+        )).map((effect) => effect.request.type);
+        assert.notInclude(inSessionEffectTypes, "provider-session.detach");
+        assert.include(inSessionEffectTypes, "provider-session.apply-runtime-policy");
+      }),
+    ).pipe(Effect.provide(makeTestLayer(undefined, restartAdapter)));
+  },
 );

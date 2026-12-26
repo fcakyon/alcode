@@ -7,6 +7,8 @@
   "727b8d8e05c9038b": "API-Guthaben",
   "3f87caf2fe3d47b7": [["remaining"], " von ", ["granted"]],
   "29c6a4518620a3f6": "Hintergrundaufgaben",
+  "70b968ba3ec22127": "Berechtigungen konnten nicht aktualisiert werden",
+  "d4ff1d2c93dc9fc0": ["Berechtigungen wurden nicht gespeichert. ", ["detail"]],
   "fbc30e1bfab83e81": "Bei AlCode Connect anmelden",
   "8133aa133534e876": "Anmeldecode",
   "d40416294305bf5a": "Kontoseiten",

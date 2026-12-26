@@ -4,6 +4,7 @@ import {
   isCompactionCommandMessage,
   type OrchestrationV2ProviderCapabilities,
 } from "@t3tools/contracts/orchestrationV2";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { copySorted } from "@t3tools/shared/Array";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { mSource, msg } from "gt-i18n";
@@ -11,6 +12,11 @@ import type { M } from "gt-i18n";
 
 import { compactionBlocksSteering } from "./composerDispatch.ts";
 import type { ThreadOutline, ThreadStructure } from "./models.ts";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "./runtime.ts";
 
 type Projection = ThreadStructure;
 type Run = Projection["runs"][number];
@@ -350,4 +356,34 @@ export function canForkProjectedAssistantItem(input: {
 export function canDetachThreadProviderSession(projection: Projection): boolean {
   const session = resolveThreadProviderSession(projection);
   return session !== null && session.status !== "stopped" && session.status !== "error";
+}
+
+/**
+ * Coordinates immediate runtime-mode persistence across clients: refuses to mutate the draft when
+ * `canPersist` is false, suppresses stale out-of-order replies, releases the draft on settlement,
+ * and reports non-interrupted failures.
+ */
+export function createThreadRuntimeModePicker() {
+  const latestSeqByKey = new Map<string, number>();
+  return async (input: {
+    readonly key: string;
+    readonly runtimeMode: RuntimeMode;
+    readonly canPersist: boolean;
+    readonly setDraft: (runtimeMode: RuntimeMode) => void;
+    readonly releaseDraft: (runtimeMode: RuntimeMode) => void;
+    readonly persist: (runtimeMode: RuntimeMode) => Promise<AtomCommandResult<unknown, unknown>>;
+    readonly onFailure: (error: unknown) => void;
+  }): Promise<void> => {
+    if (!input.canPersist) return;
+    input.setDraft(input.runtimeMode);
+    const seq = (latestSeqByKey.get(input.key) ?? 0) + 1;
+    latestSeqByKey.set(input.key, seq);
+    const result = await input.persist(input.runtimeMode);
+    if (latestSeqByKey.get(input.key) !== seq) return;
+    latestSeqByKey.delete(input.key);
+    input.releaseDraft(input.runtimeMode);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      input.onFailure(squashAtomCommandFailure(result));
+    }
+  };
 }

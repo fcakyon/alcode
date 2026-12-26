@@ -1,12 +1,14 @@
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { createThreadRuntimeModePicker } from "@t3tools/client-runtime/state/thread-workflows";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import * as Dialog from "../components/ui/Dialog";
@@ -17,8 +19,11 @@ import { readEnvironmentScope } from "./session";
 import { environmentThreadShells, threadEnvironment } from "./threads";
 import {
   releaseComposerDraftModelSelection,
+  releaseComposerDraftRuntimeMode,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
+
+const pickRuntimeMode = createThreadRuntimeModePicker();
 
 /** Sets an existing thread's pick on the thread, so any next turn runs on it. */
 export function selectThreadModel(
@@ -68,5 +73,53 @@ export function selectThreadModel(
         ),
       );
     }
+  });
+}
+
+/** Sets an existing thread's permissions on the server immediately, matching model selection. */
+export function selectThreadRuntimeMode(
+  ref: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly draftKey?: string;
+  },
+  runtimeMode: RuntimeMode,
+  m: M,
+): void {
+  const threadKey = scopedThreadKey(ref.environmentId, ref.threadId);
+  const draftKey = activeComposerDraftKey(
+    threadKey,
+    ref.draftKey ?? threadKey,
+    getQueuedRunEdit(threadKey),
+  );
+  if (draftKey !== threadKey) {
+    if (isQueuedRunEditSaving(threadKey)) return;
+    updateComposerDraftSettings(draftKey, { runtimeMode });
+    return;
+  }
+  const canPersist =
+    appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)) !== null &&
+    readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
+  void pickRuntimeMode({
+    key: threadKey,
+    runtimeMode,
+    canPersist,
+    setDraft: (next) => updateComposerDraftSettings(threadKey, { runtimeMode: next }),
+    releaseDraft: (saved) => releaseComposerDraftRuntimeMode(threadKey, saved),
+    persist: (next) =>
+      runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.setRuntimeMode,
+        { environmentId: ref.environmentId, input: { threadId: ref.threadId, runtimeMode: next } },
+        { label: "change permissions", reportFailure: false, reportDefect: true },
+      ),
+    onFailure: (error) => {
+      Dialog.alert(
+        m(msg("Could not update permissions")),
+        m(
+          msg`Permissions were not saved. ${{ detail: errorDisplayMessage(error, m) ?? m(msg("Try again.")) }}`,
+        ),
+      );
+    },
   });
 }

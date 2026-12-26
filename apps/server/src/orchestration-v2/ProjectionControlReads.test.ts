@@ -31,6 +31,7 @@ import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderTurnControlService from "./ProviderTurnControlService.ts";
+import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import { makeProviderSession } from "../../testkit/PersistenceFixtures.ts";
 import { makePersistenceLayers } from "../../testkit/PersistenceLayers.ts";
@@ -487,10 +488,102 @@ it.effect("controls and replies read only their exact durable targets", () =>
               layerSessions,
               layerEvents,
               McpAppModelContext.layerEmpty,
+              Layer.succeed(
+                RuntimePolicy.RuntimePolicyV2,
+                RuntimePolicy.RuntimePolicyV2.of({
+                  resolve: () => Effect.die("unused runtime policy"),
+                }),
+              ),
             ),
           ),
         ),
       ),
     );
   }).pipe(Effect.provide(Layer.fresh(layerPersistence))),
+);
+
+it.effect(
+  "applyRuntimePolicy applies resolved policy, skips ceiling errors, and propagates resolve errors",
+  () =>
+    Effect.gen(function* () {
+      const applied: Array<ProviderAdapter.ProviderAdapterRuntimePolicy> = [];
+      const providerThread = {
+        id: providerThreadId,
+        driver,
+        providerInstanceId,
+        providerSessionId,
+      };
+      const store = {
+        getThreadRecords: () =>
+          Effect.succeed({
+            thread: {
+              id: threadId,
+              projectId: ProjectId.make("project:apply-runtime-policy"),
+              activeProviderThreadId: providerThreadId,
+              modelSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+            },
+            providerThreads: [providerThread],
+          }),
+      } as unknown as ProjectionStore.ProjectionStoreV2["Service"];
+      const runtime = {
+        instanceId: providerInstanceId,
+        driver,
+        providerSessionId,
+        applyRuntimePolicy: (input: {
+          readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
+        }) => Effect.sync(() => void applied.push(input.runtimePolicy)),
+      } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
+      const layerSessions = Layer.succeed(ProviderSessionManager.ProviderSessionManagerV2, {
+        get: () => Effect.succeed({ _tag: "Some", value: runtime }),
+      } as unknown as ProviderSessionManager.ProviderSessionManagerV2["Service"]);
+      const runWithPolicy = (policy: RuntimePolicy.RuntimePolicyV2Shape["resolve"]) =>
+        Effect.gen(function* () {
+          const control = yield* ProviderTurnControlService.ProviderTurnControlServiceV2;
+          yield* control.applyRuntimePolicy({ threadId });
+        }).pipe(
+          Effect.provide(
+            ProviderTurnControlService.layer.pipe(
+              Layer.provide(
+                Layer.mergeAll(
+                  Layer.succeed(ProjectionStore.ProjectionStoreV2, store),
+                  layerSessions,
+                  Layer.succeed(EventSink.EventSinkV2, {} as EventSink.EventSinkV2["Service"]),
+                  McpAppModelContext.layerEmpty,
+                  Layer.succeed(RuntimePolicy.RuntimePolicyV2, { resolve: policy }),
+                ),
+              ),
+            ),
+          ),
+        );
+
+      const resolvedPolicy = {
+        runtimeMode: "full-access" as const,
+        interactionMode: "default" as const,
+        cwd: "/workspace",
+      };
+      yield* runWithPolicy(() => Effect.succeed(resolvedPolicy));
+      assert.deepEqual(applied, [resolvedPolicy]);
+
+      yield* runWithPolicy(() =>
+        Effect.fail(
+          new RuntimePolicy.RuntimePolicyAboveCeilingError({
+            threadId,
+            runtimeMode: "full-access",
+            maxRuntimeMode: "auto",
+            organization: "Test Org",
+          }),
+        ),
+      );
+      assert.lengthOf(applied, 1);
+
+      const resolveError = new RuntimePolicy.RuntimePolicyResolveError({
+        projectId: ProjectId.make("project:apply-runtime-policy"),
+        providerInstanceId,
+      });
+      const failed = yield* runWithPolicy(() => Effect.fail(resolveError)).pipe(Effect.flip);
+      assert.strictEqual(failed, resolveError);
+      assert.lengthOf(applied, 1);
+    }),
 );
