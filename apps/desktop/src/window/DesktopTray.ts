@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import {
   desktopMenuBarStatusEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
@@ -61,6 +63,11 @@ export const make = Effect.gen(function* () {
   const runPromise = Effect.runPromiseWith(context);
   const configureMutex = yield* Semaphore.make(1);
   const isMac = environment.platform === "darwin";
+  const [darwinMajor = 0, darwinMinor = 0] = isMac
+    ? NodeOS.release().split(".").map(Number)
+    : [0, 0];
+  const useMacSublabel = isMac && (darwinMajor > 23 || (darwinMajor === 23 && darwinMinor >= 4));
+  let enabled: boolean | null = null;
   let tray: Electron.Tray | null = null;
   let currentSnapshot: DesktopMenuBarStatusSnapshot = EMPTY_DESKTOP_MENU_BAR_STATUS;
   let lastTitle: string | null = null;
@@ -121,6 +128,7 @@ export const make = Effect.gen(function* () {
       {
         displayName: environment.displayName,
         platform: environment.platform,
+        useMacSublabel,
         snapshot: currentSnapshot,
         summaryParts,
         onOpenThread: openThread,
@@ -134,14 +142,14 @@ export const make = Effect.gen(function* () {
   };
 
   const applySnapshot = (snapshot: DesktopMenuBarStatusSnapshot) =>
-    Effect.sync(() => {
-      if (desktopMenuBarStatusEqual(currentSnapshot, snapshot)) return;
-      currentSnapshot = snapshot;
-      try {
-        renderTray();
-      } catch (error) {
-        void runPromise(logWarning("failed to update the tray status", { error }));
+    Effect.suspend(() => {
+      if (enabled === false || desktopMenuBarStatusEqual(currentSnapshot, snapshot)) {
+        return Effect.void;
       }
+      currentSnapshot = snapshot;
+      return Effect.sync(renderTray).pipe(
+        Effect.catchCause((cause) => logWarning("failed to update the tray status", { cause })),
+      );
     });
 
   const unsubscribeLocaleChange = onLocaleChange(() => {
@@ -180,15 +188,16 @@ export const make = Effect.gen(function* () {
     isDesktopTrayEnabled(settings, environment.platform);
 
   const applyEnabled = Effect.gen(function* () {
+    enabled = true;
     if (tray !== null) return;
-    let created: Electron.Tray | null;
+    let created: Electron.Tray;
     if (isMac) {
       created = yield* Effect.sync(
         () => new Electron.Tray(createMacMenuBarIcon(), MAC_MENU_BAR_TRAY_GUID),
       );
     } else {
       const iconPaths = yield* assets.iconPaths;
-      created = yield* Effect.sync(() => {
+      const nonMacTray = yield* Effect.sync(() => {
         // Tray icons need a real image. A missing or undecodable asset leaves the
         // feature off so window close keeps its normal quit behavior.
         if (environment.platform === "win32") {
@@ -202,14 +211,11 @@ export const make = Effect.gen(function* () {
           .resize({ width: 32, height: 32 });
         return image.isEmpty() ? null : new Electron.Tray(image);
       });
-    }
-    if (created === null) {
-      yield* logWarning(
-        isMac
-          ? "no menu bar icon is available; menu bar status stays off"
-          : "no tray icon image is available; close to tray stays off",
-      );
-      return;
+      if (nonMacTray === null) {
+        yield* logWarning("no tray icon image is available; close to tray stays off");
+        return;
+      }
+      created = nonMacTray;
     }
     tray = created;
     lastTitle = null;
@@ -235,7 +241,11 @@ export const make = Effect.gen(function* () {
   );
 
   const applyDisabled = Effect.gen(function* () {
-    if (tray === null) return;
+    enabled = false;
+    if (tray === null) {
+      currentSnapshot = EMPTY_DESKTOP_MENU_BAR_STATUS;
+      return;
+    }
     yield* Ref.set(state.closeToTray, false);
     yield* destroyTray;
     if (isMac) return;
@@ -258,7 +268,7 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((stored) =>
         isEnabled(Option.getOrElse(stored, () => DEFAULT_CLIENT_SETTINGS))
           ? applyEnabled
-          : Effect.void,
+          : applyDisabled,
       ),
       // Covers the read too, so a toggle made meanwhile is applied after it, not overwritten.
       configureMutex.withPermits(1),

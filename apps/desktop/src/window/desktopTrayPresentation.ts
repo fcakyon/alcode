@@ -185,7 +185,7 @@ export function formatTrayToolTip(
 
 function buildThreadMenuItem(
   item: DesktopMenuBarThreadItem,
-  platform: NodeJS.Platform,
+  useMacSublabel: boolean,
   onOpenThread: (target: ScopedThreadRef) => void,
   resolve: M,
 ): Electron.MenuItemConstructorOptions {
@@ -198,7 +198,7 @@ function buildThreadMenuItem(
     environmentId: item.environmentId,
     threadId: item.threadId,
   };
-  if (platform === "darwin") {
+  if (useMacSublabel) {
     const meta = [statusLabel, item.projectTitle, item.environmentLabel].filter(
       (part): part is string => part !== null && part.length > 0,
     );
@@ -218,6 +218,7 @@ function buildThreadMenuItem(
 export interface BuildTrayMenuTemplateInput {
   readonly displayName: string;
   readonly platform: NodeJS.Platform;
+  readonly useMacSublabel?: boolean;
   readonly snapshot: DesktopMenuBarStatusSnapshot;
   readonly summaryParts?: ReadonlyArray<string>;
   readonly onOpenThread: (target: ScopedThreadRef) => void;
@@ -232,6 +233,7 @@ export function buildTrayMenuTemplate(
 ): Electron.MenuItemConstructorOptions[] {
   const { displayName, platform, snapshot, onOpenThread, onActivate, onOpenSettings, onQuit } =
     input;
+  const useMacSublabel = input.useMacSublabel ?? platform === "darwin";
   const attentionCount = snapshot.approvalCount + snapshot.inputCount + snapshot.requestCount;
   const summaryParts = input.summaryParts ?? formatCountSummary(snapshot, resolve);
   const summaryLabel =
@@ -249,7 +251,7 @@ export function buildTrayMenuTemplate(
     template.push({ type: "separator" });
     template.push({ label: escapeMnemonic(heading), enabled: false });
     for (const item of items) {
-      template.push(buildThreadMenuItem(item, platform, onOpenThread, resolve));
+      template.push(buildThreadMenuItem(item, useMacSublabel, onOpenThread, resolve));
     }
     const overflow = totalCount - items.length;
     if (overflow > 0) {
@@ -260,12 +262,14 @@ export function buildTrayMenuTemplate(
     }
   };
 
-  if (snapshot.broadcastMode && summaryParts.length > 0) {
-    template.push({ type: "separator" });
-    template.push({
-      label: escapeMnemonic(resolve(msg("Thread titles hidden in Broadcast Mode"))),
-      enabled: false,
-    });
+  if (snapshot.broadcastMode) {
+    if (summaryParts.length > 0) {
+      template.push({ type: "separator" });
+      template.push({
+        label: escapeMnemonic(resolve(msg("Thread titles hidden in Broadcast Mode"))),
+        enabled: false,
+      });
+    }
   } else {
     appendSection(
       resolve(msg("Needs attention")),
@@ -283,7 +287,7 @@ export function buildTrayMenuTemplate(
       click: onActivate,
     },
     {
-      label: escapeMnemonic(resolve(msg("Settings…"))),
+      label: escapeMnemonic(resolve(msg("Settings..."))),
       click: onOpenSettings,
     },
     { type: "separator" },

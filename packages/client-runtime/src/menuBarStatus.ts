@@ -11,6 +11,7 @@ import { sameData } from "./state/sameData.ts";
 import { effectiveSnoozed } from "./state/threadSettled.ts";
 import { toSortableTimestamp } from "./state/threadSort.ts";
 import { hasUnseenCompletion, resolveThreadListRowStatus } from "./state/threadStatus.ts";
+import { truncateEnd } from "./threadPullRequests.ts";
 
 export const EMPTY_DESKTOP_MENU_BAR_STATUS: DesktopMenuBarStatusSnapshot = {
   broadcastMode: false,
@@ -33,9 +34,7 @@ interface RankedMenuBarThread {
 }
 
 export function truncateMenuBarText(value: string, maxLength: number): string {
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= maxLength) return collapsed;
-  return `${collapsed.slice(0, maxLength - 1).trimEnd()}…`;
+  return truncateEnd(value.replace(/\s+/g, " ").trim(), maxLength);
 }
 
 export function isDesktopTrayEnabled(
@@ -58,15 +57,27 @@ function compareRankedThreads(left: RankedMenuBarThread, right: RankedMenuBarThr
   return 0;
 }
 
-function materializeRankedThreads(
-  ranked: RankedMenuBarThread[],
+function insertTopRanked(
+  target: RankedMenuBarThread[],
+  entry: RankedMenuBarThread,
   limit: number,
+): void {
+  if (target.length === limit && compareRankedThreads(entry, target[limit - 1]!) >= 0) {
+    return;
+  }
+  let index = target.length;
+  while (index > 0 && compareRankedThreads(entry, target[index - 1]!) < 0) {
+    index -= 1;
+  }
+  target.splice(index, 0, entry);
+  if (target.length > limit) target.pop();
+}
+
+function materializeRankedThreads(
+  ranked: ReadonlyArray<RankedMenuBarThread>,
   input: BuildDesktopMenuBarStatusInput,
 ): DesktopMenuBarThreadItem[] {
-  if (ranked.length === 0) return [];
-  ranked.sort(compareRankedThreads);
-  const top = ranked.length > limit ? ranked.slice(0, limit) : ranked;
-  return top.map(({ thread, status }) => {
+  return ranked.map(({ thread, status }) => {
     const environmentLabel = input.resolveEnvironmentLabel(thread.environmentId);
     const trimmedEnv =
       environmentLabel === null
@@ -117,6 +128,7 @@ export function buildDesktopMenuBarStatus(
 
   const pushRanked = (
     target: RankedMenuBarThread[],
+    limit: number,
     thread: EnvironmentThreadShell,
     status: DesktopMenuBarThreadStatus,
     priority: number,
@@ -127,7 +139,7 @@ export function buildDesktopMenuBarStatus(
       (timestampIso ? toSortableTimestamp(timestampIso) : null) ??
       toSortableTimestamp(thread.updatedAt) ??
       0;
-    target.push({ thread, status, priority, timestampMs });
+    insertTopRanked(target, { thread, status, priority, timestampMs }, limit);
   };
 
   for (const thread of input.threads) {
@@ -141,41 +153,71 @@ export function buildDesktopMenuBarStatus(
     switch (status) {
       case "approval":
         approvalCount += 1;
-        pushRanked(attention, thread, "approval", 0);
+        pushRanked(
+          attention,
+          DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems,
+          thread,
+          "approval",
+          0,
+        );
         break;
       case "input":
         inputCount += 1;
-        pushRanked(attention, thread, "input", 1);
+        pushRanked(attention, DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems, thread, "input", 1);
         break;
       case "action":
         inputCount += 1;
-        pushRanked(attention, thread, "action", 2);
+        pushRanked(
+          attention,
+          DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems,
+          thread,
+          "action",
+          2,
+        );
         break;
       case "request":
         requestCount += 1;
-        pushRanked(attention, thread, "request", 3);
+        pushRanked(
+          attention,
+          DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems,
+          thread,
+          "request",
+          3,
+        );
         break;
       case "limited":
         if (thread.settledOverride === "settled") break;
         failedCount += 1;
-        pushRanked(attention, thread, "limited", 4);
+        pushRanked(
+          attention,
+          DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems,
+          thread,
+          "limited",
+          4,
+        );
         break;
       case "failed":
         if (thread.settledOverride === "settled") break;
         failedCount += 1;
-        pushRanked(attention, thread, "failed", 5);
+        pushRanked(
+          attention,
+          DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems,
+          thread,
+          "failed",
+          5,
+        );
         break;
       case "working":
         workingCount += 1;
-        pushRanked(working, thread, "working", 0);
+        pushRanked(working, DESKTOP_MENU_BAR_STATUS_LIMITS.maxWorkingItems, thread, "working", 0);
         break;
       case "preparing":
         workingCount += 1;
-        pushRanked(working, thread, "preparing", 1);
+        pushRanked(working, DESKTOP_MENU_BAR_STATUS_LIMITS.maxWorkingItems, thread, "preparing", 1);
         break;
       case "waiting":
         workingCount += 1;
-        pushRanked(working, thread, "waiting", 2);
+        pushRanked(working, DESKTOP_MENU_BAR_STATUS_LIMITS.maxWorkingItems, thread, "waiting", 2);
         break;
       case "ready":
         if (
@@ -184,7 +226,14 @@ export function buildDesktopMenuBarStatus(
           hasUnseenCompletion(thread)
         ) {
           completedCount += 1;
-          pushRanked(completed, thread, "completed", 0, thread.latestRun?.completedAt);
+          pushRanked(
+            completed,
+            DESKTOP_MENU_BAR_STATUS_LIMITS.maxCompletedItems,
+            thread,
+            "completed",
+            0,
+            thread.latestRun?.completedAt,
+          );
         }
         break;
     }
@@ -198,21 +247,9 @@ export function buildDesktopMenuBarStatus(
     failedCount,
     workingCount,
     completedCount,
-    attentionItems: materializeRankedThreads(
-      attention,
-      DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems,
-      input,
-    ),
-    workingItems: materializeRankedThreads(
-      working,
-      DESKTOP_MENU_BAR_STATUS_LIMITS.maxWorkingItems,
-      input,
-    ),
-    completedItems: materializeRankedThreads(
-      completed,
-      DESKTOP_MENU_BAR_STATUS_LIMITS.maxCompletedItems,
-      input,
-    ),
+    attentionItems: materializeRankedThreads(attention, input),
+    workingItems: materializeRankedThreads(working, input),
+    completedItems: materializeRankedThreads(completed, input),
   };
 }
 

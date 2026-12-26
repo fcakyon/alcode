@@ -1,3 +1,4 @@
+import { deadlineStore } from "@t3tools/client-runtime/clock";
 import {
   buildDesktopMenuBarStatus,
   desktopMenuBarStatusEqual,
@@ -10,7 +11,7 @@ import type { DesktopMenuBarStatusSnapshot } from "@t3tools/contracts/ipc";
 import type { AnyRouter } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { getMessages, mSource, onLocaleChange } from "gt-react";
+import { getLocale, getMessages, onLocaleChange } from "gt-react";
 
 import { isElectron } from "~/env";
 import {
@@ -26,6 +27,19 @@ import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { revealThreadPopout } from "~/threadPopoutStore";
 
+function findNextSnoozeWakeAtMs(
+  threads: ReadonlyArray<{ readonly snoozedUntil?: string | null | undefined }>,
+  nowMs: number,
+): number | null {
+  let nextWakeAtMs: number | null = null;
+  for (const thread of threads) {
+    const wakeAtMs = thread.snoozedUntil == null ? Number.NaN : Date.parse(thread.snoozedUntil);
+    if (!(wakeAtMs > nowMs)) continue;
+    if (nextWakeAtMs === null || wakeAtMs < nextWakeAtMs) nextWakeAtMs = wakeAtMs;
+  }
+  return nextWakeAtMs;
+}
+
 export function startDesktopMenuBarStatus(
   registry: AtomRegistry.AtomRegistry,
   router: AnyRouter,
@@ -39,12 +53,14 @@ export function startDesktopMenuBarStatus(
 
   let disposed = false;
   let scheduled = false;
-  let resolve: MessageResolver = mSource;
+  let publishGeneration = 0;
   let lastSent: DesktopMenuBarStatusSnapshot | null = null;
   let lastBroadcastMode: boolean | null = null;
   let stopWatching: (() => void) | null = null;
+  let snoozeWakeDeadlineMs: number | null = null;
+  let unsubscribeSnoozeWake: (() => void) | null = null;
   let cachedProjects: ReturnType<typeof environmentProjects.projectsAtom.read> | null = null;
-  let cachedProjectsResolve: MessageResolver | null = null;
+  let cachedProjectsLocale: string | null = null;
   let cachedProjectTitles = new Map<string, string>();
   let cachedIdentities: ReturnType<typeof environmentSummaries.identitiesAtom.read> | null = null;
   let cachedEnvLabels: Map<string, string> | null = null;
@@ -52,11 +68,17 @@ export function startDesktopMenuBarStatus(
   const isEnabled = () =>
     isClientSettingsHydrated() && isDesktopTrayEnabled(getClientSettings(), platform);
 
-  const getProjectTitles = () => {
+  const clearSnoozeWake = () => {
+    unsubscribeSnoozeWake?.();
+    unsubscribeSnoozeWake = null;
+    snoozeWakeDeadlineMs = null;
+  };
+
+  const getProjectTitles = (locale: string, resolve: MessageResolver) => {
     const projects = registry.get(environmentProjects.projectsAtom);
-    if (projects !== cachedProjects || resolve !== cachedProjectsResolve) {
+    if (projects !== cachedProjects || locale !== cachedProjectsLocale) {
       cachedProjects = projects;
-      cachedProjectsResolve = resolve;
+      cachedProjectsLocale = locale;
       cachedProjectTitles = new Map();
       for (const project of projects) {
         cachedProjectTitles.set(
@@ -80,13 +102,37 @@ export function startDesktopMenuBarStatus(
     return cachedEnvLabels;
   };
 
-  const publish = () => {
+  const syncSnoozeWake = (nextWakeAtMs: number | null) => {
+    if (nextWakeAtMs === snoozeWakeDeadlineMs) return;
+    clearSnoozeWake();
+    if (nextWakeAtMs === null) return;
+    snoozeWakeDeadlineMs = nextWakeAtMs;
+    unsubscribeSnoozeWake = deadlineStore(nextWakeAtMs).subscribe(schedulePublish);
+  };
+
+  const publish = async () => {
     scheduled = false;
     if (disposed || !isEnabled()) return;
+    const generation = ++publishGeneration;
+    const locale = getLocale();
     const { broadcastMode } = getClientSettings();
+    let resolve: MessageResolver | null = null;
+    if (!broadcastMode) {
+      try {
+        resolve = await getMessages();
+      } catch {
+        return;
+      }
+      if (disposed || !isEnabled() || generation !== publishGeneration || locale !== getLocale()) {
+        return;
+      }
+    }
     lastBroadcastMode = broadcastMode;
     const threads = registry.get(environmentThreadShells.navigationThreadShellsAtom);
-    const projectTitles = broadcastMode ? null : getProjectTitles();
+    const now = DateTime.nowUnsafe();
+    syncSnoozeWake(findNextSnoozeWakeAtMs(threads, DateTime.toEpochMillis(now)));
+    const projectTitles =
+      broadcastMode || resolve === null ? null : getProjectTitles(locale, resolve);
     const envLabels = broadcastMode ? null : getEnvLabels();
     const snapshot = buildDesktopMenuBarStatus({
       threads,
@@ -94,7 +140,7 @@ export function startDesktopMenuBarStatus(
         projectTitles?.get(projectKey({ environmentId, projectId })) ?? "",
       resolveEnvironmentLabel: (environmentId) => envLabels?.get(environmentId) ?? null,
       broadcastMode,
-      now: DateTime.formatIso(DateTime.nowUnsafe()),
+      now: DateTime.formatIso(now),
     });
     if (lastSent !== null && desktopMenuBarStatusEqual(lastSent, snapshot)) {
       return;
@@ -103,23 +149,23 @@ export function startDesktopMenuBarStatus(
     void setMenuBarStatus(snapshot).catch(() => undefined);
   };
 
-  const schedulePublish = () => {
+  function schedulePublish() {
     if (disposed || scheduled || !isEnabled()) return;
     scheduled = true;
-    queueMicrotask(publish);
-  };
-
-  const refreshMessages = () => {
-    void getMessages().then((messages) => {
-      if (disposed || stopWatching === null) return;
-      resolve = messages;
-      schedulePublish();
+    queueMicrotask(() => {
+      void publish();
     });
+  }
+
+  const schedulePublishIfNamed = () => {
+    if (!getClientSettings().broadcastMode) schedulePublish();
   };
 
   const syncWatching = () => {
     if (disposed) return;
     if (!isEnabled()) {
+      publishGeneration += 1;
+      clearSnoozeWake();
       if (stopWatching !== null) {
         stopWatching();
         stopWatching = null;
@@ -127,7 +173,7 @@ export function startDesktopMenuBarStatus(
       lastSent = null;
       lastBroadcastMode = null;
       cachedProjects = null;
-      cachedProjectsResolve = null;
+      cachedProjectsLocale = null;
       cachedProjectTitles = new Map();
       cachedIdentities = null;
       cachedEnvLabels = null;
@@ -141,20 +187,21 @@ export function startDesktopMenuBarStatus(
       );
       const unsubscribeProjects = registry.subscribe(
         environmentProjects.projectsAtom,
-        schedulePublish,
+        schedulePublishIfNamed,
       );
       const unsubscribeEnvironments = registry.subscribe(
         environmentSummaries.identitiesAtom,
-        schedulePublish,
+        schedulePublishIfNamed,
       );
-      const unsubscribeLocale = onLocaleChange(refreshMessages);
+      const unsubscribeLocale = onLocaleChange(schedulePublish);
+      const unsubscribeResume = bridge.onSystemResume(schedulePublish);
       stopWatching = () => {
         unsubscribeThreads();
         unsubscribeProjects();
         unsubscribeEnvironments();
         unsubscribeLocale();
+        unsubscribeResume();
       };
-      refreshMessages();
       schedulePublish();
       return;
     }
@@ -188,6 +235,8 @@ export function startDesktopMenuBarStatus(
 
   return () => {
     disposed = true;
+    publishGeneration += 1;
+    clearSnoozeWake();
     stopWatching?.();
     stopWatching = null;
     unsubscribeSettings();
