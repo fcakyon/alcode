@@ -11,16 +11,19 @@ const pack = serverConfig.pack as Exclude<
 const plugins = pack.plugins as ReadonlyArray<{ readonly name: string }>;
 const outDir = "../../dist-exe/agent-core";
 const nodeVersion = rootPackageJson.engines.node;
-const targets = {
+const defaultTargets = {
   "darwin-arm64": { platform: "darwin", arch: "arm64", nodeVersion },
   "linux-x64": { platform: "linux", arch: "x64", nodeVersion },
   "linux-arm64": { platform: "linux", arch: "arm64", nodeVersion },
 } as const;
+const targets = {
+  ...defaultTargets,
+  "win-x64": { platform: "win", arch: "x64", nodeVersion },
+  "win-arm64": { platform: "win", arch: "arm64", nodeVersion },
+} as const;
 const target = process.env.AGENT_CORE_TARGET;
-const selectedTargets = Object.entries(targets).filter(
-  ([name]) => target === undefined || name === target,
-);
-if (selectedTargets.length === 0) {
+const selectedTarget = Object.entries(targets).find(([name]) => name === target)?.[1];
+if (target !== undefined && selectedTarget === undefined) {
   throw new Error(
     `Unknown AGENT_CORE_TARGET ${JSON.stringify(target)}. Expected ${Object.keys(targets).join(", ")}.`,
   );
@@ -39,7 +42,7 @@ export default defineConfig({
     exe: {
       fileName: "agent-core",
       outDir,
-      targets: selectedTargets.map(([, options]) => options),
+      targets: selectedTarget === undefined ? Object.values(defaultTargets) : [selectedTarget],
       // Code cache breaks import().
       seaConfig: { useCodeCache: false },
     },

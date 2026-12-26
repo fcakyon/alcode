@@ -112,6 +112,89 @@ jobs:
       - name: Test
         run: vp run test:cached -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --concurrency 4 apps/server
 
+  test_agent_core_windows:
+    name: AgentCore Windows
+    needs: changes
+    if: ${{ !cancelled() && github.repository == 'fcakyon/alcode' && (needs.changes.outputs.test_server != 'false' || needs.changes.outputs.build != 'false') }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/monorepo
+
+      - name: Test AgentCore
+        working-directory: apps/server
+        run: vp test run src/agentCore
+
+      - name: Build AgentCore for Windows x64
+        working-directory: apps/server/src/agentCore
+        env:
+          AGENT_CORE_TARGET: win-x64
+        run: vp pack
+
+      - name: Smoke-test AgentCore
+        shell: bash
+        env:
+          AGENT_CORE_EXE: apps/server/dist-exe/agent-core/agent-core-win-x64.exe
+        run: |
+          node --input-type=module <<'EOF'
+          import assert from "node:assert/strict";
+          import { spawn } from "node:child_process";
+          import { once } from "node:events";
+          import { mkdtempSync, rmSync } from "node:fs";
+          import { tmpdir } from "node:os";
+          import { join, resolve } from "node:path";
+          import { createInterface } from "node:readline";
+
+          const state = mkdtempSync(join(tmpdir(), "agent-core smoke-"));
+          const core = spawn(resolve(process.env.AGENT_CORE_EXE), [state], {
+            stdio: ["pipe", "pipe", "inherit"],
+            timeout: 30_000,
+          });
+          const closed = once(core, "close");
+          core.stdin.on("error", (error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          const pending = new Set(["claude", "antigravity"]);
+          const readEvents = async () => {
+            const lines = createInterface({ input: core.stdout, crlfDelay: Infinity })[Symbol.asyncIterator]();
+            const first = await lines.next();
+            assert(!first.done, "AgentCore exited before ready");
+            assert.deepEqual(JSON.parse(first.value), { event: "ready" });
+            for (const provider of pending) {
+              core.stdin.write(JSON.stringify({ method: "status", provider }) + "\r\n");
+            }
+            for await (const line of lines) {
+              const event = JSON.parse(line);
+              assert.equal(event.event, "status", line);
+              assert(pending.delete(event.provider), line);
+              console.log(`Received ${event.provider} status`);
+              if (pending.size === 0) core.stdin.end();
+            }
+            assert.equal(pending.size, 0, `Missing status for ${[...pending].join(", ")}`);
+          };
+          try {
+            const [[code, signal]] = await Promise.all([closed, readEvents()]);
+            assert.equal(code, 0, `AgentCore exited with code ${code} and signal ${signal}`);
+          } finally {
+            core.kill();
+            await closed.catch(() => {});
+            rmSync(state, { recursive: true, force: true });
+          }
+          EOF
+
   build:
     name: Build
     needs: changes

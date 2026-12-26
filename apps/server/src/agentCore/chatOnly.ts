@@ -5,10 +5,13 @@
  */
 import { stripT3PromptInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Sink from "effect/Sink";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -125,23 +128,27 @@ const antigravityOtherTools = `^(${Array.from(
   (char, index) => `${ANTIGRAVITY_HOST_TOOLS.slice(0, index)}([^${char}].*)?`,
 ).join("|")})$`;
 
+const ANTIGRAVITY_DENIAL = '{"decision":"deny","reason":"Not available in this chat."}';
+const ANTIGRAVITY_DENIAL_FILE = "deny.json";
+
 // agy runs its full coding agent when it cannot load the one asked for, and a few built-in tools
 // stay even in an empty agent. The hook refuses every tool but the host's in both cases.
-const ANTIGRAVITY_HOOKS = JSON.stringify({
-  chat: {
-    PreToolUse: [
-      {
-        matcher: antigravityOtherTools,
-        hooks: [
-          {
-            type: "command",
-            command: `echo '{"decision":"deny","reason":"Not available in this chat."}'`,
-          },
-        ],
-      },
-    ],
-  },
-});
+const antigravityHooks = (windows: boolean) =>
+  JSON.stringify({
+    chat: {
+      PreToolUse: [
+        {
+          matcher: antigravityOtherTools,
+          hooks: [
+            {
+              type: "command",
+              command: windows ? `type ${ANTIGRAVITY_DENIAL_FILE}` : `echo '${ANTIGRAVITY_DENIAL}'`,
+            },
+          ],
+        },
+      ],
+    },
+  });
 
 /** The host asks the user before a change, so agy must not ask as well. */
 const ANTIGRAVITY_CONFIG = JSON.stringify({
@@ -159,8 +166,10 @@ interface AntigravityMessage {
   };
 }
 
+type AntigravityChatHost = Pick<HostTools, "chatOf" | "get">;
+
 /** Puts the host's system prompt and the user's own words where the adapter sends coding ones. */
-const antigravityChatMessage = (host: HostTools) => (line: Uint8Array) => {
+const antigravityChatMessage = (host: AntigravityChatHost) => (line: Uint8Array) => {
   const message = JSON.parse(new TextDecoder().decode(line)) as AntigravityMessage;
   const { params } = message;
   // Only opening a session names servers. One without the host's reads the sign-in and models.
@@ -189,18 +198,34 @@ const antigravityChatMessage = (host: HostTools) => (line: Uint8Array) => {
   return line;
 };
 
-export const layerAntigravity = (host: HostTools) =>
+export const layerAntigravity = (host: AntigravityChatHost) =>
   Layer.effect(
     ChildProcessSpawner.ChildProcessSpawner,
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+      const windows = yield* HostProcess.isWindows;
+      const hooks = antigravityHooks(windows);
       const files = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
       return ChildProcessSpawner.make(
         Effect.fnUntraced(function* (command) {
           if (command._tag !== "StandardCommand") return yield* spawner.spawn(command);
           const { args, options } = command;
+          const browser = options.env?.BROWSER;
+          // Windows batch shims flatten the args needed to select the isolated chat profile.
+          if (
+            options.shell &&
+            typeof browser === "string" &&
+            browser.includes(ANTIGRAVITY_AUTH_BROWSER_MARKER)
+          ) {
+            return yield* PlatformError.badArgument({
+              module: "ChildProcess",
+              method: "spawn",
+              description:
+                "AgentCore requires the Antigravity executable. Install agy.exe on PATH.",
+            });
+          }
           const geminiDir = args.indexOf("--gemini-dir") + 1;
           // Signing in runs no model.
           if (geminiDir === 0 || args.includes("--login")) return yield* spawner.spawn(command);
@@ -211,19 +236,63 @@ export const layerAntigravity = (host: HostTools) =>
           // rewrite never leaves another process half a file.
           const profile = String(args[geminiDir]);
           const home = path.join(profile, "agent-core");
+          const config = path.join(home, "config");
           const data = "antigravity-acp";
-          for (const [file, contents] of [
-            ["config/hooks.json", ANTIGRAVITY_HOOKS],
-            ["config/config.json", ANTIGRAVITY_CONFIG],
-            ["config/agents/chat/agent.md", ANTIGRAVITY_AGENT],
-            [`${data}/settings.json`, ANTIGRAVITY_SETTINGS],
+          if (windows) {
+            // Windows hooks start cmd in the directory containing hooks.json.
+            yield* writeFileStringAtomically({
+              filePath: path.join(config, ANTIGRAVITY_DENIAL_FILE),
+              contents: `${ANTIGRAVITY_DENIAL}\n`,
+            }).pipe(Effect.provide(files));
+          }
+          for (const [filePath, contents] of [
+            [path.join(config, "hooks.json"), hooks],
+            [path.join(config, "config.json"), ANTIGRAVITY_CONFIG],
+            [path.join(config, "agents", "chat", "agent.md"), ANTIGRAVITY_AGENT],
+            [path.join(home, data, "settings.json"), ANTIGRAVITY_SETTINGS],
           ] as const) {
-            yield* writeFileStringAtomically({ filePath: path.join(home, file), contents }).pipe(
-              Effect.provide(files),
-            );
+            yield* writeFileStringAtomically({ filePath, contents }).pipe(Effect.provide(files));
           }
           for (const file of ANTIGRAVITY_SIGN_IN_FILES) {
             const link = path.join(home, data, file);
+            if (windows) {
+              const source = path.join(profile, data, file);
+              const sourceInfo = yield* fs
+                .stat(source)
+                .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined));
+              if (sourceInfo === undefined) {
+                yield* fs.remove(link, { force: true });
+                continue;
+              }
+              const linkInfo = yield* fs
+                .lstat(link)
+                .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined));
+              const inode = Option.getOrUndefined(sourceInfo.ino);
+              if (
+                linkInfo?.type === "File" &&
+                linkInfo.dev === sourceInfo.dev &&
+                inode !== undefined &&
+                inode > 0n &&
+                inode === Option.getOrUndefined(linkInfo.ino)
+              ) {
+                continue;
+              }
+              // Keep the current token visible to running chats until its replacement is ready.
+              yield* Effect.scoped(
+                Effect.gen(function* () {
+                  const staging = yield* fs.makeTempDirectoryScoped({
+                    directory: path.dirname(link),
+                    prefix: ".sign-in-",
+                  });
+                  const staged = path.join(staging, file);
+                  yield* fs
+                    .link(source, staged)
+                    .pipe(Effect.catch(() => fs.copyFile(source, staged)));
+                  yield* fs.rename(staged, link);
+                }),
+              );
+              continue;
+            }
             if (yield* Effect.isSuccess(fs.readLink(link))) continue;
             // agy may have replaced the link with a file when it renewed the sign-in.
             yield* fs.remove(link, { force: true });
@@ -235,8 +304,10 @@ export const layerAntigravity = (host: HostTools) =>
           // It leaves a real file alone, and writing through its link would change the user's own.
           const userServers = path.join(profile, "config", "mcp_config.json");
           if (yield* Effect.isSuccess(fs.readLink(userServers))) {
-            yield* fs.remove(userServers);
-            yield* fs.writeFileString(userServers, `{"mcpServers":{}}\n`);
+            yield* fs.remove(userServers, { force: true });
+            yield* fs
+              .writeFileString(userServers, `{"mcpServers":{}}\n`, { flag: "wx" })
+              .pipe(Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.void));
           }
 
           // The adapter reads this log to wait for the user's MCP servers, which never start here.
@@ -262,22 +333,23 @@ export const layerAntigravity = (host: HostTools) =>
     }),
   );
 
-export const antigravityNodeDirectory = (baseDir: string) => `${baseDir}/antigravity-node`;
-
 /**
  * The driver runs `node -e` to catch the links agy would open in a browser, and the built program
  * brings no Node. Last on that driver's PATH, this answers the one call where none is installed.
  */
-export const layerAntigravityNode = (baseDir: string) =>
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const directory = antigravityNodeDirectory(baseDir);
-      yield* fs.makeDirectory(directory, { recursive: true });
-      yield* fs.writeFileString(
-        `${directory}/node`,
-        `#!/bin/sh\n[ "$1" = -e ] || exit 127\nprintf '${ANTIGRAVITY_AUTH_BROWSER_MARKER}"%s"\\n' "$4" >&2\n`,
-        { mode: 0o755 },
-      );
-    }),
+export const prepareAntigravityNode = Effect.fn("AgentCore.prepareAntigravityNode")(function* (
+  baseDir: string,
+) {
+  // The Windows browser helper is launched directly, so it needs a real node.exe on PATH.
+  if (yield* HostProcess.isWindows) return undefined;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = path.join(baseDir, "antigravity-node");
+  yield* fs.makeDirectory(directory, { recursive: true });
+  yield* fs.writeFileString(
+    path.join(directory, "node"),
+    `#!/bin/sh\n[ "$1" = -e ] || exit 127\nprintf '${ANTIGRAVITY_AUTH_BROWSER_MARKER}"%s"\\n' "$4" >&2\n`,
+    { mode: 0o755 },
   );
+  return directory;
+});
