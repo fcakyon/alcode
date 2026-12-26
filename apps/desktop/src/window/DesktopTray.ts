@@ -8,9 +8,7 @@ import type { DesktopMenuBarStatusSnapshot } from "@t3tools/contracts/ipc";
 import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -23,7 +21,6 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
-import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m, onLocaleChange } from "../i18n/messages.ts";
@@ -37,13 +34,11 @@ import {
   resolveMacMenuBarIconState,
 } from "./desktopTrayPresentation.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
-import { getMacMenuBarIconFrames } from "./macMenuBarIcon.ts";
+import { getMacMenuBarIcon } from "./macMenuBarIcon.ts";
 import { createMacMenuBarPopover } from "./MacMenuBarPopover.ts";
 
 // Stable UUID lets macOS persist NSStatusItem.autosaveName so Barbee keeps placement across relaunches.
 const MAC_MENU_BAR_TRAY_GUID = "6f3e4b2a-9c71-4e8d-b513-2a7c8d9e10f4";
-const RUNNING_ICON_INTERVAL = Duration.millis(550);
-const ATTENTION_ICON_INTERVAL = Duration.millis(650);
 
 type TrayToggleSettings = Pick<ClientSettings, "keepRunningInTray" | "macMenuBarStatusEnabled">;
 
@@ -65,7 +60,6 @@ export const make = Effect.gen(function* () {
   const state = yield* DesktopState.DesktopState;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
   const electronApp = yield* ElectronApp.ElectronApp;
-  const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
   const electronTheme = yield* ElectronTheme.ElectronTheme;
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
@@ -73,7 +67,6 @@ export const make = Effect.gen(function* () {
   const context = yield* Effect.context<never>();
   const runPromise = Effect.runPromiseWith(context);
   const configureMutex = yield* Semaphore.make(1);
-  const iconAnimation = yield* FiberHandle.make<void>();
   const isMac = environment.platform === "darwin";
   let enabled: boolean | null = null;
   let tray: Electron.Tray | null = null;
@@ -82,13 +75,9 @@ export const make = Effect.gen(function* () {
   let darkOsMenuBar = isMac
     ? Electron.systemPreferences.getUserDefault("AppleInterfaceStyle", "string") === "Dark"
     : true;
-  let suspended = false;
-  let locked = false;
   let lastTitle: string | null = null;
   let lastToolTip: string | null = null;
-  let lastFrames: ReadonlyArray<Electron.NativeImage> | null = null;
-  let animatingFrames: ReadonlyArray<Electron.NativeImage> | null = null;
-  let currentFrameIndex = 0;
+  let lastIcon: Electron.NativeImage | null = null;
 
   const activate = () => {
     void runPromise(
@@ -144,54 +133,13 @@ export const make = Effect.gen(function* () {
       })
     : null;
 
-  const syncMacTrayIcon = Effect.suspend(() => {
-    if (!isMac || tray === null || tray.isDestroyed()) {
-      animatingFrames = null;
-      currentFrameIndex = 0;
-      return FiberHandle.clear(iconAnimation);
+  const syncMacTrayIcon = Effect.sync(() => {
+    if (tray === null || tray.isDestroyed()) return;
+    const icon = getMacMenuBarIcon(resolveMacMenuBarIconState(currentSnapshot), darkOsMenuBar);
+    if (icon !== lastIcon) {
+      tray.setImage(icon);
+      lastIcon = icon;
     }
-    const iconState = resolveMacMenuBarIconState(currentSnapshot);
-    const frames = getMacMenuBarIconFrames(iconState, darkOsMenuBar);
-    const firstFrame = frames[0];
-    if (firstFrame === undefined) {
-      animatingFrames = null;
-      currentFrameIndex = 0;
-      return FiberHandle.clear(iconAnimation);
-    }
-    if (frames !== lastFrames) {
-      lastFrames = frames;
-      currentFrameIndex = 0;
-      tray.setImage(firstFrame);
-    }
-    const prefersReducedMotion =
-      Electron.systemPreferences.getAnimationSettings().prefersReducedMotion;
-    if (frames.length <= 1 || suspended || locked || prefersReducedMotion) {
-      if (currentFrameIndex !== 0) {
-        currentFrameIndex = 0;
-        tray.setImage(firstFrame);
-      }
-      animatingFrames = null;
-      return FiberHandle.clear(iconAnimation);
-    }
-    if (frames === animatingFrames) {
-      return Effect.void;
-    }
-    animatingFrames = frames;
-    const interval = iconState === "running" ? RUNNING_ICON_INTERVAL : ATTENTION_ICON_INTERVAL;
-    const advanceFrame = Effect.sync(() => {
-      if (tray === null || tray.isDestroyed()) return;
-      currentFrameIndex = (currentFrameIndex + 1) % frames.length;
-      const nextFrame = frames[currentFrameIndex];
-      if (nextFrame !== undefined) {
-        tray.setImage(nextFrame);
-      }
-    }).pipe(
-      Effect.catchCause((cause) => logWarning("failed to animate the menu bar icon", { cause })),
-    );
-    return FiberHandle.run(
-      iconAnimation,
-      Effect.sleep(interval).pipe(Effect.andThen(advanceFrame), Effect.forever),
-    );
   }).pipe(
     Effect.catchCause((cause) => logWarning("failed to update the menu bar icon", { cause })),
   );
@@ -256,25 +204,6 @@ export const make = Effect.gen(function* () {
 
   let osAppearanceSubscriptionId: number | null = null;
   if (isMac) {
-    const syncPowerPause = () => {
-      void runPromise(syncMacTrayIcon);
-    };
-    yield* powerMonitor.onSimpleEvent("suspend", () => {
-      suspended = true;
-      syncPowerPause();
-    });
-    yield* powerMonitor.onSimpleEvent("resume", () => {
-      suspended = false;
-      syncPowerPause();
-    });
-    yield* powerMonitor.onSimpleEvent("lock-screen", () => {
-      locked = true;
-      syncPowerPause();
-    });
-    yield* powerMonitor.onSimpleEvent("unlock-screen", () => {
-      locked = false;
-      syncPowerPause();
-    });
     osAppearanceSubscriptionId = Electron.systemPreferences.subscribeNotification(
       "AppleInterfaceThemeChangedNotification",
       () => {
@@ -305,7 +234,6 @@ export const make = Effect.gen(function* () {
     });
   }
 
-  // Clear tray state and destroy it before awaiting fiber interruption so racing callbacks cannot restart animation.
   const destroyTray = Effect.sync(() => {
     popover?.close();
     const previous = tray;
@@ -313,11 +241,9 @@ export const make = Effect.gen(function* () {
     currentSnapshot = EMPTY_DESKTOP_MENU_BAR_STATUS;
     lastTitle = null;
     lastToolTip = null;
-    lastFrames = null;
-    animatingFrames = null;
-    currentFrameIndex = 0;
+    lastIcon = null;
     previous?.destroy();
-  }).pipe(Effect.andThen(FiberHandle.clear(iconAnimation)));
+  });
 
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
@@ -337,13 +263,8 @@ export const make = Effect.gen(function* () {
     if (tray !== null) return;
     let created: Electron.Tray;
     if (isMac) {
-      const idleFrames = getMacMenuBarIconFrames("idle", darkOsMenuBar);
-      const idleImage = idleFrames[0];
-      if (idleImage === undefined) {
-        yield* logWarning("no macOS menu bar icon image is available");
-        return;
-      }
-      lastFrames = idleFrames;
+      const idleImage = getMacMenuBarIcon("idle", darkOsMenuBar);
+      lastIcon = idleImage;
       created = yield* Effect.sync(() => new Electron.Tray(idleImage, MAC_MENU_BAR_TRAY_GUID));
     } else {
       const iconPaths = yield* assets.iconPaths;

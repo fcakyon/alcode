@@ -150,6 +150,7 @@ describe("renderMacMenuBarPopoverHtml", () => {
       ...EMPTY_DESKTOP_MENU_BAR_STATUS,
       approvalCount: 2,
       workingCount: 1,
+      usagePaces: [{ label: "Claude & GPT", session: 0, weekly: -3 }],
       attentionItems: [
         {
           environmentId: EnvironmentId.make("env-1"),
@@ -183,6 +184,8 @@ describe("renderMacMenuBarPopoverHtml", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("Core &amp; API");
+    expect(html).toContain("Claude &amp; GPT");
+    expect(html).toContain("On pace");
     expect(html).toContain("feat/menu-bar");
     expect(html).toContain("fca-m5max");
     expect(html).toContain("+1 more…");
@@ -195,6 +198,7 @@ describe("renderMacMenuBarPopoverHtml", () => {
     const snapshot: DesktopMenuBarStatusSnapshot = {
       ...EMPTY_DESKTOP_MENU_BAR_STATUS,
       broadcastMode: true,
+      usagePaces: [{ label: "Private model", session: 0, weekly: -3 }],
       approvalCount: 1,
       attentionItems: [
         {
@@ -218,6 +222,7 @@ describe("renderMacMenuBarPopoverHtml", () => {
     expect(html).toContain("Thread titles hidden in Broadcast Mode");
     expect(html).toContain("1 approval");
     expect(html).not.toContain("Confidential launch");
+    expect(html).not.toContain("Private model");
     expect(html).not.toContain("secret/branch");
   });
 });

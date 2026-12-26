@@ -6,6 +6,7 @@ import {
   buildDesktopMenuBarStatus,
   desktopMenuBarStatusEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
+  menuBarUsagePaces,
 } from "./menuBarStatus.ts";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 
@@ -254,10 +255,12 @@ describe("buildDesktopMenuBarStatus", () => {
       resolveProjectTitle: () => "Confidential",
       resolveEnvironmentLabel: () => "prod-host",
       broadcastMode: true,
+      usagePaces: [{ label: "Private", session: 3, weekly: null }],
       now: NOW,
     });
 
     expect(snapshot.broadcastMode).toBe(true);
+    expect(snapshot.usagePaces).toBeUndefined();
     expect(snapshot.approvalCount).toBe(1);
     expect(snapshot.workingCount).toBe(1);
     expect(snapshot.attentionItems).toEqual([]);
@@ -314,4 +317,23 @@ describe("buildDesktopMenuBarStatus", () => {
     expect(desktopMenuBarStatusEqual(snapshot, copy)).toBe(true);
     expect(desktopMenuBarStatusEqual(snapshot, { ...copy, workingCount: 13 })).toBe(false);
   });
+});
+
+it("keeps model-specific paces separate and distinguishes missing pace from zero", () => {
+  expect(
+    menuBarUsagePaces("antigravity", "Antigravity", [
+      { id: "gemini-5h", kind: "session", label: "Session", paceMarginPoints: 0 },
+      { id: "gemini-weekly", kind: "weekly", label: "Weekly", paceMarginPoints: -3 },
+      { id: "3p-weekly", kind: "weekly", label: "Claude and GPT weekly", paceMarginPoints: 7 },
+      { id: "3p-5h", kind: "session", label: "Claude and GPT session", paceMarginPoints: null },
+      { id: "alpha-5h", kind: "session", label: "Antigravity session", paceMarginPoints: 4 },
+      { id: "beta-5h", kind: "session", label: "Antigravity session", paceMarginPoints: -1 },
+      { id: "monthly", kind: "monthly", label: "Monthly", paceMarginPoints: 12 },
+    ]),
+  ).toEqual([
+    { label: "Antigravity", session: 0, weekly: -3 },
+    { label: "Antigravity · Claude and GPT", session: null, weekly: 7 },
+    { label: "Antigravity · alpha", session: 4, weekly: null },
+    { label: "Antigravity · beta", session: -1, weekly: null },
+  ]);
 });

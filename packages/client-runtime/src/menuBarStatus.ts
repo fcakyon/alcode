@@ -5,6 +5,7 @@ import {
   type DesktopMenuBarThreadItem,
   type DesktopMenuBarThreadStatus,
 } from "@t3tools/contracts/ipc";
+import { antigravityWindowGroup, type LimitPoolWindow } from "@t3tools/shared/usageLimits";
 
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { sameData } from "./state/sameData.ts";
@@ -25,6 +26,34 @@ export const EMPTY_DESKTOP_MENU_BAR_STATUS: DesktopMenuBarStatusSnapshot = {
   workingItems: [],
   completedItems: [],
 };
+
+export function menuBarUsagePaces(
+  driver: string,
+  provider: string,
+  windows: readonly Pick<LimitPoolWindow, "id" | "kind" | "label" | "paceMarginPoints">[],
+) {
+  const rows = new Map<string, { label: string; session: number | null; weekly: number | null }>();
+  for (const window of windows) {
+    const { kind, label, paceMarginPoints } = window;
+    if ((kind !== "session" && kind !== "weekly") || paceMarginPoints === null) continue;
+    const family = driver === "antigravity" ? antigravityWindowGroup(window) : null;
+    const scope = family
+      ? label.replace(/(?:^|\s+)(?:· .+|session|weekly)$/i, "").trim()
+      : label.toLowerCase() === kind
+        ? ""
+        : label;
+    const key = family?.key ?? (scope ? window.id : "");
+    const suffix = scope === provider ? key : scope;
+    const row = rows.get(key) ?? {
+      label: suffix ? `${provider} · ${suffix}` : provider,
+      session: null,
+      weekly: null,
+    };
+    row[kind] = paceMarginPoints;
+    rows.set(key, row);
+  }
+  return [...rows.values()];
+}
 
 interface RankedMenuBarThread {
   readonly thread: EnvironmentThreadShell;
@@ -106,6 +135,7 @@ function materializeRankedThreads(
 }
 
 export interface BuildDesktopMenuBarStatusInput {
+  readonly usagePaces?: DesktopMenuBarStatusSnapshot["usagePaces"];
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly resolveProjectTitle: (environmentId: EnvironmentId, projectId: ProjectId) => string;
   readonly resolveEnvironmentLabel: (environmentId: EnvironmentId) => string | null;
@@ -243,6 +273,7 @@ export function buildDesktopMenuBarStatus(
 
   return {
     broadcastMode: input.broadcastMode,
+    ...(!input.broadcastMode && input.usagePaces?.length ? { usagePaces: input.usagePaces } : {}),
     approvalCount,
     inputCount,
     requestCount,

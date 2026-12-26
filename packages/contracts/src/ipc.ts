@@ -1197,6 +1197,15 @@ export type DesktopMenuBarThreadItem = typeof DesktopMenuBarThreadItemSchema.Typ
 const MenuBarCountSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100_000 }));
 
 export const DesktopMenuBarStatusSnapshotSchema = Schema.Struct({
+  usagePaces: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        label: Schema.String,
+        session: Schema.NullOr(Schema.Int),
+        weekly: Schema.NullOr(Schema.Int),
+      }),
+    ),
+  ),
   broadcastMode: Schema.Boolean,
   approvalCount: MenuBarCountSchema,
   inputCount: MenuBarCountSchema,

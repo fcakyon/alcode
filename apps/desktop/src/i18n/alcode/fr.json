@@ -49,7 +49,6 @@
       }
     ]
   ],
-  "0f8bf9c96f5dc5c4": [["count"], " actif(s)"],
   "8d20432f01f27297": [
     [
       "count",
@@ -60,6 +59,8 @@
       }
     ]
   ],
+  "0f8bf9c96f5dc5c4": [["count"], " actif(s)"],
+  "9a26c77caf8469e4": "Aucun agent actif",
   "c8ff395914da0d1a": "Approbation",
   "73c283a86c9079bf": "Entrée",
   "dcb26b0c435cb8a9": "Demande",
@@ -77,10 +78,16 @@
   "3512083013f853d1": "Échec",
   "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
   "d35e15e79ab8b8eb": "Fil sans titre",
-  "9a26c77caf8469e4": "Aucun agent actif",
   "a6e1eb7e7c3154ef": ["+", ["count"], " de plus…"],
   "cf737dcf601e3c4d": "Titres de fils masqués en mode Broadcast",
   "969c6dfdfacd5f51": "Attention requise",
   "8e87a705b94895b2": "En cours",
-  "153dca26049e2574": "Terminé"
+  "153dca26049e2574": "Terminé",
+  "15166c1be00d83be": "Indisponible",
+  "552e139c0166cffe": "Dans le rythme",
+  "4596d8bda5343043": [["points"], " pt au-dessus"],
+  "742a6177aefee901": [["points"], " pt en dessous"],
+  "47758ddf072d9633": "Session",
+  "2e8ae3eb931fdfe5": "Semaine",
+  "630ffb7626a9499a": "Rythme d’utilisation"
 }
