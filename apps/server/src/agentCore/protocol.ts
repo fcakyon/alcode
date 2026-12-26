@@ -5,6 +5,33 @@ import type { HostToolCall } from "./hostTools.ts";
 export const CoreProvider = Schema.Literals(["claude", "chatgpt", "antigravity"]);
 export type CoreProvider = typeof CoreProvider.Type;
 
+export const ChatMode = Schema.Literals(["chat", "agent"]);
+export type ChatMode = typeof ChatMode.Type;
+
+export const ChatRuntimeMode = Schema.Literals([
+  "approval-required",
+  "auto-accept-edits",
+  "full-access",
+]);
+export type ChatRuntimeMode = typeof ChatRuntimeMode.Type;
+
+export const ChatImage = Schema.Struct({
+  name: Schema.String,
+  mimeType: Schema.String,
+  dataUrl: Schema.String,
+});
+export type ChatImage = typeof ChatImage.Type;
+
+export const ChatMcpServer = Schema.Struct({
+  name: Schema.String,
+  url: Schema.optional(Schema.String),
+  headers: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  command: Schema.optional(Schema.String),
+  args: Schema.optional(Schema.Array(Schema.String)),
+  env: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+});
+export type ChatMcpServer = typeof ChatMcpServer.Type;
+
 const ChatRequest = Schema.Struct({
   method: Schema.Literal("chat"),
   /** Repeat the id after `done` to ask a follow-up in the same chat. */
@@ -21,8 +48,35 @@ const ChatRequest = Schema.Struct({
     }),
   ),
   text: Schema.String,
+  images: Schema.optional(Schema.Array(ChatImage)),
+  effort: Schema.optional(Schema.String),
+  outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  mode: Schema.optional(ChatMode),
+  cwd: Schema.optional(Schema.String),
+  runtimeMode: Schema.optional(ChatRuntimeMode),
+  allowedTools: Schema.optional(Schema.Array(Schema.String)),
+  mcpServers: Schema.optional(Schema.Array(ChatMcpServer)),
 });
 export type ChatRequest = typeof ChatRequest.Type;
+
+export interface AgentCoreItem {
+  readonly id: string;
+  readonly type: string;
+  readonly status?: string;
+  readonly name?: string;
+  readonly title?: string;
+  readonly input?: unknown;
+  readonly output?: unknown;
+  readonly text?: string;
+}
+
+export interface AgentCoreUsage {
+  readonly inputTokens?: number;
+  readonly cachedInputTokens?: number;
+  readonly outputTokens?: number;
+  readonly reasoningOutputTokens?: number;
+  readonly totalTokens?: number;
+}
 
 export const AgentCoreRequest = Schema.Union([
   Schema.Struct({ method: Schema.Literal("status"), provider: CoreProvider }),
@@ -53,6 +107,7 @@ export type AgentCoreEvent =
       readonly provider: CoreProvider;
       readonly installed: boolean;
       readonly connected: boolean;
+      readonly version?: string | null;
       readonly plan: string | null;
       readonly email: string | null;
       /** The plan's limits in the provider's own words. Empty until the provider reports them. */
@@ -65,6 +120,8 @@ export type AgentCoreEvent =
         readonly id: string;
         readonly name: string;
         readonly isDefault: boolean;
+        readonly efforts?: ReadonlyArray<string>;
+        readonly defaultEffort?: string | null;
       }>;
     }
   | {
@@ -83,11 +140,18 @@ export type AgentCoreEvent =
       readonly message: string;
       readonly delta: string;
     }
+  | {
+      readonly event: "item";
+      readonly chat: string;
+      readonly item: AgentCoreItem;
+    }
   | ({ readonly event: "tool" } & HostToolCall)
   | {
       readonly event: "done";
       readonly chat: string;
       readonly status: "completed" | "interrupted" | "cancelled" | "failed";
+      readonly model?: string;
+      readonly usage?: AgentCoreUsage;
       /** Kind `closed` means the CLI is gone: the next message starts the chat without history. */
       readonly error?: { readonly kind: string; readonly message: string };
     }

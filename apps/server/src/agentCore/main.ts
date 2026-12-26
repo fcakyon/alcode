@@ -15,12 +15,10 @@ import {
   NodeId,
   ProjectId,
   ProviderSessionId,
-  type ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
-import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import { type OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -80,11 +78,23 @@ import * as VendorCliInstallation from "../provider/VendorCliInstallation.ts";
 import * as SecretResolver from "../secrets/SecretResolver.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ChatOnly from "./chatOnly.ts";
+import {
+  type ActiveTurnState,
+  buildDoneEvent,
+  buildModelSelection,
+  buildStatusEvent,
+  cleanupAttachmentPaths,
+  type DoneResult,
+  handleProviderAdapterEvent,
+  makeActiveTurnState,
+  materializeChatImages,
+  resolveChatRuntimePolicy,
+} from "./evalSupport.ts";
 import * as HostTools from "./hostTools.ts";
-import { newestModels } from "./models.ts";
 import {
   type AgentCoreEvent,
   AgentCoreRequest,
+  type ChatMode,
   type ChatRequest,
   CoreProvider,
 } from "./protocol.ts";
@@ -103,7 +113,7 @@ interface Chat {
   open: OpenChat | undefined;
   turns: number;
   /** From the host's message until its `done`. The provider names the turn some time after. */
-  turn: { id: ProviderTurnId | undefined; stopped: boolean } | undefined;
+  turn: ActiveTurnState | undefined;
   /** The last stop. It outlasts its turn's `done`, and the next turn must not run into it. */
   stopping: Fiber.Fiber<unknown> | undefined;
 }
@@ -111,6 +121,8 @@ interface Chat {
 interface OpenChat {
   readonly session: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly thread: OrchestrationV2AppThread;
+  readonly mode: ChatMode;
+  readonly policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"];
   /** Length already sent, by message. The adapters report each message whole every time. */
   readonly sent: Map<string, number>;
@@ -129,16 +141,13 @@ const program = Effect.fn("AgentCore.program")(function* (
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
   const installer = yield* VendorCliInstallation.VendorCliInstallation;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const serverConfig = yield* ServerConfig.ServerConfig;
+  const fileSystem = yield* FileSystem.FileSystem;
   const rootScope = yield* Effect.scope;
   const chats = new Map<string, Chat>();
   const chatDirectory = NodePath.join(baseDir, "chat");
-  const policy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
-    runtimeMode: "approval-required",
-    interactionMode: "default",
-    // Empty, because the base directory holds this program's own state.
-    cwd: chatDirectory,
-  };
-  yield* (yield* FileSystem.FileSystem).makeDirectory(chatDirectory, { recursive: true });
+  yield* fileSystem.makeDirectory(chatDirectory, { recursive: true });
+  yield* fileSystem.makeDirectory(serverConfig.attachmentsDir, { recursive: true });
 
   const instanceOf = Effect.fn("AgentCore.instanceOf")(function* (provider: CoreProvider) {
     const instance = yield* registry.getInstance(ProviderInstanceId.make(PROVIDERS[provider].id));
@@ -163,22 +172,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       yield* Effect.ignore(instance.snapshot.refreshUsage());
       snapshot = yield* instance.snapshot.getSnapshot;
     }
-    emit({
-      event: "status",
-      provider,
-      installed: snapshot.installed,
-      connected: snapshot.auth.status === "authenticated",
-      plan: snapshot.auth.label ?? null,
-      email: snapshot.auth.email ?? null,
-      usage: (snapshot.usageLimits?.windows ?? []).map(
-        ({ label, usedPercent, resetsAt = null }) => ({ label, usedPercent, resetsAt }),
-      ),
-      models: newestModels(snapshot.models).map(({ slug, name, isDefault }) => ({
-        id: slug,
-        name,
-        isDefault: isDefault === true,
-      })),
-    });
+    emit(buildStatusEvent(provider, snapshot));
   });
 
   const connect = Effect.fn("AgentCore.connect")(function* (provider: CoreProvider) {
@@ -255,25 +249,35 @@ const program = Effect.fn("AgentCore.program")(function* (
     });
   });
 
-  const endTurn = (
-    chatId: string,
-    chat: Chat,
-    result: Omit<Extract<AgentCoreEvent, { readonly event: "done" }>, "event" | "chat">,
-  ) => {
-    if (chat.turn === undefined) return;
-    chat.turn = undefined;
-    emit({ event: "done", chat: chatId, ...result });
-  };
+  const endTurn = (chatId: string, chat: Chat, result: DoneResult) =>
+    Effect.suspend(() => {
+      const active = chat.turn;
+      if (active === undefined) return Effect.void;
+      chat.turn = undefined;
+      chat.open?.sent.clear();
+      emit(buildDoneEvent(chatId, active, result));
+      return cleanupAttachmentPaths(active.attachmentPaths).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+      );
+    });
 
   /** Forgets the chat at once, so its id is free for a new one while the CLI shuts down. */
   const closeChat = (chatId: string, chat: Chat) =>
     Effect.suspend(() => {
       if (chats.get(chatId) !== chat) return Effect.void;
       chats.delete(chatId);
+      const attachmentPaths = chat.turn?.attachmentPaths ?? [];
+      chat.turn = undefined;
       tools.close(chatId);
-      return mcpSessions
-        .clear(ThreadId.make(chatId))
-        .pipe(Effect.andThen(Scope.close(chat.scope, Exit.void)));
+      return Effect.all(
+        [
+          cleanupAttachmentPaths(attachmentPaths).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+          ),
+          mcpSessions.clear(ThreadId.make(chatId)),
+        ],
+        { concurrency: "unbounded", discard: true },
+      ).pipe(Effect.andThen(Scope.close(chat.scope, Exit.void)));
     });
 
   const loseChat = (chatId: string, chat: Chat, cause: Cause.Cause<unknown>) => {
@@ -281,12 +285,10 @@ const program = Effect.fn("AgentCore.program")(function* (
     if (Cause.hasInterruptsOnly(cause)) return Effect.void;
     return Effect.logError("Chat closed", cause).pipe(
       Effect.andThen(
-        Effect.sync(() =>
-          endTurn(chatId, chat, {
-            status: "failed",
-            error: { kind: "closed", message: messageOf(cause) },
-          }),
-        ),
+        endTurn(chatId, chat, {
+          status: "failed",
+          error: { kind: "closed", message: messageOf(cause) },
+        }),
       ),
       Effect.andThen(closeChat(chatId, chat)),
       // Closing interrupts the chat's own work, which may be what reports the loss.
@@ -321,67 +323,69 @@ const program = Effect.fn("AgentCore.program")(function* (
     chat: Chat,
     open: OpenChat,
     event: ProviderAdapter.ProviderAdapterEvent,
-  ): Effect.Effect<unknown, ProviderAdapter.ProviderAdapterError> => {
-    switch (event.type) {
-      case "provider_thread.updated":
-        open.providerThread = event.providerThread;
-        return Effect.void;
-      case "provider_turn.updated":
-        if (
-          chat.turn === undefined ||
-          chat.turn.id === event.providerTurn.id ||
-          event.providerTurn.status !== "running"
-        ) {
-          return Effect.void;
-        }
-        chat.turn.id = event.providerTurn.id;
-        return chat.turn.stopped ? interrupt(chatId, chat) : Effect.void;
-      case "turn_item.updated": {
-        open.session.onTurnItemDelivered?.(event.turnItem);
-        if (event.turnItem.type !== "assistant_message") return Effect.void;
-        const { id, text } = event.turnItem;
-        const before = open.sent.get(id) ?? 0;
-        if (text.length > before) {
-          open.sent.set(id, text.length);
-          emit({ event: "text", chat: chatId, message: id, delta: text.slice(before) });
-        }
-        return Effect.void;
-      }
-      case "runtime_request.updated":
-        // Host tools never ask, so this is a built-in tool or a question outside the chat.
-        return event.runtimeRequest.status === "pending"
-          ? open.session.respondToRuntimeRequest({
-              requestId: event.runtimeRequest.id,
-              decision: "decline",
-            })
-          : Effect.void;
-      case "turn.terminal":
-        return Effect.sync(() =>
-          endTurn(chatId, chat, {
-            status: event.status,
-            ...(event.status === "failed"
-              ? { error: { kind: event.failure.class, message: event.failure.message } }
-              : {}),
-          }),
-        );
-      default:
-        return Effect.void;
-    }
-  };
+  ): Effect.Effect<unknown, ProviderAdapter.ProviderAdapterError> =>
+    handleProviderAdapterEvent({
+      chatId,
+      turn: chat.turn,
+      mode: open.mode,
+      policy: open.policy,
+      sent: open.sent,
+      event,
+      emit,
+      onProviderThread: (providerThread) => {
+        open.providerThread = providerThread;
+      },
+      ...(open.session.onTurnItemDelivered === undefined
+        ? {}
+        : { onTurnItemDelivered: (item) => open.session.onTurnItemDelivered?.(item) }),
+      onInterrupt: () => interrupt(chatId, chat),
+      onRespondRuntimeRequest: (response) => open.session.respondToRuntimeRequest(response),
+      onEndTurn: (result) => endTurn(chatId, chat, result),
+    });
 
-  const openChat = Effect.fn("AgentCore.openChat")(function* (request: ChatRequest, chat: Chat) {
-    const { orchestrationAdapter: adapter, instanceId } = yield* instanceOf(request.provider);
+  const selectionFor = Effect.fn("AgentCore.selectionFor")(function* (
+    provider: CoreProvider,
+    model: string,
+    effort: string | undefined,
+  ) {
+    const instance = yield* instanceOf(provider);
+    const snapshot = yield* instance.snapshot.getSnapshot;
+    return {
+      instance,
+      selection: buildModelSelection({
+        provider,
+        instanceId: instance.instanceId,
+        model,
+        effort,
+        models: snapshot.models,
+      }),
+    };
+  });
+
+  const openChat = Effect.fn("AgentCore.openChat")(function* (
+    request: ChatRequest,
+    chat: Chat,
+    resolved: Effect.Success<ReturnType<typeof selectionFor>>,
+  ) {
+    const {
+      instance: { orchestrationAdapter: adapter, instanceId },
+      selection,
+    } = resolved;
+    const { mode, policy } = yield* resolveChatRuntimePolicy(request, chatDirectory);
     const chatId = request.chat;
     const threadId = ThreadId.make(chatId);
     const providerSessionId = ProviderSessionId.make(`session:${chatId}`);
-    const selection: ModelSelection = { instanceId, model: request.model };
     const now = yield* DateTime.now;
     yield* mcpSessions.set({
       environmentId: EnvironmentId.make("agent-core"),
       threadId,
       providerSessionId,
       providerInstanceId: instanceId,
-      ...tools.open(chatId, request),
+      ...tools.open(chatId, {
+        ...request,
+        mode,
+        ...(mode === "agent" && policy.cwd !== null ? { cwd: policy.cwd } : {}),
+      }),
       browserToolsAvailable: false,
     });
     const session = yield* adapter
@@ -401,6 +405,8 @@ const program = Effect.fn("AgentCore.program")(function* (
     const open: OpenChat = {
       session,
       providerThread,
+      mode,
+      policy,
       sent: new Map(),
       thread: {
         id: threadId,
@@ -437,10 +443,23 @@ const program = Effect.fn("AgentCore.program")(function* (
   });
 
   const startTurn = Effect.fn("AgentCore.startTurn")(function* (request: ChatRequest, chat: Chat) {
-    const open = chat.open ?? (yield* openChat(request, chat));
-    if (chat.stopping !== undefined) yield* Fiber.await(chat.stopping);
+    const resolved = yield* selectionFor(request.provider, request.model, request.effort);
+    const open = chat.open ?? (yield* openChat(request, chat, resolved));
+    if (chat.stopping !== undefined) {
+      yield* Fiber.await(chat.stopping);
+      chat.stopping = undefined;
+    }
     if (chat.turn?.stopped === true) {
-      return endTurn(request.chat, chat, { status: "interrupted" });
+      return yield* endTurn(request.chat, chat, { status: "interrupted" });
+    }
+    tools.setOutputSchema(request.chat, request.outputSchema);
+    const { attachments, paths } = yield* materializeChatImages({
+      chatId: request.chat,
+      images: request.images,
+      attachmentsDir: serverConfig.attachmentsDir,
+    });
+    if (chat.turn !== undefined) {
+      chat.turn.attachmentPaths = paths;
     }
     const turn = ++chat.turns;
     const id = `${request.chat}:${turn}`;
@@ -456,12 +475,12 @@ const program = Effect.fn("AgentCore.program")(function* (
       message: {
         messageId: MessageId.make(`message:${id}`),
         text: request.text,
-        attachments: [],
+        attachments: [...attachments],
         createdBy: "user",
         creationSource: "web",
       },
-      modelSelection: { instanceId: open.thread.providerInstanceId, model: request.model },
-      runtimePolicy: policy,
+      modelSelection: resolved.selection,
+      runtimePolicy: open.policy,
     });
   });
 
@@ -497,7 +516,7 @@ const program = Effect.fn("AgentCore.program")(function* (
         if (chat.turn !== undefined) {
           return emit({ event: "error", message: `Chat ${request.chat} is still answering.` });
         }
-        chat.turn = { id: undefined, stopped: false };
+        chat.turn = makeActiveTurnState();
         chats.set(request.chat, chat);
         // In the chat's scope, so closing the chat also ends an open still under way.
         yield* startTurn(request, chat).pipe(
