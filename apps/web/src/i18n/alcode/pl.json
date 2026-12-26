@@ -19,7 +19,10 @@
   "f52544c5b53b4382": "Nic nie zostanie dodane, dopóki nie naciśniesz „Dodaj serwer”.",
   "37c6a3942269bdd0": "Klucz wątku",
   "4fa6d82ca0fe0bc3": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek.",
+  "a4da89844eed5b14": "Status na pasku menu",
+  "22acad23fdecb00f": "Pokazuj aktywnych agentów i wątki wymagające zatwierdzenia lub odpowiedzi na pasku menu macOS.",
   "5386ebf8dbd74a47": "Klucz wątku musi zawierać prawidłowy symbol zastępczy żądania.",
+  "2aa9f55e77965c2a": "macos pasek menu tray status działający agenci zatwierdzenie dane wejściowe oczekiwanie barbee",
   "d920b992a7993d04": "telefon tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " z ", ["granted"], " pozostało"],
   "22a7180c3c34b389": [
