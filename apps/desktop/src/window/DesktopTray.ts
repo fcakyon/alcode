@@ -1,10 +1,17 @@
+import {
+  desktopMenuBarStatusEqual,
+  EMPTY_DESKTOP_MENU_BAR_STATUS,
+  isDesktopTrayEnabled,
+} from "@t3tools/client-runtime/menu-bar-status";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { DesktopMenuBarStatusSnapshot } from "@t3tools/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
-import { msg } from "gt-i18n";
 
 import * as Electron from "electron";
 
@@ -16,13 +23,26 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m, onLocaleChange } from "../i18n/messages.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+import {
+  buildTrayMenuTemplate,
+  formatCountSummary,
+  formatMacMenuBarTitle,
+  formatTrayToolTip,
+} from "./desktopTrayPresentation.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
+import { createMacMenuBarIcon } from "./macMenuBarIcon.ts";
+
+// Stable UUID lets macOS persist NSStatusItem.autosaveName so Barbee keeps placement across relaunches.
+const MAC_MENU_BAR_TRAY_GUID = "6f3e4b2a-9c71-4e8d-b513-2a7c8d9e10f4";
+
+type TrayToggleSettings = Pick<ClientSettings, "keepRunningInTray" | "macMenuBarStatusEnabled">;
 
 export class DesktopTray extends Context.Service<
   DesktopTray,
   {
     readonly initialize: Effect.Effect<void>;
-    readonly configure: (enabled: boolean) => Effect.Effect<void>;
+    readonly configure: (settings: TrayToggleSettings) => Effect.Effect<void>;
+    readonly updateStatus: (snapshot: DesktopMenuBarStatusSnapshot) => Effect.Effect<void>;
   }
 >()("@t3tools/desktop/window/DesktopTray") {}
 
@@ -40,7 +60,11 @@ export const make = Effect.gen(function* () {
   const context = yield* Effect.context<never>();
   const runPromise = Effect.runPromiseWith(context);
   const configureMutex = yield* Semaphore.make(1);
+  const isMac = environment.platform === "darwin";
   let tray: Electron.Tray | null = null;
+  let currentSnapshot: DesktopMenuBarStatusSnapshot = EMPTY_DESKTOP_MENU_BAR_STATUS;
+  let lastTitle: string | null = null;
+  let lastToolTip: string | null = null;
 
   const activate = () => {
     void runPromise(
@@ -50,33 +74,99 @@ export const make = Effect.gen(function* () {
     );
   };
 
-  const applyContextMenu = (target: Electron.Tray) => {
-    target.setContextMenu(
-      Electron.Menu.buildFromTemplate([
-        { label: m(msg`Open ${{ appName: environment.displayName }}`), click: activate },
-        { type: "separator" },
-        {
-          label: m(msg`Quit ${{ appName: environment.displayName }}`),
-          click: () => {
-            void runPromise(electronApp.quit);
-          },
-        },
-      ]),
+  const openThread = (target: ScopedThreadRef) => {
+    void runPromise(
+      desktopWindow
+        .openThread(target)
+        .pipe(
+          Effect.catchCause((cause) =>
+            logWarning("failed to open thread from the tray menu", { cause }),
+          ),
+        ),
     );
   };
+
+  const openSettings = () => {
+    void runPromise(
+      desktopWindow
+        .dispatchMenuAction("open-settings")
+        .pipe(
+          Effect.catchCause((cause) =>
+            logWarning("failed to open settings from the tray menu", { cause }),
+          ),
+        ),
+    );
+  };
+
+  const quit = () => {
+    void runPromise(electronApp.quit);
+  };
+
+  const renderTray = () => {
+    if (tray === null) return;
+    if (isMac) {
+      const title = formatMacMenuBarTitle(currentSnapshot, m);
+      if (title !== lastTitle) {
+        tray.setTitle(title, { fontType: "monospacedDigit" });
+        lastTitle = title;
+      }
+    }
+    const summaryParts = formatCountSummary(currentSnapshot, m);
+    const toolTip = formatTrayToolTip(environment.displayName, currentSnapshot, m, summaryParts);
+    if (toolTip !== lastToolTip) {
+      tray.setToolTip(toolTip);
+      lastToolTip = toolTip;
+    }
+    const template = buildTrayMenuTemplate(
+      {
+        displayName: environment.displayName,
+        platform: environment.platform,
+        snapshot: currentSnapshot,
+        summaryParts,
+        onOpenThread: openThread,
+        onActivate: activate,
+        onOpenSettings: openSettings,
+        onQuit: quit,
+      },
+      m,
+    );
+    tray.setContextMenu(Electron.Menu.buildFromTemplate(template));
+  };
+
+  const applySnapshot = (snapshot: DesktopMenuBarStatusSnapshot) =>
+    Effect.sync(() => {
+      if (desktopMenuBarStatusEqual(currentSnapshot, snapshot)) return;
+      currentSnapshot = snapshot;
+      try {
+        renderTray();
+      } catch (error) {
+        void runPromise(logWarning("failed to update the tray status", { error }));
+      }
+    });
 
   const unsubscribeLocaleChange = onLocaleChange(() => {
     if (tray === null) return;
     try {
-      applyContextMenu(tray);
+      lastTitle = null;
+      lastToolTip = null;
+      renderTray();
     } catch (error) {
       void runPromise(logWarning("failed to refresh the tray menu for locale change", { error }));
     }
   });
 
+  if (isMac) {
+    yield* electronApp.on("window-all-closed", () => {
+      void runPromise(applySnapshot(EMPTY_DESKTOP_MENU_BAR_STATUS));
+    });
+  }
+
   const destroyTray = Effect.sync(() => {
     const previous = tray;
     tray = null;
+    currentSnapshot = EMPTY_DESKTOP_MENU_BAR_STATUS;
+    lastTitle = null;
+    lastToolTip = null;
     previous?.destroy();
   });
 
@@ -86,30 +176,49 @@ export const make = Effect.gen(function* () {
     }).pipe(Effect.andThen(Ref.set(state.closeToTray, false)), Effect.andThen(destroyTray)),
   );
 
+  const isEnabled = (settings: TrayToggleSettings) =>
+    isDesktopTrayEnabled(settings, environment.platform);
+
   const applyEnabled = Effect.gen(function* () {
-    if (tray !== null || environment.platform === "darwin") return;
-    const iconPaths = yield* assets.iconPaths;
-    // Tray icons need a real image; a missing or undecodable asset leaves the
-    // feature off so window close keeps its normal quit behavior.
-    const created = yield* Effect.sync(() => {
-      if (environment.platform === "win32") {
-        const icoPath = Option.getOrNull(iconPaths.ico);
-        return icoPath === null ? null : new Electron.Tray(icoPath);
-      }
-      const pngPath = Option.getOrNull(iconPaths.png);
-      if (pngPath === null) return null;
-      const image = Electron.nativeImage.createFromPath(pngPath).resize({ width: 32, height: 32 });
-      return image.isEmpty() ? null : new Electron.Tray(image);
-    });
+    if (tray !== null) return;
+    let created: Electron.Tray | null;
+    if (isMac) {
+      created = yield* Effect.sync(
+        () => new Electron.Tray(createMacMenuBarIcon(), MAC_MENU_BAR_TRAY_GUID),
+      );
+    } else {
+      const iconPaths = yield* assets.iconPaths;
+      created = yield* Effect.sync(() => {
+        // Tray icons need a real image. A missing or undecodable asset leaves the
+        // feature off so window close keeps its normal quit behavior.
+        if (environment.platform === "win32") {
+          const icoPath = Option.getOrNull(iconPaths.ico);
+          return icoPath === null ? null : new Electron.Tray(icoPath);
+        }
+        const pngPath = Option.getOrNull(iconPaths.png);
+        if (pngPath === null) return null;
+        const image = Electron.nativeImage
+          .createFromPath(pngPath)
+          .resize({ width: 32, height: 32 });
+        return image.isEmpty() ? null : new Electron.Tray(image);
+      });
+    }
     if (created === null) {
-      yield* logWarning("no tray icon image is available; close to tray stays off");
+      yield* logWarning(
+        isMac
+          ? "no menu bar icon is available; menu bar status stays off"
+          : "no tray icon image is available; close to tray stays off",
+      );
       return;
     }
     tray = created;
-    tray.setToolTip(environment.displayName);
-    applyContextMenu(tray);
-    tray.on("click", activate);
-    yield* Ref.set(state.closeToTray, true);
+    lastTitle = null;
+    lastToolTip = null;
+    renderTray();
+    if (!isMac) {
+      tray.on("click", activate);
+      yield* Ref.set(state.closeToTray, true);
+    }
   }).pipe(
     Effect.catchCause((cause) =>
       Ref.set(state.closeToTray, false).pipe(
@@ -129,6 +238,7 @@ export const make = Effect.gen(function* () {
     if (tray === null) return;
     yield* Ref.set(state.closeToTray, false);
     yield* destroyTray;
+    if (isMac) return;
     const mainWindow = yield* electronWindow.currentMainOrFirst;
     if (
       Option.isSome(mainWindow) &&
@@ -146,7 +256,9 @@ export const make = Effect.gen(function* () {
   return DesktopTray.of({
     initialize: clientSettings.get.pipe(
       Effect.flatMap((stored) =>
-        Option.isSome(stored) && stored.value.keepRunningInTray ? applyEnabled : Effect.void,
+        isEnabled(Option.getOrElse(stored, () => DEFAULT_CLIENT_SETTINGS))
+          ? applyEnabled
+          : Effect.void,
       ),
       // Covers the read too, so a toggle made meanwhile is applied after it, not overwritten.
       configureMutex.withPermits(1),
@@ -157,12 +269,15 @@ export const make = Effect.gen(function* () {
       ),
       Effect.withSpan("desktop.tray.initialize"),
     ),
-    configure: Effect.fn("desktop.tray.configure")(function* (enabled) {
+    configure: Effect.fn("desktop.tray.configure")(function* (settings) {
       yield* configureMutex
-        .withPermits(1)(enabled ? applyEnabled : applyDisabled)
+        .withPermits(1)(isEnabled(settings) ? applyEnabled : applyDisabled)
         .pipe(
           Effect.catchCause((cause) => logWarning("failed to update the system tray", { cause })),
         );
+    }),
+    updateStatus: Effect.fn("desktop.tray.updateStatus")(function* (snapshot) {
+      yield* applySnapshot(snapshot);
     }),
   });
 });

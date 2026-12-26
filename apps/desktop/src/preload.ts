@@ -136,6 +136,25 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.on(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, handler);
     return () => ipcRenderer.removeListener(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, handler);
   },
+  setMenuBarStatus: (snapshot) =>
+    ipcRenderer.invoke(IpcChannels.SET_MENU_BAR_STATUS_CHANNEL, snapshot),
+  onOpenThread: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
+      if (
+        typeof target !== "object" ||
+        target === null ||
+        !("environmentId" in target) ||
+        !("threadId" in target) ||
+        typeof target.environmentId !== "string" ||
+        typeof target.threadId !== "string"
+      ) {
+        return;
+      }
+      listener(target as Parameters<typeof listener>[0]);
+    };
+    ipcRenderer.on(IpcChannels.OPEN_THREAD_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(IpcChannels.OPEN_THREAD_CHANNEL, handler);
+  },
   onSystemResume: (listener) => {
     const handler = () => listener();
     ipcRenderer.on(IpcChannels.SYSTEM_RESUME_CHANNEL, handler);

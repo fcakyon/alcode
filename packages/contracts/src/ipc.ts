@@ -3,7 +3,7 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
-import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -12,7 +12,7 @@ import type {
 } from "./browserImport.ts";
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
-import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import { ExecutionEnvironmentDescriptor, type ScopedThreadRef } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
@@ -1149,6 +1149,69 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopMenuBarThreadStatusSchema = Schema.Literals([
+  "approval",
+  "input",
+  "action",
+  "request",
+  "limited",
+  "failed",
+  "preparing",
+  "working",
+  "waiting",
+  "completed",
+]);
+export type DesktopMenuBarThreadStatus = typeof DesktopMenuBarThreadStatusSchema.Type;
+
+export const DESKTOP_MENU_BAR_STATUS_LIMITS = {
+  maxAttentionItems: 12,
+  maxWorkingItems: 12,
+  maxCompletedItems: 6,
+  maxThreadTitleLength: 200,
+  maxProjectTitleLength: 120,
+  maxEnvironmentLabelLength: 80,
+} as const;
+
+export const DesktopMenuBarThreadItemSchema = Schema.Struct({
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  threadTitle: Schema.String.check(
+    Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxThreadTitleLength),
+  ),
+  projectTitle: Schema.String.check(
+    Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxProjectTitleLength),
+  ),
+  environmentLabel: Schema.NullOr(
+    Schema.String.check(
+      Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxEnvironmentLabelLength),
+    ),
+  ),
+  status: DesktopMenuBarThreadStatusSchema,
+});
+export type DesktopMenuBarThreadItem = typeof DesktopMenuBarThreadItemSchema.Type;
+
+const MenuBarCountSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100_000 }));
+
+export const DesktopMenuBarStatusSnapshotSchema = Schema.Struct({
+  broadcastMode: Schema.Boolean,
+  approvalCount: MenuBarCountSchema,
+  inputCount: MenuBarCountSchema,
+  requestCount: MenuBarCountSchema,
+  failedCount: MenuBarCountSchema,
+  workingCount: MenuBarCountSchema,
+  completedCount: MenuBarCountSchema,
+  attentionItems: Schema.Array(DesktopMenuBarThreadItemSchema).check(
+    Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxAttentionItems),
+  ),
+  workingItems: Schema.Array(DesktopMenuBarThreadItemSchema).check(
+    Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxWorkingItems),
+  ),
+  completedItems: Schema.Array(DesktopMenuBarThreadItemSchema).check(
+    Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxCompletedItems),
+  ),
+});
+export type DesktopMenuBarStatusSnapshot = typeof DesktopMenuBarStatusSnapshotSchema.Type;
+
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
@@ -1167,6 +1230,8 @@ export interface DesktopBridge {
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  setMenuBarStatus?: (snapshot: DesktopMenuBarStatusSnapshot) => Promise<void>;
+  onOpenThread?: (listener: (target: ScopedThreadRef) => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;

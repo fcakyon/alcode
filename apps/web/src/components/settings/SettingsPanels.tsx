@@ -530,6 +530,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(isElectron && !settings.hostRequestNotificationsEnabled
       ? [gt`T3 Connect join requests`]
       : []),
+    ...(isElectron && isMacPlatform(navigator.platform) && !settings.macMenuBarStatusEnabled
+      ? [gt`Menu bar status`]
+      : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
@@ -733,6 +736,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       hostRequestNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.hostRequestNotificationsEnabled,
+      macMenuBarStatusEnabled: DEFAULT_UNIFIED_SETTINGS.macMenuBarStatusEnabled,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
@@ -935,6 +939,22 @@ export function GeneralSettingsPanel() {
                   updateSettings({ hostRequestNotificationsEnabled: checked })
                 }
                 aria-label={gt`T3 Connect join requests`}
+              />
+            }
+          />
+        ) : null}
+        {isElectron && isMacPlatform(navigator.platform) ? (
+          <SettingsRow
+            {...setting("mac-menu-bar-status")}
+            devicePreference
+            description={
+              <T>Show active agents and threads needing approval or input in the macOS menu bar.</T>
+            }
+            control={
+              <Switch
+                checked={settings.macMenuBarStatusEnabled}
+                onCheckedChange={(checked) => updateSettings({ macMenuBarStatusEnabled: checked })}
+                aria-label={gt`Menu bar status`}
               />
             }
           />

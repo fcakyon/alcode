@@ -107,6 +107,7 @@ const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
     flushMainWindowBounds: Effect.void,
     prepareCaptureReveal: Effect.void,
     dispatchMenuAction: (action) => Deferred.succeed(selectedAction, action).pipe(Effect.asVoid),
+    openThread: () => Effect.void,
     dispatchSnapShotEvent: () => Effect.void,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,

@@ -30,7 +30,7 @@ export const setClientSettings = DesktopIpc.makeIpcMethod({
     const tray = yield* DesktopTray.DesktopTray;
     yield* clientSettings.set(settings);
     yield* snapShot.configure(settings);
-    yield* tray.configure(settings.keepRunningInTray);
+    yield* tray.configure(settings);
     yield* applyLanguage(settings.language);
   }),
 });

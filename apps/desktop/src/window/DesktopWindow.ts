@@ -14,6 +14,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { DesktopBridge, DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -33,6 +34,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import {
   MENU_ACTION_CHANNEL,
+  OPEN_THREAD_CHANNEL,
   QUIT_SHORTCUT_CHANNEL,
   SNAP_SHOT_EVENT_CHANNEL,
   SYSTEM_RESUME_CHANNEL,
@@ -167,6 +169,7 @@ export class DesktopWindow extends Context.Service<
       action: string,
       options?: { readonly reveal?: boolean },
     ) => Effect.Effect<void, DesktopWindowError>;
+    readonly openThread: (target: ScopedThreadRef) => Effect.Effect<void, DesktopWindowError>;
     readonly dispatchSnapShotEvent: (
       event: DesktopSnapShotEvent,
     ) => Effect.Effect<void, DesktopWindowError>;
@@ -1497,7 +1500,15 @@ export const make = Effect.gen(function* () {
   const dispatchRendererEvent = Effect.fn("desktop.window.dispatchRendererEvent")(function* (
     channel: string,
     payload: unknown,
-    { reveal = true }: { readonly reveal?: boolean } = {},
+    {
+      reveal = true,
+      revealExisting = reveal,
+      initialHash,
+    }: {
+      readonly reveal?: boolean;
+      readonly revealExisting?: boolean;
+      readonly initialHash?: string;
+    } = {},
   ) {
     if (yield* Ref.get(desktopState.quitting)) return;
     // Only the main renderer loads the app preload that listens on these channels.
@@ -1508,16 +1519,17 @@ export const make = Effect.gen(function* () {
     const targetWindow = window.value;
     const send = Effect.sync(() => {
       if (targetWindow.isDestroyed()) return;
-      if (Option.isNone(existingWindow) && payload === "open-settings") {
+      if (Option.isNone(existingWindow) && initialHash !== undefined) {
         // A new window starts listening only after this load, so its address carries the request.
-        const url = `${getDesktopUrl(environment.isDevelopment)}#/settings`;
+        const url = `${getDesktopUrl(environment.isDevelopment)}#${initialHash}`;
         void targetWindow.loadURL(url).catch(() => undefined);
         return;
       }
       targetWindow.webContents.send(channel, payload);
     });
-    // Send before best-effort reveal; another process may refuse to yield foreground focus.
-    const dispatch = reveal
+    // Send before best-effort reveal. Another process may refuse to yield foreground focus.
+    const shouldReveal = reveal && (Option.isNone(existingWindow) || revealExisting);
+    const dispatch = shouldReveal
       ? send.pipe(Effect.andThen(revealMain(targetWindow).pipe(Effect.ignoreCause)))
       : send;
     if (targetWindow.webContents.isLoadingMainFrame()) {
@@ -1579,7 +1591,18 @@ export const make = Effect.gen(function* () {
     ),
     dispatchMenuAction: Effect.fn("desktop.window.dispatchMenuAction")(function* (action, options) {
       yield* Effect.annotateCurrentSpan({ action });
-      yield* dispatchRendererEvent(MENU_ACTION_CHANNEL, action, options);
+      yield* dispatchRendererEvent(MENU_ACTION_CHANNEL, action, {
+        ...options,
+        ...(action === "open-settings" ? { initialHash: "/settings" } : {}),
+      });
+    }),
+    openThread: Effect.fn("desktop.window.openThread")(function* (target) {
+      // Leave reveal to the renderer when a window exists so popped-out threads keep focus.
+      yield* dispatchRendererEvent(OPEN_THREAD_CHANNEL, target, {
+        reveal: true,
+        revealExisting: false,
+        initialHash: `/${encodeURIComponent(target.environmentId)}/${encodeURIComponent(target.threadId)}`,
+      });
     }),
     dispatchSnapShotEvent: Effect.fn("desktop.window.dispatchSnapShotEvent")(function* (event) {
       yield* Effect.annotateCurrentSpan({

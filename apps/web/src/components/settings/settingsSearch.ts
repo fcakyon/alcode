@@ -848,6 +848,16 @@ const SETTINGS_SEARCH_ITEMS = [
     nonMacOnly: true,
   },
   {
+    id: "mac-menu-bar-status",
+    title: msg("Menu bar status"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("macos menu bar tray status bar running agents approval input waiting barbee"),
+    ],
+    desktopOnly: true,
+    macOnly: true,
+  },
+  {
     id: "auto-settle-inactive-threads",
     title: msg("Auto-settle inactive threads"),
     to: "/settings/threads",

@@ -1,0 +1,87 @@
+{
+  "fcbe69d3d4858be4": "Godkännande",
+  "eeba82aec5ec8f06": "Inmatning",
+  "ebf0d604b2461447": "Åtgärd krävs",
+  "e2191262a2bf6dea": "Begäran",
+  "0076f3a85beb4415": "Gräns nådd",
+  "d4ce21b36bcdef07": "Misslyckades",
+  "eda4b66bdc8f7971": "Förbereder",
+  "58c0117f106ad711": "Körs",
+  "6d95b54e2a9116ca": "Väntar",
+  "bc35bb18acbdb50a": "Klar",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " godkännande"],
+        "other": [["count"], " godkännanden"]
+      }
+    ]
+  ],
+  "8a115a2c5b1bbd8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inmatning"],
+        "other": [["count"], " inmatningar"]
+      }
+    ]
+  ],
+  "f69c70b6b725b33b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " begäran"],
+        "other": [["count"], " begäranden"]
+      }
+    ]
+  ],
+  "b7699bf8ae4569c3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " misslyckades"],
+        "other": [["count"], " misslyckades"]
+      }
+    ]
+  ],
+  "0f8bf9c96f5dc5c4": [["count"], " aktiva"],
+  "8d20432f01f27297": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " klar"],
+        "other": [["count"], " klara"]
+      }
+    ]
+  ],
+  "c8ff395914da0d1a": "Godkännande",
+  "73c283a86c9079bf": "Inmatning",
+  "dcb26b0c435cb8a9": "Begäran",
+  "4154797b1c849db2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " väntar"],
+        "other": [["count"], " väntar"]
+      }
+    ]
+  ],
+  "798c190f39ee6094": [["attention"], " · ", ["active"]],
+  "3512083013f853d1": "Misslyckades",
+  "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
+  "d35e15e79ab8b8eb": "Namnlös tråd",
+  "9a26c77caf8469e4": "Inga aktiva agenter",
+  "a6e1eb7e7c3154ef": ["+", ["count"], " till…"],
+  "cf737dcf601e3c4d": "Trådtitlar döljs i Broadcast-läge",
+  "969c6dfdfacd5f51": "Kräver uppmärksamhet",
+  "8e87a705b94895b2": "Körs",
+  "153dca26049e2574": "Klar",
+  "7bf6e8a418fd6de9": "Inställningar…"
+}
