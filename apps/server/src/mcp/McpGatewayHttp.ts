@@ -6,7 +6,6 @@ import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -79,113 +78,389 @@ const readBounded = (request: HttpServerRequest.HttpServerRequest) =>
 const IDENTIFIER_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const textDecoder = new TextDecoder();
+const fatalTextDecoder = new TextDecoder("utf-8", { fatal: true });
 const textEncoder = new TextEncoder();
+
+type KeyEdit = { readonly start: number; readonly end: number; readonly replacement: string };
+type KeyCandidate = { readonly start: number; readonly end: number; readonly target: string };
+type Expect = "entry_or_end" | "entry" | "colon" | "value" | "comma_or_end";
+type MessageFrame = {
+  readonly kind: "object";
+  readonly role: "message";
+  expect: Expect;
+  currentKey?: string;
+  methodIsToolsCall: boolean;
+  readonly argsEdits: Array<KeyEdit>;
+};
+type ParamsFrame = {
+  readonly kind: "object";
+  readonly role: "params";
+  expect: Expect;
+  currentKey?: string;
+  readonly msgFrame: MessageFrame;
+};
+type ArgsObjectFrame = {
+  readonly kind: "object";
+  readonly role: "args";
+  expect: Expect;
+  readonly msgFrame: MessageFrame;
+  readonly rawKeys: Set<string>;
+  candidates?: Array<KeyCandidate>;
+};
+type OtherObjectFrame = {
+  readonly kind: "object";
+  readonly role: "other";
+  expect: Expect;
+};
+type ArrayFrame =
+  | { readonly kind: "array"; readonly role: "batch" | "other"; expect: Expect }
+  | {
+      readonly kind: "array";
+      readonly role: "args";
+      expect: Expect;
+      readonly msgFrame: MessageFrame;
+    };
+type StackFrame = MessageFrame | ParamsFrame | ArgsObjectFrame | OtherObjectFrame | ArrayFrame;
+
+const hasEscapedQuoteBytes = (body: Uint8Array): boolean => {
+  let pos = 0;
+  while (true) {
+    const slash = body.indexOf(0x5c, pos);
+    if (slash < 0 || slash + 1 >= body.length) return false;
+    const next = body[slash + 1];
+    if (next === 0x22) return true;
+    if (
+      next === 0x75 &&
+      slash + 5 < body.length &&
+      body[slash + 2] === 0x30 &&
+      body[slash + 3] === 0x30 &&
+      body[slash + 4] === 0x32 &&
+      body[slash + 5] === 0x32
+    ) {
+      return true;
+    }
+    pos = slash + 1;
+  }
+};
 
 const unwrapAntigravityQuotedKey = (key: string): string | undefined => {
   if (key.length < 3 || !key.startsWith('"') || !key.endsWith('"')) return undefined;
-  let inner: string;
-  try {
-    const parsed: unknown = JSON.parse(key);
-    inner = typeof parsed === "string" ? parsed : key.slice(1, -1);
-  } catch {
-    inner = key.slice(1, -1);
-  }
-  if (IDENTIFIER_KEY.test(inner) || UNSAFE_OBJECT_KEYS.has(inner)) {
+  const inner = key.slice(1, -1);
+  if (inner.includes("\\") || IDENTIFIER_KEY.test(inner) || UNSAFE_OBJECT_KEYS.has(inner)) {
     return undefined;
   }
   return inner;
 };
 
-const mapArrayIfChanged = (
-  items: Array<unknown>,
-  fn: (item: unknown) => unknown,
-): Array<unknown> => {
-  let out: Array<unknown> | undefined;
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const next = fn(item);
-    if (next !== item) {
-      out ??= items.slice(0, i);
-      out.push(next);
-    } else if (out !== undefined) {
-      out.push(item);
-    }
-  }
-  return out ?? items;
+const isWs = (code: number) => code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d;
+const isDigit = (code: number) => code >= 0x30 && code <= 0x39;
+const isHex = (code: number) =>
+  isDigit(code) || (code >= 0x41 && code <= 0x46) || (code >= 0x61 && code <= 0x66);
+
+const skipWs = (text: string, pos: number): number => {
+  let cursor = pos;
+  while (cursor < text.length && isWs(text.charCodeAt(cursor))) cursor++;
+  return cursor;
 };
 
-const normalizeAntigravityValue = (value: unknown): unknown => {
-  if (Array.isArray(value)) return mapArrayIfChanged(value, normalizeAntigravityValue);
-  if (!Predicate.isObject(value)) return value;
+const scanDigits = (text: string, start: number): number => {
+  let pos = start;
+  while (pos < text.length && isDigit(text.charCodeAt(pos))) pos++;
+  return pos;
+};
 
-  const keys = Object.keys(value);
-  let targetCounts: Map<string, number> | undefined;
-  let targets: Map<string, string> | undefined;
-  for (const key of keys) {
-    const target = unwrapAntigravityQuotedKey(key);
-    if (target === undefined || Object.hasOwn(value, target)) continue;
-    targets ??= new Map();
-    targetCounts ??= new Map();
-    targets.set(key, target);
-    targetCounts.set(target, (targetCounts.get(target) ?? 0) + 1);
-  }
+let lastStringHadEscape = false;
 
-  let out: Record<string, unknown> | undefined;
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i]!;
-    const entry = value[key];
-    const next = normalizeAntigravityValue(entry);
-    const target = targets?.get(key);
-    const renamed = target !== undefined && targetCounts?.get(target) === 1 ? target : undefined;
-    if (renamed !== undefined || next !== entry) {
-      if (out === undefined) {
-        out = Object.create(null) as Record<string, unknown>;
-        for (let j = 0; j < i; j++) {
-          const prev = keys[j]!;
-          out[prev] = value[prev];
+const scanString = (text: string, start: number): number => {
+  lastStringHadEscape = false;
+  let pos = start + 1;
+  while (pos < text.length) {
+    const code = text.charCodeAt(pos);
+    if (code === 0x22) return pos + 1;
+    if (code < 0x20) return -1;
+    if (code === 0x5c) {
+      lastStringHadEscape = true;
+      pos++;
+      if (pos >= text.length) return -1;
+      const esc = text.charCodeAt(pos);
+      if (esc === 0x75) {
+        if (pos + 4 >= text.length) return -1;
+        for (let k = 1; k <= 4; k++) {
+          if (!isHex(text.charCodeAt(pos + k))) return -1;
         }
+        pos += 5;
+        continue;
       }
-      out[renamed ?? key] = next;
-    } else if (out !== undefined) {
-      out[key] = entry;
+      if (
+        esc !== 0x22 &&
+        esc !== 0x5c &&
+        esc !== 0x2f &&
+        esc !== 0x62 &&
+        esc !== 0x66 &&
+        esc !== 0x6e &&
+        esc !== 0x72 &&
+        esc !== 0x74
+      ) {
+        return -1;
+      }
     }
+    pos++;
   }
-  return out ?? value;
+  return -1;
 };
 
-const normalizeAntigravityMessage = (message: unknown): unknown => {
-  if (
-    !Predicate.isObject(message) ||
-    message.method !== "tools/call" ||
-    !Predicate.isObject(message.params) ||
-    !Predicate.isObject(message.params.arguments)
-  ) {
-    return message;
+const scanNumber = (text: string, start: number): number => {
+  let pos = start;
+  if (text.charCodeAt(pos) === 0x2d) pos++;
+  if (pos >= text.length) return -1;
+  const first = text.charCodeAt(pos);
+  if (first === 0x30) {
+    pos++;
+  } else if (first >= 0x31 && first <= 0x39) {
+    pos = scanDigits(text, pos + 1);
+  } else {
+    return -1;
   }
-  const args = normalizeAntigravityValue(message.params.arguments);
-  if (args === message.params.arguments) return message;
-  return {
-    ...message,
-    params: { ...message.params, arguments: args },
-  };
+  if (pos < text.length && text.charCodeAt(pos) === 0x2e) {
+    pos++;
+    if (pos >= text.length || !isDigit(text.charCodeAt(pos))) return -1;
+    pos = scanDigits(text, pos + 1);
+  }
+  if (pos < text.length && (text.charCodeAt(pos) === 0x65 || text.charCodeAt(pos) === 0x45)) {
+    pos++;
+    if (pos < text.length && (text.charCodeAt(pos) === 0x2b || text.charCodeAt(pos) === 0x2d)) {
+      pos++;
+    }
+    if (pos >= text.length || !isDigit(text.charCodeAt(pos))) return -1;
+    pos = scanDigits(text, pos + 1);
+  }
+  return pos;
 };
 
 // Antigravity wraps non-identifier keys inside call_mcp_tool arguments in literal double quotes.
-// Unwrap them before forwarding to routed MCP upstreams.
+// Replace only unambiguous property-name spans so numbers, ids, and untouched payloads stay exact.
 export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array => {
-  if (!body.includes(0x5c)) return body;
-  const decoded = textDecoder.decode(body);
-  if (!decoded.includes('\\"') && !decoded.includes("\\u0022")) return body;
-  let parsed: unknown;
+  if (!hasEscapedQuoteBytes(body)) return body;
+  let text: string;
   try {
-    parsed = JSON.parse(decoded);
+    text = fatalTextDecoder.decode(body);
   } catch {
     return body;
   }
-  const next = Array.isArray(parsed)
-    ? mapArrayIfChanged(parsed, normalizeAntigravityMessage)
-    : normalizeAntigravityMessage(parsed);
-  return next !== parsed ? textEncoder.encode(JSON.stringify(next)) : body;
+
+  const stack: Array<StackFrame> = [];
+  const allEdits: Array<KeyEdit> = [];
+  let lastEditStart = -1;
+  let needsSort = false;
+  let pos = skipWs(text, 0);
+
+  const pushContainer = (ch: number, parent: StackFrame | undefined) => {
+    const argsMsgFrame =
+      parent === undefined
+        ? undefined
+        : parent.role === "args"
+          ? parent.msgFrame
+          : parent.role === "params" && parent.currentKey === "arguments"
+            ? parent.msgFrame
+            : undefined;
+    if (ch === 0x7b) {
+      if (parent === undefined || parent.role === "batch") {
+        stack.push({
+          kind: "object",
+          role: "message",
+          expect: "entry_or_end",
+          methodIsToolsCall: false,
+          argsEdits: [],
+        });
+        return;
+      }
+      if (parent.role === "message" && parent.currentKey === "params") {
+        stack.push({ kind: "object", role: "params", expect: "entry_or_end", msgFrame: parent });
+        return;
+      }
+      if (argsMsgFrame !== undefined) {
+        stack.push({
+          kind: "object",
+          role: "args",
+          expect: "entry_or_end",
+          msgFrame: argsMsgFrame,
+          rawKeys: new Set(),
+        });
+        return;
+      }
+      stack.push({ kind: "object", role: "other", expect: "entry_or_end" });
+      return;
+    }
+
+    if (parent === undefined) {
+      stack.push({ kind: "array", role: "batch", expect: "entry_or_end" });
+      return;
+    }
+    if (parent.role === "args") {
+      stack.push({
+        kind: "array",
+        role: "args",
+        expect: "entry_or_end",
+        msgFrame: parent.msgFrame,
+      });
+      return;
+    }
+    stack.push({ kind: "array", role: "other", expect: "entry_or_end" });
+  };
+
+  const closeContainer = () => {
+    const frame = stack.pop()!;
+    if (frame.role === "args" && frame.kind === "object" && frame.candidates !== undefined) {
+      if (frame.candidates.length === 1) {
+        const only = frame.candidates[0]!;
+        if (!frame.rawKeys.has(only.target)) {
+          frame.msgFrame.argsEdits.push({
+            start: only.start,
+            end: only.end,
+            replacement: JSON.stringify(only.target),
+          });
+        }
+      } else {
+        const unique = new Map<string, KeyCandidate | null>();
+        for (const candidate of frame.candidates) {
+          if (frame.rawKeys.has(candidate.target)) continue;
+          unique.set(candidate.target, unique.has(candidate.target) ? null : candidate);
+        }
+        for (const [target, candidate] of unique) {
+          if (candidate !== null) {
+            frame.msgFrame.argsEdits.push({
+              start: candidate.start,
+              end: candidate.end,
+              replacement: JSON.stringify(target),
+            });
+          }
+        }
+      }
+    } else if (frame.role === "message" && frame.methodIsToolsCall && frame.argsEdits.length > 0) {
+      for (const edit of frame.argsEdits) {
+        if (edit.start < lastEditStart) needsSort = true;
+        else lastEditStart = edit.start;
+        allEdits.push(edit);
+      }
+    }
+    const parent = stack[stack.length - 1];
+    if (parent !== undefined) parent.expect = "comma_or_end";
+  };
+
+  const first = text.charCodeAt(pos);
+  if (first !== 0x7b && first !== 0x5b) return body;
+  pushContainer(first, undefined);
+  pos++;
+
+  while (stack.length > 0) {
+    pos = skipWs(text, pos);
+    if (pos >= text.length) return body;
+    const top = stack[stack.length - 1]!;
+    const ch = text.charCodeAt(pos);
+    const closeCh = top.kind === "object" ? 0x7d : 0x5d;
+
+    if (top.expect === "entry_or_end") {
+      if (ch === closeCh) {
+        pos++;
+        closeContainer();
+        continue;
+      }
+      top.expect = "entry";
+    } else if (top.expect === "comma_or_end") {
+      if (ch === closeCh) {
+        pos++;
+        closeContainer();
+        continue;
+      }
+      if (ch === 0x2c) {
+        pos++;
+        top.expect = "entry";
+        continue;
+      }
+      return body;
+    }
+
+    if (top.kind === "object") {
+      if (top.expect === "entry") {
+        if (ch !== 0x22) return body;
+        const end = scanString(text, pos);
+        if (end < 0) return body;
+        if (top.role !== "other") {
+          const decodedKey = lastStringHadEscape
+            ? (JSON.parse(text.slice(pos, end)) as string)
+            : text.slice(pos + 1, end - 1);
+          if (top.role === "args") {
+            top.rawKeys.add(decodedKey);
+            const target = unwrapAntigravityQuotedKey(decodedKey);
+            if (target !== undefined) {
+              top.candidates ??= [];
+              top.candidates.push({ start: pos, end, target });
+            }
+          } else {
+            top.currentKey = decodedKey;
+          }
+        }
+        pos = end;
+        top.expect = "colon";
+        continue;
+      }
+      if (top.expect === "colon") {
+        if (ch !== 0x3a) return body;
+        pos++;
+        top.expect = "value";
+        continue;
+      }
+    }
+
+    if (top.role === "message") {
+      if (top.currentKey === "method") top.methodIsToolsCall = false;
+      else if (top.currentKey === "params") top.argsEdits.length = 0;
+    } else if (top.role === "params" && top.currentKey === "arguments") {
+      top.msgFrame.argsEdits.length = 0;
+    }
+
+    if (ch === 0x7b || ch === 0x5b) {
+      pushContainer(ch, top);
+      pos++;
+      continue;
+    }
+    if (ch === 0x22) {
+      const end = scanString(text, pos);
+      if (end < 0) return body;
+      if (top.role === "message" && top.currentKey === "method") {
+        top.methodIsToolsCall =
+          end - pos === 12 && text.startsWith('"tools/call"', pos)
+            ? true
+            : lastStringHadEscape && (JSON.parse(text.slice(pos, end)) as string) === "tools/call";
+      }
+      pos = end;
+    } else if (ch === 0x2d || isDigit(ch)) {
+      const end = scanNumber(text, pos);
+      if (end < 0) return body;
+      pos = end;
+    } else if (ch === 0x74 && text.startsWith("true", pos)) {
+      pos += 4;
+    } else if (ch === 0x66 && text.startsWith("false", pos)) {
+      pos += 5;
+    } else if (ch === 0x6e && text.startsWith("null", pos)) {
+      pos += 4;
+    } else {
+      return body;
+    }
+    top.expect = "comma_or_end";
+  }
+
+  if (skipWs(text, pos) !== text.length || allEdits.length === 0) return body;
+
+  if (allEdits.length > 1 && needsSort) allEdits.sort((a, b) => a.start - b.start);
+  const parts: Array<string> = [];
+  let cursor = 0;
+  for (const edit of allEdits) {
+    parts.push(text.slice(cursor, edit.start), edit.replacement);
+    cursor = edit.end;
+  }
+  parts.push(text.slice(cursor));
+  return textEncoder.encode(parts.join(""));
 };
 
 const decodeMethod = Schema.decodeUnknownOption(

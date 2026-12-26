@@ -1299,8 +1299,10 @@ it.live(
 );
 
 it("normalizes Antigravity literal-quoted non-identifier keys only for tools/call arguments", () => {
-  const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-  const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  const textEncoder = new TextEncoder();
+  const textDecoder = new TextDecoder();
+  const encode = (value: unknown) => textEncoder.encode(JSON.stringify(value));
+  const decode = (bytes: Uint8Array) => JSON.parse(textDecoder.decode(bytes)) as unknown;
 
   const toolCall = encode({
     jsonrpc: "2.0",
@@ -1320,8 +1322,8 @@ it("normalizes Antigravity literal-quoted non-identifier keys only for tools/cal
               },
               '"airbus-oil"': { '"mAP50@0.25"': 1 },
               "airbus-oil": { '"mAP50@0.25"': 2 },
-              '"colliding-key"': 1,
               '"colliding\\u002dkey"': 2,
+              '"folder\\new"': 6,
               '""': 3,
               '"__proto__"': 4,
               '"constructor"': 5,
@@ -1343,12 +1345,55 @@ it("normalizes Antigravity literal-quoted non-identifier keys only for tools/cal
     },
     '"airbus-oil"': { "mAP50@0.25": 1 },
     "airbus-oil": { "mAP50@0.25": 2 },
-    '"colliding-key"': 1,
     '"colliding\\u002dkey"': 2,
+    '"folder\\new"': 6,
     '""': 3,
     '"__proto__"': 4,
     '"constructor"': 5,
   });
+
+  const duplicateQuoted = textEncoder.encode(
+    '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"\\"dup-key\\"":1,"\\"dup-key\\"":2}}}',
+  );
+  assert.strictEqual(
+    McpGatewayHttp.normalizeAntigravityGatewayBody(duplicateQuoted),
+    duplicateQuoted,
+  );
+
+  const batchWithSpecialNumbers = textEncoder.encode(
+    '[{"jsonrpc":"2.0","id":9007199254740993,"params":{"arguments":{"\\"mAP50@0.25\\"":3.7,"big":9007199254740993,"inf":1e400,"negZero":-0,"__proto__":{"a":1}},"name":"x"},"method":"tools/call"},{"jsonrpc":"2.0","id":9007199254740995,"method":"tools/list"}]',
+  );
+  assert.strictEqual(
+    textDecoder.decode(McpGatewayHttp.normalizeAntigravityGatewayBody(batchWithSpecialNumbers)),
+    '[{"jsonrpc":"2.0","id":9007199254740993,"params":{"arguments":{"mAP50@0.25":3.7,"big":9007199254740993,"inf":1e400,"negZero":-0,"__proto__":{"a":1}},"name":"x"},"method":"tools/call"},{"jsonrpc":"2.0","id":9007199254740995,"method":"tools/list"}]',
+  );
+
+  const deepNested = textEncoder.encode(
+    `{"jsonrpc":"2.0","id":1,"extra":${"[".repeat(2500)}0${"]".repeat(2500)},"method":"tools/call","params":{"name":"x","arguments":{"d":${"[".repeat(2500)}{"\\"a-b\\"":1}${"]".repeat(2500)}}}}`,
+  );
+  const deepResult = textDecoder.decode(McpGatewayHttp.normalizeAntigravityGatewayBody(deepNested));
+  assert.include(deepResult, '{"a-b":1}');
+  assert.notInclude(deepResult, '"\\"a-b\\""');
+
+  const prefix = textEncoder.encode(
+    '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"\\"a-b\\"":1,"bad":"',
+  );
+  const suffix = textEncoder.encode('"}}}');
+  const invalidUtf8 = new Uint8Array(prefix.length + 1 + suffix.length);
+  invalidUtf8.set(prefix, 0);
+  invalidUtf8[prefix.length] = 0xff;
+  invalidUtf8.set(suffix, prefix.length + 1);
+  assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(invalidUtf8), invalidUtf8);
+
+  const trailingComma = textEncoder.encode(
+    '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"\\"a-b\\"":1,}}}',
+  );
+  assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(trailingComma), trailingComma);
+
+  const trailingText = textEncoder.encode(
+    '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"\\"a-b\\"":1}}} trailing',
+  );
+  assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(trailingText), trailingText);
 
   const nonToolCall = encode({
     jsonrpc: "2.0",
