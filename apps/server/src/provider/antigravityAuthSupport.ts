@@ -64,11 +64,114 @@ const maxStdoutLineBytes = 16 * 1024 * 1024;
 const authPrefixBytes = new TextEncoder().encode(ANTIGRAVITY_AUTH_STDOUT_PREFIX);
 const decodeUrl = Schema.decodeUnknownEffect(Schema.URLFromString);
 const decodeBrowserHelperUrl = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.String));
-const ProfileSettingsJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
+const UnknownRecord = Schema.Record(Schema.String, Schema.Unknown);
+const ProfileSettingsJson = Schema.fromJsonString(UnknownRecord);
 const decodeStoredProfileSettings = Schema.decodeUnknownOption(ProfileSettingsJson);
 const decodeMachineProfileSettings = Schema.decodeUnknownEffect(ProfileSettingsJson);
 const encodeProfileSettings = Schema.encodeSync(ProfileSettingsJson);
-const machinePolicyFields = ["allowNonWorkspaceAccess", "permissions"] as const;
+const isPlainRecord = Schema.is(UnknownRecord);
+const isStringArray = Schema.is(Schema.Array(Schema.String));
+const machinePolicyManifestFile = ".t3-machine-policy.json";
+const maxMachinePolicyManifestBytes = 1024 * 1024;
+const permissionRuleBuckets = ["allow", "ask", "deny"] as const;
+const MachinePolicyManifestJson = Schema.fromJsonString(
+  Schema.Struct({
+    version: Schema.Literal(1),
+    permissions: Schema.optional(Schema.Unknown),
+    trustedWorkspaces: Schema.optional(Schema.Unknown),
+    globalPermissionGrants: Schema.optional(Schema.Unknown),
+  }),
+);
+const decodeMachinePolicyManifest = Schema.decodeUnknownOption(MachinePolicyManifestJson);
+const encodeMachinePolicyManifest = Schema.encodeSync(MachinePolicyManifestJson);
+type MachinePolicyManifest = typeof MachinePolicyManifestJson.Type;
+
+function assignOrDelete(target: Record<string, unknown>, key: string, value: unknown): void {
+  if (value === undefined) delete target[key];
+  else target[key] = value;
+}
+
+function mergeMirroredStringList(
+  stored: unknown,
+  prevMachine: unknown,
+  nextMachine: unknown,
+): unknown {
+  const nextVal = nextMachine === null ? undefined : nextMachine;
+  if (nextVal !== undefined && !isStringArray(nextVal)) return nextVal;
+  if (!isStringArray(prevMachine)) {
+    return nextVal === undefined ? undefined : [...new Set(nextVal)];
+  }
+  const prevSet = new Set(prevMachine);
+  const nextSet = new Set(nextVal ?? []);
+  const storedList = isStringArray(stored) ? stored : [];
+  const merged = [
+    ...new Set([
+      ...storedList.filter((entry) => !prevSet.has(entry) || nextSet.has(entry)),
+      ...nextSet,
+    ]),
+  ];
+  return merged.length === 0 && nextVal === undefined ? undefined : merged;
+}
+
+function mergeMirroredPermissionRules(
+  stored: unknown,
+  prevMachine: unknown,
+  nextMachine: unknown,
+): unknown {
+  const nextVal = nextMachine === null ? undefined : nextMachine;
+  if (nextVal !== undefined && !isPlainRecord(nextVal)) return nextVal;
+  if (!isPlainRecord(prevMachine)) return nextVal;
+  const storedRecord = isPlainRecord(stored) ? stored : {};
+  const nextRecord = nextVal ?? {};
+  const nextDenySet = new Set(isStringArray(nextRecord.deny) ? nextRecord.deny : []);
+  const result: Record<string, unknown> = {};
+  for (const bucket of permissionRuleBuckets) {
+    const nextBucket = nextRecord[bucket] === null ? undefined : nextRecord[bucket];
+    if (nextBucket !== undefined && !isStringArray(nextBucket)) {
+      result[bucket] = nextBucket;
+      continue;
+    }
+    const prevBucketSet = new Set(isStringArray(prevMachine[bucket]) ? prevMachine[bucket] : []);
+    const nextBucketSet = new Set(nextBucket ?? []);
+    const storedBucket = isStringArray(storedRecord[bucket]) ? storedRecord[bucket] : [];
+    const merged = [
+      ...new Set([
+        ...storedBucket.filter((entry) => !prevBucketSet.has(entry) || nextBucketSet.has(entry)),
+        ...nextBucketSet,
+      ]),
+    ];
+    const filtered =
+      bucket !== "deny" && nextDenySet.size > 0
+        ? merged.filter((rule) => !nextDenySet.has(rule) || nextBucketSet.has(rule))
+        : merged;
+    if (filtered.length > 0) result[bucket] = filtered;
+  }
+  const extraKeys = new Set([...Object.keys(storedRecord), ...Object.keys(nextRecord)]);
+  for (const key of extraKeys) {
+    if (key === "allow" || key === "ask" || key === "deny") continue;
+    if (key in nextRecord) result[key] = nextRecord[key];
+    else if (!(key in prevMachine)) result[key] = storedRecord[key];
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+function normalizedManifestBaseline(
+  permissions: unknown,
+  trustedWorkspaces: unknown,
+  globalGrants: { readonly synced: boolean; readonly value: unknown },
+  prevManifest: MachinePolicyManifest | undefined,
+): MachinePolicyManifest {
+  return {
+    version: 1,
+    permissions: isPlainRecord(permissions) ? permissions : {},
+    trustedWorkspaces: isStringArray(trustedWorkspaces) ? trustedWorkspaces : [],
+    ...(globalGrants.synced
+      ? { globalPermissionGrants: isPlainRecord(globalGrants.value) ? globalGrants.value : {} }
+      : prevManifest?.globalPermissionGrants === undefined
+        ? {}
+        : { globalPermissionGrants: prevManifest.globalPermissionGrants }),
+  };
+}
 // T3 controls sandboxing and approvals via ACP modes; mirroring CLI mode flags traps full-access threads in the sandbox.
 const modeControlledMachineFields = ["enableTerminalSandbox", "toolPermission"] as const;
 const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
@@ -169,6 +272,7 @@ function antigravityProfileSettings(
   auth: AntigravityAuthConfig,
   stored: string | undefined,
   machine: Readonly<Record<string, unknown>> | undefined,
+  prevMachinePolicy: MachinePolicyManifest | undefined,
 ): string {
   const settings: Record<string, unknown> = {
     ...Option.getOrElse(decodeStoredProfileSettings(stored), () => ({})),
@@ -179,10 +283,25 @@ function antigravityProfileSettings(
     delete settings[field];
   }
   if (machine !== undefined) {
-    for (const field of machinePolicyFields) {
-      if (field in machine) settings[field] = machine[field];
-      else delete settings[field];
-    }
+    assignOrDelete(settings, "allowNonWorkspaceAccess", machine.allowNonWorkspaceAccess);
+    assignOrDelete(
+      settings,
+      "permissions",
+      mergeMirroredPermissionRules(
+        settings.permissions,
+        prevMachinePolicy?.permissions,
+        machine.permissions,
+      ),
+    );
+    assignOrDelete(
+      settings,
+      "trustedWorkspaces",
+      mergeMirroredStringList(
+        settings.trustedWorkspaces,
+        prevMachinePolicy?.trustedWorkspaces,
+        machine.trustedWorkspaces,
+      ),
+    );
   }
   const gcp = {
     ...(auth.gcpProject ? { project: auth.gcpProject } : {}),
@@ -619,7 +738,6 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
   }
 });
 
-const UnknownRecord = Schema.Record(Schema.String, Schema.Unknown);
 const ProfileConfigJson = Schema.fromJsonString(
   Schema.StructWithRest(
     Schema.Struct({
@@ -633,49 +751,68 @@ const decodeProfileConfig = Schema.decodeUnknownEffect(ProfileConfigJson);
 const encodeProfileConfig = Schema.encodeSync(ProfileConfigJson);
 /** agy acp reads permission grants from `<gemini-dir>/config/config.json`, so the profile copies the user's. */
 const syncAntigravityProfilePermissions = Effect.fn("syncAntigravityProfilePermissions")(
-  function* (input: { readonly profileConfigPath: string; readonly userConfigPath: string }) {
+  function* (input: {
+    readonly profileConfigPath: string;
+    readonly userConfigPath: string;
+    readonly prevGlobalGrants: unknown;
+  }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     if (
       (yield* isSymlink(fs, path.dirname(input.profileConfigPath))) ||
       (yield* isSymlink(fs, input.profileConfigPath))
     ) {
-      return;
+      return { synced: false, globalPermissionGrants: input.prevGlobalGrants };
     }
-    const grants = yield* readAntigravityBoundedFile(input.userConfigPath).pipe(
+    const grantsResult = yield* readAntigravityBoundedFile(input.userConfigPath).pipe(
       Effect.flatMap((raw) =>
         raw === undefined || raw.trim().length === 0
-          ? Effect.undefined
+          ? Effect.succeedSome<unknown>(undefined)
           : decodeProfileConfig(raw).pipe(
-              Effect.map((config) => config.userSettings?.globalPermissionGrants ?? undefined),
+              Effect.map((config) =>
+                Option.some<unknown>(config.userSettings?.globalPermissionGrants ?? undefined),
+              ),
             ),
       ),
       Effect.catch((error) =>
         Effect.logWarning(
-          "Antigravity user config.json could not be read. Ignoring its global permissions.",
+          "Antigravity user config.json could not be read. Preserving profile permissions.",
           {
             configPath: input.userConfigPath,
             error,
           },
-        ).pipe(Effect.as(undefined)),
+        ).pipe(Effect.as(Option.none<unknown>())),
       ),
     );
+    if (Option.isNone(grantsResult)) {
+      return { synced: false, globalPermissionGrants: input.prevGlobalGrants };
+    }
+    const grants = grantsResult.value;
     const raw = yield* readAntigravityBoundedFile(input.profileConfigPath);
     const { userSettings, ...rest } = yield* decodeProfileConfig(
       raw === undefined || raw.trim().length === 0 ? "{}" : raw,
     );
-    if (NodeUtil.isDeepStrictEqual(userSettings?.globalPermissionGrants, grants)) return;
-    const { globalPermissionGrants: _previousGrants, ...keptUserSettings } = userSettings ?? {};
-    const nextUserSettings =
-      grants === undefined
-        ? keptUserSettings
-        : { ...keptUserSettings, globalPermissionGrants: grants };
-    const nextConfig =
-      Object.keys(nextUserSettings).length > 0 ? { ...rest, userSettings: nextUserSettings } : rest;
-    yield* writeFileStringAtomically({
-      filePath: input.profileConfigPath,
-      contents: `${encodeProfileConfig(nextConfig)}\n`,
-    });
+    const mergedGrants = mergeMirroredPermissionRules(
+      userSettings?.globalPermissionGrants,
+      input.prevGlobalGrants,
+      grants,
+    );
+    if (!NodeUtil.isDeepStrictEqual(userSettings?.globalPermissionGrants, mergedGrants)) {
+      const { globalPermissionGrants: _previousGrants, ...keptUserSettings } = userSettings ?? {};
+      const nextUserSettings =
+        mergedGrants === undefined
+          ? keptUserSettings
+          : { ...keptUserSettings, globalPermissionGrants: mergedGrants };
+      const nextConfig =
+        Object.keys(nextUserSettings).length > 0
+          ? { ...rest, userSettings: nextUserSettings }
+          : rest;
+      yield* writeFileStringAtomically({
+        filePath: input.profileConfigPath,
+        contents: `${encodeProfileConfig(nextConfig)}\n`,
+      });
+    }
+    return { synced: true, globalPermissionGrants: grants };
   },
   (effect, input) =>
     effect.pipe(
@@ -683,7 +820,7 @@ const syncAntigravityProfilePermissions = Effect.fn("syncAntigravityProfilePermi
         Effect.logWarning("Antigravity permission grants are not carried into the profile.", {
           configPath: input.profileConfigPath,
           error,
-        }),
+        }).pipe(Effect.as({ synced: false, globalPermissionGrants: input.prevGlobalGrants })),
       ),
     ),
 );
@@ -882,6 +1019,54 @@ const copyAntigravityUserConfigFiles = Effect.fn("copyAntigravityUserConfigFiles
   },
 );
 
+const inspectMachinePolicyManifest = (manifestPath: string) =>
+  Effect.tryPromise({
+    try: () => NodeFSP.lstat(manifestPath),
+    catch: (error): "absent" | "skip" =>
+      typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT"
+        ? "absent"
+        : "skip",
+  }).pipe(
+    Effect.map((info) =>
+      info.isFile() && !info.isSymbolicLink() && info.size <= maxMachinePolicyManifestBytes
+        ? ("regular" as const)
+        : ("skip" as const),
+    ),
+    Effect.catch(Effect.succeed),
+  );
+
+const readMachinePolicyManifest = Effect.fnUntraced(function* (manifestPath: string) {
+  const state = yield* inspectMachinePolicyManifest(manifestPath);
+  if (state === "skip") return { skipWrite: true, raw: undefined, manifest: undefined };
+  if (state === "absent") return { skipWrite: false, raw: undefined, manifest: undefined };
+  const raw = yield* Effect.tryPromise({
+    try: () => NodeFSP.readFile(manifestPath, "utf8"),
+    catch: (cause) =>
+      authSupportError("Antigravity machine policy record could not be read.", cause),
+  }).pipe(Effect.orElseSucceed(() => undefined));
+  return {
+    skipWrite: false,
+    raw,
+    manifest:
+      raw === undefined ? undefined : Option.getOrUndefined(decodeMachinePolicyManifest(raw)),
+  };
+});
+
+const writeMachinePolicyManifest = Effect.fnUntraced(function* (input: {
+  readonly manifestPath: string;
+  readonly prevRaw: string | undefined;
+  readonly nextManifest: MachinePolicyManifest;
+}) {
+  const nextContents = `${encodeMachinePolicyManifest(input.nextManifest)}\n`;
+  if (nextContents === input.prevRaw) return;
+  if ((yield* inspectMachinePolicyManifest(input.manifestPath)) === "skip") return;
+  yield* writeFileStringAtomically({ filePath: input.manifestPath, contents: nextContents }).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("Antigravity machine policy record could not be written.", { error }),
+    ),
+  );
+});
+
 export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(function* (input: {
   readonly profileDirectory: string;
   readonly baseEnv?: NodeJS.ProcessEnv;
@@ -1011,19 +1196,27 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   }
   const reuseMachineProfile =
     input.reuseMachineProfile === true && auth.authMethod === "oauth-personal";
-  yield* Effect.gen(function* () {
+  const policyManifestPath = path.join(geminiHome, machinePolicyManifestFile);
+  const { manifestState, mirroredMachine } = yield* Effect.gen(function* () {
     const settingsPath = path.join(acpDirectory, "settings.json");
-    const stored = yield* fs
+    const machineProfile = path.join(userHome, ".gemini", "antigravity-cli");
+    const readStoredSettings = fs
       .readFileString(settingsPath)
       .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined));
-    const machineProfile = path.join(userHome, ".gemini", "antigravity-cli");
-    const machine = reuseMachineProfile
-      ? yield* fs.readFileString(path.join(machineProfile, "settings.json")).pipe(
+    const readMachineSettings = reuseMachineProfile
+      ? fs.readFileString(path.join(machineProfile, "settings.json")).pipe(
           Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("{}")),
           Effect.map((raw) => (raw.trim().length === 0 ? "{}" : raw)),
           Effect.flatMap(decodeMachineProfileSettings),
         )
-      : undefined;
+      : Effect.undefined;
+    const readManifest = reuseMachineProfile
+      ? readMachinePolicyManifest(policyManifestPath)
+      : Effect.succeed({ skipWrite: true, raw: undefined, manifest: undefined });
+    const [loadedManifest, stored, machine] = yield* Effect.all(
+      [readManifest, readStoredSettings, readMachineSettings],
+      { concurrency: "unbounded" },
+    );
     if (reuseMachineProfile && stored === undefined) {
       const token = yield* fs
         .readFileString(path.join(machineProfile, ANTIGRAVITY_SIGN_IN_FILE))
@@ -1034,8 +1227,9 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     }
     yield* writeFileStringAtomically({
       filePath: settingsPath,
-      contents: antigravityProfileSettings(auth, stored, machine),
+      contents: antigravityProfileSettings(auth, stored, machine, loadedManifest.manifest),
     });
+    return { manifestState: loadedManifest, mirroredMachine: machine };
   }).pipe(
     Effect.mapError(() =>
       authSupportError("The Antigravity profile settings could not be prepared."),
@@ -1060,10 +1254,23 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   }
   yield* linkAntigravityUserPlugins({ profileDirectory: geminiHome, userHome, platform });
   if (reuseMachineProfile) {
-    yield* syncAntigravityProfilePermissions({
+    const syncedPermissions = yield* syncAntigravityProfilePermissions({
       profileConfigPath: path.join(geminiHome, "config", "config.json"),
       userConfigPath: path.join(userHome, ".gemini", "config", "config.json"),
+      prevGlobalGrants: manifestState.manifest?.globalPermissionGrants,
     });
+    if (!manifestState.skipWrite) {
+      yield* writeMachinePolicyManifest({
+        manifestPath: policyManifestPath,
+        prevRaw: manifestState.raw,
+        nextManifest: normalizedManifestBaseline(
+          mirroredMachine?.permissions,
+          mirroredMachine?.trustedWorkspaces,
+          { synced: syncedPermissions.synced, value: syncedPermissions.globalPermissionGrants },
+          manifestState.manifest,
+        ),
+      });
+    }
   }
   return profile;
 });
