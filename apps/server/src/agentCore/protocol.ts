@@ -54,7 +54,6 @@ export type AgentCoreEvent =
       readonly installed: boolean;
       readonly connected: boolean;
       readonly plan: string | null;
-      /** Never known for Antigravity, like its usage: reading them needs the person's consent. */
       readonly email: string | null;
       /** The plan's limits in the provider's own words. Empty until the provider reports them. */
       readonly usage: ReadonlyArray<{

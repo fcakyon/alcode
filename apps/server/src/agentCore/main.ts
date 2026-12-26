@@ -141,17 +141,26 @@ const program = Effect.fn("AgentCore.program")(function* (
     return yield* Effect.fromNullishOr(instance);
   });
 
-  const status = Effect.fn("AgentCore.status")(function* (
-    provider: CoreProvider,
-    instance: ProviderInstance,
-  ) {
-    let snapshot = yield* instance.snapshot.refresh;
-    if (snapshot.installed && snapshot.auth.status === "unknown" && instance.refreshModels) {
-      // Antigravity reports its sign-in and models only in a session, and this opens one.
-      yield* Effect.ignore(instance.refreshModels());
+  const check = Effect.fn("AgentCore.check")(function* (instance: ProviderInstance) {
+    const snapshot = yield* instance.snapshot.refresh;
+    if (!snapshot.installed || snapshot.auth.status !== "unknown" || !instance.refreshModels) {
+      return snapshot;
+    }
+    // Antigravity reports its sign-in and models only in a session, and this opens one.
+    yield* Effect.ignore(instance.refreshModels());
+    return yield* instance.snapshot.getSnapshot;
+  });
+
+  const status = Effect.fn("AgentCore.status")(function* (provider: CoreProvider) {
+    const instance = yield* instanceOf(provider);
+    let snapshot = yield* check(instance);
+    if (provider === "antigravity" && instance.snapshot.refreshUsage) {
+      // The others report their usage with the check itself.
+      yield* Effect.ignore(instance.snapshot.refreshUsage());
       snapshot = yield* instance.snapshot.getSnapshot;
     }
-    return {
+    emit({
+      event: "status",
       provider,
       installed: snapshot.installed,
       connected: snapshot.auth.status === "authenticated",
@@ -165,12 +174,12 @@ const program = Effect.fn("AgentCore.program")(function* (
         name,
         isDefault: isDefault === true,
       })),
-    };
+    });
   });
 
   const connect = Effect.fn("AgentCore.connect")(function* (provider: CoreProvider) {
     const instance = yield* instanceOf(provider);
-    let current = yield* status(provider, instance);
+    let current = yield* check(instance);
     if (!current.installed) {
       const cli = PROVIDERS[provider].id;
       emit({ event: "connection", provider, phase: "installing" });
@@ -186,9 +195,9 @@ const program = Effect.fn("AgentCore.program")(function* (
           new Error(Option.getOrUndefined(finished)?.message ?? "Installation stopped."),
         );
       }
-      current = yield* status(provider, instance);
+      current = yield* check(instance);
     }
-    if (!current.connected) {
+    if (current.auth.status !== "authenticated") {
       const auth = yield* Effect.fromNullishOr(instance.auth);
       // The browser is on this machine, so the page can answer the CLI. Antigravity's still shows a code.
       const { flowId } = yield* auth.start(OWNER, undefined, undefined, undefined, "server");
@@ -210,8 +219,8 @@ const program = Effect.fn("AgentCore.program")(function* (
         ),
         Stream.runLast,
       );
-      current = yield* status(provider, instance);
-      if (!current.connected) {
+      current = yield* check(instance);
+      if (current.auth.status !== "authenticated") {
         return yield* Effect.die(
           new Error(Option.getOrUndefined(finished)?.message ?? "Sign-in did not finish."),
         );
@@ -454,11 +463,8 @@ const program = Effect.fn("AgentCore.program")(function* (
 
   const handle = Effect.fn("AgentCore.handle")(function* (request: AgentCoreRequest) {
     switch (request.method) {
-      case "status": {
-        const { provider } = request;
-        const current = yield* status(provider, yield* instanceOf(provider));
-        return emit({ event: "status", ...current });
-      }
+      case "status":
+        return yield* status(request.provider);
       case "connect": {
         const { provider } = request;
         return yield* connect(provider).pipe(
@@ -578,6 +584,9 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
           driver: driver.driverKind,
           enabled: true,
           environment: driver === AntigravityDriver ? [antigravityPath] : [],
+          // Adding a plan to the host is the user's consent, and Antigravity reads its email and
+          // usage only with it.
+          ...(driver === AntigravityDriver ? { usageAccess: "allowed" as const } : {}),
         },
       ]),
     ),
