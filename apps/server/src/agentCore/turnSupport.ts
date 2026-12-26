@@ -49,7 +49,7 @@ const KNOWN_EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(
   Object.values(DEFAULT_EFFORT_OPTION_ID),
 );
 
-export function findEffortDescriptor(
+function findEffortDescriptor(
   model: ServerProviderModel,
 ): SelectProviderOptionDescriptor | undefined {
   const descriptors = model.capabilities?.optionDescriptors;
@@ -61,7 +61,7 @@ export function findEffortDescriptor(
   );
 }
 
-export function extractModelEfforts(model: ServerProviderModel): {
+function extractModelEfforts(model: ServerProviderModel): {
   readonly efforts?: ReadonlyArray<string>;
   readonly defaultEffort?: string | null;
 } {

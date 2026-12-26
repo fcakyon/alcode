@@ -332,7 +332,7 @@ it.effect("validates cwd whenever provided and enforces runtimeMode approval rul
       { cwd: repoDir, runtimeMode: "full-access" },
       chatDir,
     );
-    assert.equal(workspacePolicy.cwd, repoDir);
+    assert.equal(workspacePolicy.cwd, path.resolve(repoDir));
     assert.equal(workspacePolicy.runtimeMode, "full-access");
 
     // Missing directory and regular file are always rejected.
