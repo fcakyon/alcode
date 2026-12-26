@@ -22,7 +22,10 @@ import {
   relayLiveActivities,
   relayMobileDevices,
 } from "../persistence/schema.ts";
-import { MAX_AGENT_ACTIVITY_ROW_TTL_MS } from "./agentActivityPayloads.ts";
+import {
+  LIVE_ACTIVITY_LIFETIME_MS,
+  MAX_AGENT_ACTIVITY_ROW_TTL_MS,
+} from "./agentActivityPayloads.ts";
 
 export class LiveActivityRegistrationPersistenceError extends Schema.TaggedError<LiveActivityRegistrationPersistenceError>()(
   "LiveActivityRegistrationPersistenceError",
@@ -76,7 +79,12 @@ export class LiveActivityIdleTargetListPersistenceError extends Schema.TaggedErr
 export class LiveActivityDeliveryMarkPersistenceError extends Schema.TaggedError<LiveActivityDeliveryMarkPersistenceError>()(
   "LiveActivityDeliveryMarkPersistenceError",
   {
-    operation: Schema.Literals(["mark-delivery", "invalidate-delivery-token"]),
+    operation: Schema.Literals([
+      "release-start",
+      "claim-start",
+      "mark-delivery",
+      "invalidate-delivery-token",
+    ]),
     userId: Schema.String,
     deviceId: Schema.String,
     kind: Schema.NullOr(RelayDeliveryKindSchema),
@@ -170,6 +178,16 @@ export class LiveActivities extends Context.Service<
       ReadonlyArray<{ readonly user_id: string; readonly device_id: string }>,
       LiveActivityIdleTargetListPersistenceError
     >;
+    readonly releaseStart: (input: {
+      readonly userId: string;
+      readonly deviceId: string;
+      readonly claimedAt: string;
+    }) => Effect.Effect<void, LiveActivityDeliveryMarkPersistenceError>;
+    readonly claimStart: (input: {
+      readonly userId: string;
+      readonly deviceId: string;
+      readonly now: DateTime.DateTime;
+    }) => Effect.Effect<boolean, LiveActivityDeliveryMarkPersistenceError>;
     readonly markDelivery: (input: {
       readonly userId: string;
       readonly deviceId: string;
@@ -180,7 +198,8 @@ export class LiveActivities extends Context.Service<
     readonly invalidateDeliveryToken: (input: {
       readonly userId: string;
       readonly deviceId: string;
-      readonly kind: Exclude<RelayDeliveryKind, "live_activity_start">;
+      readonly kind: RelayDeliveryKind;
+      readonly token: string;
       readonly invalidatedAt: string;
     }) => Effect.Effect<void, LiveActivityDeliveryMarkPersistenceError>;
     readonly clearExpiredAggregates: Effect.Effect<
@@ -445,6 +464,77 @@ const make = Effect.gen(function* () {
       },
     ),
 
+    // Concurrent publishes share a single start until iOS registers its update token or the card expires.
+    claimStart: Effect.fn("relay.live_activities.claim_start")(function* ({
+      userId,
+      deviceId,
+      now,
+    }) {
+      const at = DateTime.formatIso(now);
+      const cutoff = DateTime.formatIso(
+        DateTime.subtract(now, { milliseconds: LIVE_ACTIVITY_LIFETIME_MS }),
+      );
+      const rows = yield* db
+        .insert(relayLiveActivities)
+        .values({
+          userId,
+          deviceId,
+          remoteStartQueuedAt: at,
+          createdAt: at,
+          updatedAt: at,
+        })
+        .onConflictDoUpdate({
+          target: [relayLiveActivities.userId, relayLiveActivities.deviceId],
+          set: { remoteStartQueuedAt: at, updatedAt: at },
+          setWhere: sql`${relayLiveActivities.activityPushToken} is null and (
+            ${relayLiveActivities.remoteStartQueuedAt} is null or ${relayLiveActivities.remoteStartQueuedAt} < ${cutoff}
+          )`,
+        })
+        .returning({ deviceId: relayLiveActivities.deviceId })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new LiveActivityDeliveryMarkPersistenceError({
+                operation: "claim-start",
+                userId,
+                deviceId,
+                kind: "live_activity_start",
+                cause,
+              }),
+          ),
+        );
+      return rows.length > 0;
+    }),
+
+    releaseStart: Effect.fn("relay.live_activities.release_start")(function* ({
+      userId,
+      deviceId,
+      claimedAt,
+    }) {
+      yield* db
+        .update(relayLiveActivities)
+        .set({ remoteStartQueuedAt: null })
+        .where(
+          and(
+            eq(relayLiveActivities.userId, userId),
+            eq(relayLiveActivities.deviceId, deviceId),
+            eq(relayLiveActivities.remoteStartQueuedAt, claimedAt),
+          ),
+        )
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new LiveActivityDeliveryMarkPersistenceError({
+                operation: "release-start",
+                userId,
+                deviceId,
+                kind: "live_activity_start",
+                cause,
+              }),
+          ),
+        );
+    }),
+
     markDelivery: Effect.fn("relay.live_activities.mark_delivery")(function* (input) {
       yield* Effect.annotateCurrentSpan({
         "relay.mobile.device_id": input.deviceId,
@@ -514,17 +604,19 @@ const make = Effect.gen(function* () {
           "relay.delivery.kind": input.kind,
         });
         yield* Effect.gen(function* () {
-          if (input.kind === "push_notification") {
+          if (input.kind === "push_notification" || input.kind === "live_activity_start") {
+            const column = input.kind === "live_activity_start" ? "pushToStartToken" : "pushToken";
             yield* db
               .update(relayMobileDevices)
               .set({
-                pushToken: null,
+                [column]: null,
                 updatedAt: input.invalidatedAt,
               })
               .where(
                 and(
                   eq(relayMobileDevices.userId, input.userId),
                   eq(relayMobileDevices.deviceId, input.deviceId),
+                  eq(relayMobileDevices[column], input.token),
                 ),
               );
             return;
@@ -543,6 +635,7 @@ const make = Effect.gen(function* () {
               and(
                 eq(relayLiveActivities.userId, input.userId),
                 eq(relayLiveActivities.deviceId, input.deviceId),
+                eq(relayLiveActivities.activityPushToken, input.token),
               ),
             );
         }).pipe(

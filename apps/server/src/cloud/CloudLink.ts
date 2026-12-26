@@ -1662,7 +1662,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
           const client = yield* makeRelayEnvironmentClient(connection).pipe(
             Effect.provideService(HttpClient.HttpClient, httpClient),
           );
-          return yield* client.server
+          const result = yield* client.server
             .updateLiveActivityPreference({
               params: { environmentId },
               payload: { cloudUserId: bytesToString(cloudUserId.value), liveActivitiesEnabled },
@@ -1672,6 +1672,16 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
               Effect.timeout("10 seconds"),
               Effect.catch(internalError("update-live-activity-preference")),
             );
+          // Live Activities need the host to publish. `ok` means the relay holds this link.
+          if (liveActivitiesEnabled && result.ok) {
+            yield* secrets
+              .create(PUBLISH_AGENT_ACTIVITY_SECRET, stringToBytes("true"))
+              .pipe(
+                Effect.catchIf(ServerSecretStore.isSecretAlreadyExistsError, () => Effect.void),
+              );
+            yield* requestAwarenessCatchUp();
+          }
+          return result;
         }),
       );
     },

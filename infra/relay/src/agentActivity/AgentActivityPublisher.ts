@@ -94,11 +94,13 @@ const make = Effect.gen(function* () {
     readonly nowMs: number;
   }) {
     const { targets } = input;
-    // Only iOS targets with a running Live Activity read the aggregate, and few users have one,
-    // so skip the per-user activity query otherwise.
     const liveActivityAggregate =
       input.deliveryUser.liveActivitiesEnabled &&
-      targets.some((target) => target.platform !== "android" && target.activity_push_token)
+      targets.some(
+        (target) =>
+          target.platform !== "android" &&
+          (target.activity_push_token || target.push_to_start_token),
+      )
         ? makeAggregateState({
             activeStates: yield* rows.listForUser({ userId: input.deliveryUser.userId }),
             terminalState: input.state && isTerminalPhase(input.state) ? input.state : null,

@@ -421,6 +421,14 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     T3LiveActivityManager.shared.pushToken(for: activityId)
   }
 
+  func getLiveActivityPushToStartToken() throws -> String? {
+    T3LiveActivityManager.shared.pushToStartToken()
+  }
+
+  func setLiveActivityPushToStartTokenListener(listener: (any Callback<(), Void>)?) throws {
+    T3LiveActivityManager.shared.setPushToStartTokenListener(listener)
+  }
+
   func setLiveActivityPushTokenListener(
     listener: (any Callback<(String, String), Void>)?
   ) throws {

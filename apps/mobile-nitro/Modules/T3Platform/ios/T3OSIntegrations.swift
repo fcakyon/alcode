@@ -180,6 +180,8 @@ final class T3LiveActivityManager: @unchecked Sendable {
   private let lock = NSLock()
   private var pushTokenListener: (any Callback<(String, String), Void>)?
   private var observerTasks: [String: Task<Void, Never>] = [:]
+  private var startToken: String?
+  private var startTokenListener: (any Callback<(), Void>)?
 
   func areLiveActivitiesEnabled() -> Bool {
     #if canImport(ActivityKit)
@@ -192,6 +194,47 @@ final class T3LiveActivityManager: @unchecked Sendable {
 
   func setPushTokenListener(_ listener: (any Callback<(String, String), Void>)?) {
     lock.withLock { pushTokenListener = listener }
+  }
+
+  /// Call at launch: a push-to-start wake hands the new activity and its tokens only to observers
+  /// that are already running.
+  func observe() {
+    #if canImport(ActivityKit)
+    if #available(iOS 16.2, *) {
+      Task {
+        for activity in Activity<LiveActivityAttributes>.activities { await adopt(activity) }
+        for await activity in Activity<LiveActivityAttributes>.activityUpdates {
+          await adopt(activity)
+        }
+      }
+    }
+    if #available(iOS 17.2, *) {
+      Task {
+        for await tokenData in Activity<LiveActivityAttributes>.pushToStartTokenUpdates {
+          let token = Self.hex(tokenData)
+          let listener = lock.withLock {
+            startToken = token
+            return startTokenListener
+          }
+          listener?.callAndForget()
+        }
+      }
+    }
+    #endif
+  }
+
+  func pushToStartToken() -> String? {
+    #if canImport(ActivityKit)
+    if #available(iOS 17.2, *) {
+      return lock.withLock { startToken }
+        ?? Activity<LiveActivityAttributes>.pushToStartToken.map(Self.hex)
+    }
+    #endif
+    return nil
+  }
+
+  func setPushToStartTokenListener(_ listener: (any Callback<(), Void>)?) {
+    lock.withLock { startTokenListener = listener }
   }
 
   func dismissEnded() {
@@ -208,10 +251,7 @@ final class T3LiveActivityManager: @unchecked Sendable {
   func activeIds() -> [String] {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
-      let activities = Activity<LiveActivityAttributes>.activities.filter {
-        $0.content.state.name == Self.activityName
-          && ($0.activityState == .active || $0.activityState == .stale)
-      }
+      let activities = Activity<LiveActivityAttributes>.activities.filter(Self.isShowing)
       for activity in activities {
         observePushTokens(for: activity)
       }
@@ -289,6 +329,24 @@ final class T3LiveActivityManager: @unchecked Sendable {
   }
 
   #if canImport(ActivityKit)
+  @available(iOS 16.2, *)
+  private static func isShowing(_ activity: Activity<LiveActivityAttributes>) -> Bool {
+    activity.content.state.name == activityName
+      && (activity.activityState == .active || activity.activityState == .stale)
+  }
+
+  /// The relay updates one card per device, so a new card replaces any other.
+  @available(iOS 16.2, *)
+  private func adopt(_ activity: Activity<LiveActivityAttributes>) async {
+    guard Self.isShowing(activity) else { return }
+    for other in Activity<LiveActivityAttributes>.activities
+    where other.id != activity.id && Self.isShowing(other) {
+      cancelObserver(for: other.id)
+      await other.end(nil, dismissalPolicy: .immediate)
+    }
+    observePushTokens(for: activity)
+  }
+
   @available(iOS 16.2, *)
   private func observePushTokens(for activity: Activity<LiveActivityAttributes>) {
     let activityId = activity.id

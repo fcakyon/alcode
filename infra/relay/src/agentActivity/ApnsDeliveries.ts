@@ -22,6 +22,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import {
+  isWorkingActivity,
+  LIVE_ACTIVITY_LIFETIME_MS,
   isExpiredAgentActivityState,
   notificationForActivity,
   sanitizeAgentActivityAggregateState,
@@ -63,14 +65,9 @@ const PERMANENT_APNS_TOKEN_REASONS = new Set([
   "Unregistered",
 ]);
 
-type LiveActivityDeliveryKind = Extract<
-  RelayDeliveryKind,
-  "live_activity_update" | "live_activity_end"
->;
-
 type ChosenLiveActivityDelivery =
   | {
-      readonly kind: "live_activity_update";
+      readonly kind: "live_activity_start" | "live_activity_update";
       readonly token: string;
       readonly aggregate: RelayAgentActivityAggregateState;
       readonly alert: ApnsLiveActivityAlert | null;
@@ -227,6 +224,23 @@ function chooseLiveActivityDelivery(input: {
       : null;
   }
   if (!input.target.activity_push_token) {
+    if (
+      input.target.push_to_start_token &&
+      preferences?.liveActivitiesEnabled &&
+      !input.replay &&
+      (!input.state || isWorkingActivity(input.state)) &&
+      (!input.target.remote_start_queued_at ||
+        input.nowMs - Date.parse(input.target.remote_start_queued_at) >
+          LIVE_ACTIVITY_LIFETIME_MS) &&
+      input.aggregate?.activities.some(isWorkingActivity)
+    ) {
+      return {
+        kind: "live_activity_start",
+        token: input.target.push_to_start_token,
+        aggregate: input.aggregate,
+        alert: null,
+      };
+    }
     return null;
   }
   if (input.aggregate === null) {
@@ -309,15 +323,6 @@ function chooseDelivery(input: {
         notification,
       }
     : null;
-}
-
-function deliveryEvent(kind: LiveActivityDeliveryKind): Apns.ApnsLiveActivityEvent {
-  switch (kind) {
-    case "live_activity_update":
-      return "update";
-    case "live_activity_end":
-      return "end";
-  }
 }
 
 function isPermanentApnsTokenFailure(result: Apns.ApnsDeliveryResult): boolean {
@@ -424,9 +429,14 @@ function credentialsForTarget(
 
 function expectedCurrentToken(input: {
   readonly target: LiveActivities.TargetRow;
-  readonly kind: Exclude<RelayDeliveryKind, "live_activity_start">;
+  readonly kind: RelayDeliveryKind;
 }): string | null {
   switch (input.kind) {
+    case "live_activity_start":
+      return !input.target.activity_push_token &&
+        parsePreferences(input.target.preferences_json)?.liveActivitiesEnabled
+        ? input.target.push_to_start_token
+        : null;
     case "live_activity_update":
     case "live_activity_end":
       return input.target.activity_push_token;
@@ -443,7 +453,7 @@ interface SendLiveActivityDeliveryInputBase {
 
 export type SendLiveActivityDeliveryInput =
   | (SendLiveActivityDeliveryInputBase & {
-      readonly kind: "live_activity_update";
+      readonly kind: "live_activity_start" | "live_activity_update";
       readonly aggregate: RelayAgentActivityAggregateState;
       readonly alert?: ApnsLiveActivityAlert | null;
     })
@@ -465,13 +475,14 @@ function makeLiveActivityDeliveryRequest(
     nowIso: DateTime.formatIso(now),
   };
   switch (input.kind) {
+    case "live_activity_start":
     case "live_activity_update":
       return {
         epochSeconds,
         iso: base.nowIso,
         request: apns.makeLiveActivityRequest({
           ...base,
-          event: deliveryEvent(input.kind),
+          event: input.kind === "live_activity_start" ? "start" : "update",
           state: input.aggregate,
           alert: input.alert ?? null,
         }),
@@ -627,7 +638,7 @@ const make = Effect.gen(function* () {
 
   const currentSignedJobTarget = Effect.fnUntraced(function* (input: {
     readonly target: LiveActivityDeliveryTarget;
-    readonly kind: Exclude<RelayDeliveryKind, "live_activity_start">;
+    readonly kind: RelayDeliveryKind;
     readonly token: string;
   }) {
     return yield* liveActivities.listTargets({ userId: input.target.user_id }).pipe(
@@ -762,6 +773,20 @@ const make = Effect.gen(function* () {
       });
       return staleJobResult({ deviceId: input.target.device_id, kind: input.kind });
     }
+    if (
+      input.kind === "live_activity_start" &&
+      !(yield* liveActivities.claimStart({
+        userId: currentTarget.user_id,
+        deviceId: currentTarget.device_id,
+        now,
+      }))
+    ) {
+      yield* attempts.completeSourceJob({
+        sourceJobId: input.sourceJobId,
+        apnsReason: "Live Activity already armed.",
+      });
+      return staleJobResult({ deviceId: currentTarget.device_id, kind: input.kind });
+    }
     const { epochSeconds, iso, request } = makeLiveActivityDeliveryRequest(
       apns,
       { ...input, aggregate, alert } as SendLiveActivityDeliveryInput,
@@ -780,7 +805,15 @@ const make = Effect.gen(function* () {
           ApnsHttpRequestError: recoverTransportError,
         }),
       );
-    if (result.ok) {
+    // Registration can beat the APNs response. Only undo our own failed claim.
+    if (!result.ok && input.kind === "live_activity_start") {
+      yield* liveActivities.releaseStart({
+        userId: currentTarget.user_id,
+        deviceId: currentTarget.device_id,
+        claimedAt: iso,
+      });
+    }
+    if (result.ok && input.kind !== "live_activity_start") {
       yield* liveActivities.markDelivery({
         userId: input.target.user_id,
         deviceId: input.target.device_id,
@@ -793,6 +826,7 @@ const make = Effect.gen(function* () {
         userId: input.target.user_id,
         deviceId: input.target.device_id,
         kind: input.kind,
+        token: input.token,
         invalidatedAt: iso,
       });
     }
@@ -934,6 +968,7 @@ const make = Effect.gen(function* () {
         userId: input.target.user_id,
         deviceId: input.target.device_id,
         kind: "push_notification",
+        token: input.token,
         invalidatedAt: DateTime.formatIso(now),
       });
     }
@@ -976,6 +1011,7 @@ const make = Effect.gen(function* () {
     });
     return yield* Effect.suspend(() => {
       switch (payload.kind) {
+        case "live_activity_start":
         case "live_activity_update":
           if (payload.aggregate === null) {
             return Effect.fail(
