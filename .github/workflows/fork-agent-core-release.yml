@@ -27,17 +27,32 @@ jobs:
     timeout-minutes: 30
     env:
       AGENT_CORE_TARGET: ${{ matrix.target }}
-      AGENT_CORE_BIN: apps/server/dist-exe/agent-core/agent-core-${{ matrix.target }}
+      AGENT_CORE_BIN: apps/server/dist-exe/agent-core/${{ matrix.exe }}
+      ARCHIVE_EXT: ${{ matrix.archive_ext }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: darwin-arm64
             runner: macos-15
+            exe: agent-core-darwin-arm64
+            archive_ext: tar.gz
           - target: linux-x64
             runner: ubuntu-latest
+            exe: agent-core-linux-x64
+            archive_ext: tar.gz
           - target: linux-arm64
             runner: ubuntu-24.04-arm
+            exe: agent-core-linux-arm64
+            archive_ext: tar.gz
+          - target: win-x64
+            runner: windows-2025
+            exe: agent-core-win-x64.exe
+            archive_ext: zip
+          - target: win-arm64
+            runner: windows-11-arm
+            exe: agent-core-win-arm64.exe
+            archive_ext: zip
     steps:
       - name: Resolve version
         id: version
@@ -71,6 +86,8 @@ jobs:
 
       - name: Build AgentCore
         working-directory: apps/server/src/agentCore
+        # Git Bash puts its GNU tar first, which reads C:\... as a remote host.
+        shell: pwsh
         run: vp pack
 
       # GNU strip moves the Linux SEA payload out of its ELF note segment.
@@ -80,65 +97,153 @@ jobs:
           strip -x "$AGENT_CORE_BIN"
           codesign --force --sign - "$AGENT_CORE_BIN"
 
+      - name: Setup Rust
+        if: startsWith(matrix.target, 'win-')
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+
+      - name: Build the Antigravity browser helper
+        if: startsWith(matrix.target, 'win-')
+        run: >-
+          rustc -C opt-level=s -C strip=symbols -C target-feature=+crt-static
+          --crate-name node --out-dir apps/server/dist-exe/agent-core/antigravity-node
+          apps/server/src/agentCore/antigravity-node-win.rs
+
       - name: Package executable
-        id: package
+        if: ${{ !startsWith(matrix.target, 'win-') }}
         env:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           directory=$(dirname "$AGENT_CORE_BIN")
-          archive="$RUNNER_TEMP/agent-core-$VERSION-$AGENT_CORE_TARGET.tar.gz"
+          archive="$RUNNER_TEMP/agent-core-$VERSION-$AGENT_CORE_TARGET.$ARCHIVE_EXT"
           mv "$AGENT_CORE_BIN" "$directory/agent-core"
           chmod 0755 "$directory/agent-core"
           TZ=UTC touch -t 200001010000 "$directory/agent-core"
           COPYFILE_DISABLE=1 tar --format ustar -czf "$archive" -C "$directory" agent-core
           wc -c "$directory/agent-core" "$archive"
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      # Fixed entry dates and order keep the zip deterministic, and both Windows images have this.
+      - name: Package Windows executable
+        if: startsWith(matrix.target, 'win-')
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          Add-Type -AssemblyName System.IO.Compression
+          $executable = (Get-Item $env:AGENT_CORE_BIN).FullName
+          $archive = Join-Path $env:RUNNER_TEMP "agent-core-$env:VERSION-$env:AGENT_CORE_TARGET.$env:ARCHIVE_EXT"
+          $root = Split-Path $executable
+          $files = [ordered]@{
+            'agent-core.exe' = $executable
+            'antigravity-node/node.exe' = Join-Path $root 'antigravity-node/node.exe'
+          }
+          foreach ($file in Get-ChildItem (Join-Path $root 'node_modules') -Recurse -File | Sort-Object FullName) {
+            $files[$file.FullName.Substring($root.Length + 1).Replace('\', '/')] = $file.FullName
+          }
+          $zip = [System.IO.Compression.ZipArchive]::new([System.IO.File]::Create($archive), 'Create')
+          foreach ($name in $files.Keys) {
+            $entry = $zip.CreateEntry($name, 'Optimal')
+            $entry.LastWriteTime = [DateTimeOffset]'2000-01-01T00:00:00Z'
+            $source = [System.IO.File]::OpenRead($files[$name])
+            $target = $entry.Open()
+            $source.CopyTo($target)
+            $target.Dispose()
+            $source.Dispose()
+          }
+          $zip.Dispose()
+          Get-Item (@($files.Values) + $archive) | Select-Object Name, Length
+          "ARCHIVE=$archive" >> $env:GITHUB_ENV
 
       - name: Smoke test packaged executable
-        env:
-          ARCHIVE: ${{ steps.package.outputs.archive }}
         run: |
-          scratch=$(mktemp -d)
-          trap 'rm -rf "$scratch"' EXIT
-          mkdir "$scratch/state"
-          tar -xzf "$ARCHIVE" -C "$scratch"
-          node --input-type=module - "$scratch/agent-core" "$scratch/state" <<'NODE'
+          node --input-type=module <<'NODE'
           import assert from 'node:assert/strict'
-          import { spawn } from 'node:child_process'
+          import { execFileSync, spawn, spawnSync } from 'node:child_process'
           import { once } from 'node:events'
+          import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+          import { tmpdir } from 'node:os'
+          import { join } from 'node:path'
           import { createInterface } from 'node:readline'
 
-          const [bin, state] = process.argv.slice(2)
-          const child = spawn(bin, [state], {
-            env: { HOME: state, PATH: '', TMPDIR: state },
-            stdio: ['pipe', 'pipe', 'inherit'],
-            signal: AbortSignal.timeout(30_000),
-            killSignal: 'SIGKILL',
-          })
-          let ready = false
-          let status = false
+          const windows = process.platform === 'win32'
+          const scratch = mkdtempSync(join(tmpdir(), 'agent-core smoke-'))
+          const unpacked = join(scratch, 'unpacked')
+          const state = join(scratch, 'state')
+          mkdirSync(unpacked)
+          mkdirSync(state)
 
           try {
-            const output = createInterface({ input: child.stdout })
-            const read = async () => {
-              for await (const line of output) {
-                const message = JSON.parse(line)
-                if (message.event === 'error') throw new Error(message.message)
-                if (message.event === 'ready' && !ready) {
-                  ready = true
-                  child.stdin.write('{"method":"status","provider":"claude"}\n')
-                } else if (ready && message.event === 'status' && message.provider === 'claude' && !status) {
-                  status = true
-                  child.stdin.end()
-                }
+            if (windows) {
+              execFileSync('pwsh', ['-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath $env:UNPACKED"], {
+                env: { ...process.env, UNPACKED: unpacked },
+                stdio: 'inherit',
+              })
+              // The call and the checks of apps/server/src/provider/antigravityAuthSupport.ts.
+              const helper = join(unpacked, 'antigravity-node', 'node.exe')
+              const source = 'process.stderr.on("error",()=>process.exit(0)).write("__T3_ANTIGRAVITY_AUTH_URL__"+JSON.stringify(process.argv[1])+"\\n",()=>process.exit(0))'
+              for (const url of ['https://example.invalid/t3-antigravity-browser-preflight', 'a"b\\c\nd']) {
+                const result = spawnSync(helper, ['-e', source, '--', url], { encoding: 'utf8', timeout: 30_000 })
+                assert.equal(result.status, 0, `Helper failed: ${result.error ?? result.stderr}`)
+                assert.equal(result.stdout, '')
+                assert.equal(result.stderr, `__T3_ANTIGRAVITY_AUTH_URL__${JSON.stringify(url)}\n`)
               }
+              assert.equal(spawnSync(helper, ['--version'], { timeout: 30_000 }).status, 127)
+            } else {
+              execFileSync('tar', ['-xzf', process.env.ARCHIVE, '-C', unpacked])
             }
-            const [[code, signal]] = await Promise.all([once(child, 'close'), read()])
-            assert.equal(code, 0, `Expected clean exit after stdin EOF (signal: ${signal})`)
-            assert.ok(ready && status, 'Expected ready followed by Claude status')
-            console.log('AgentCore emitted ready and Claude status, then exited 0 after EOF')
+
+            // No CLI or Node installed on the runner can stand in: Windows keeps only System32.
+            const env = windows
+              ? {
+                  SystemRoot: process.env.SystemRoot,
+                  Path: join(process.env.SystemRoot, 'System32'),
+                  USERPROFILE: state,
+                  HOME: state,
+                  TEMP: state,
+                  TMP: state,
+                  LOCALAPPDATA: state,
+                  APPDATA: state,
+                }
+              : { HOME: state, PATH: '', TMPDIR: state }
+            const child = spawn(join(unpacked, windows ? 'agent-core.exe' : 'agent-core'), [state], {
+              env,
+              stdio: ['pipe', 'pipe', 'inherit'],
+              signal: AbortSignal.timeout(30_000),
+              killSignal: 'SIGKILL',
+            })
+            const closed = once(child, 'close')
+            const pending = new Set(['claude', 'chatgpt', 'antigravity'])
+            const read = async () => {
+              let ready = false
+              for await (const line of createInterface({ input: child.stdout })) {
+                const message = JSON.parse(line)
+                if (!ready) {
+                  assert.equal(message.event, 'ready', line)
+                  ready = true
+                  for (const provider of pending) {
+                    child.stdin.write(JSON.stringify({ method: 'status', provider }) + (windows ? '\r\n' : '\n'))
+                  }
+                  continue
+                }
+                assert.equal(message.event, 'status', line)
+                assert.ok(pending.delete(message.provider), line)
+                if (pending.size === 0) child.stdin.end()
+              }
+              assert.ok(ready, 'AgentCore exited before ready')
+              assert.equal(pending.size, 0, `Missing status for ${[...pending].join(', ')}`)
+            }
+            try {
+              const [[code, signal]] = await Promise.all([closed, read()])
+              assert.equal(code, 0, `Expected clean exit after stdin EOF (signal: ${signal})`)
+              console.log('AgentCore emitted ready and all three statuses, then exited 0 after EOF')
+            } finally {
+              child.kill('SIGKILL')
+              await closed.catch(() => {})
+            }
           } finally {
-            child.kill('SIGKILL')
+            rmSync(scratch, { recursive: true, force: true })
           }
           NODE
 
@@ -146,7 +251,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-core-${{ matrix.target }}
-          path: ${{ steps.package.outputs.archive }}
+          path: ${{ env.ARCHIVE }}
           if-no-files-found: error
           overwrite: true
           retention-days: 7
@@ -175,7 +280,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           version=${RELEASE_TAG#agent-core-v}
-          archives=(agent-core-"$version"-{darwin-arm64,linux-arm64,linux-x64}.tar.gz)
+          archives=(
+            agent-core-"$version"-{darwin-arm64,linux-arm64,linux-x64}.tar.gz
+            agent-core-"$version"-{win-arm64,win-x64}.zip
+          )
           repository="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           download="$repository/releases/download/$RELEASE_TAG"
           for archive in "${archives[@]}"; do

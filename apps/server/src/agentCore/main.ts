@@ -578,13 +578,17 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
     Effect.gen(function* () {
       const shimDirectory = yield* ChatOnly.prepareAntigravityNode(baseDir);
       const env = yield* HostProcess.Environment;
+      // Windows spells it `Path`, and only `process.env` itself reads names without regard to case.
+      const currentPath = (yield* HostProcess.isWindows)
+        ? Object.entries(env).findLast(([key]) => key.toUpperCase() === "PATH")?.[1]
+        : env.PATH;
       const antigravityEnvironment =
         shimDirectory === undefined
           ? []
           : [
               {
                 name: "PATH",
-                value: [env.PATH, shimDirectory].filter(Boolean).join(NodePath.delimiter),
+                value: [currentPath, shimDirectory].filter(Boolean).join(NodePath.delimiter),
                 sensitive: false,
               },
             ];

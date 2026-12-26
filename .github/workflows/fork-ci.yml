@@ -137,11 +137,22 @@ jobs:
         working-directory: apps/server
         run: vp test run src/agentCore
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+
       - name: Build AgentCore for Windows x64
         working-directory: apps/server/src/agentCore
         env:
           AGENT_CORE_TARGET: win-x64
         run: vp pack
+
+      - name: Build the Antigravity browser helper
+        run: >-
+          rustc -C opt-level=s -C strip=symbols -C target-feature=+crt-static
+          --crate-name node --out-dir apps/server/dist-exe/agent-core/antigravity-node
+          apps/server/src/agentCore/antigravity-node-win.rs
 
       - name: Smoke-test AgentCore
         shell: bash
@@ -150,15 +161,42 @@ jobs:
         run: |
           node --input-type=module <<'EOF'
           import assert from "node:assert/strict";
-          import { spawn } from "node:child_process";
+          import { spawn, spawnSync } from "node:child_process";
           import { once } from "node:events";
-          import { mkdtempSync, rmSync } from "node:fs";
+          import { cpSync, mkdtempSync, rmSync } from "node:fs";
           import { tmpdir } from "node:os";
-          import { join, resolve } from "node:path";
+          import { basename, dirname, join, resolve } from "node:path";
           import { createInterface } from "node:readline";
 
+          // Run a copy outside the checkout, so no module of the repository can stand in.
+          const install = mkdtempSync(join(tmpdir(), "agent-core install-"));
+          cpSync(dirname(resolve(process.env.AGENT_CORE_EXE)), install, { recursive: true });
+          const exe = join(install, basename(process.env.AGENT_CORE_EXE));
+
+          // The call and the checks of apps/server/src/provider/antigravityAuthSupport.ts.
+          const helper = join(dirname(exe), "antigravity-node", "node.exe");
+          const source = 'process.stderr.on("error",()=>process.exit(0)).write("__T3_ANTIGRAVITY_AUTH_URL__"+JSON.stringify(process.argv[1])+"\\n",()=>process.exit(0))';
+          for (const url of ["https://example.invalid/t3-antigravity-browser-preflight", 'a"b\\c\nd']) {
+            const result = spawnSync(helper, ["-e", source, "--", url], { encoding: "utf8", timeout: 30_000 });
+            assert.equal(result.status, 0, `Helper failed: ${result.error ?? result.stderr}`);
+            assert.equal(result.stdout, "");
+            assert.equal(result.stderr, `__T3_ANTIGRAVITY_AUTH_URL__${JSON.stringify(url)}\n`);
+          }
+          assert.equal(spawnSync(helper, ["--version"], { timeout: 30_000 }).status, 127);
+
+          // Only System32 on PATH, so nothing installed on the runner can stand in.
           const state = mkdtempSync(join(tmpdir(), "agent-core smoke-"));
-          const core = spawn(resolve(process.env.AGENT_CORE_EXE), [state], {
+          const core = spawn(exe, [state], {
+            env: {
+              SystemRoot: process.env.SystemRoot,
+              Path: join(process.env.SystemRoot, "System32"),
+              USERPROFILE: state,
+              HOME: state,
+              TEMP: state,
+              TMP: state,
+              LOCALAPPDATA: state,
+              APPDATA: state,
+            },
             stdio: ["pipe", "pipe", "inherit"],
             timeout: 30_000,
           });
@@ -167,7 +205,7 @@ jobs:
             console.error(error);
             process.exitCode = 1;
           });
-          const pending = new Set(["claude", "antigravity"]);
+          const pending = new Set(["claude", "chatgpt", "antigravity"]);
           const readEvents = async () => {
             const lines = createInterface({ input: core.stdout, crlfDelay: Infinity })[Symbol.asyncIterator]();
             const first = await lines.next();
@@ -192,6 +230,7 @@ jobs:
             core.kill();
             await closed.catch(() => {});
             rmSync(state, { recursive: true, force: true });
+            rmSync(install, { recursive: true, force: true });
           }
           EOF
 
