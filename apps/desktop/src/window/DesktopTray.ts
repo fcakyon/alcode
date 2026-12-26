@@ -72,9 +72,6 @@ export const make = Effect.gen(function* () {
   let tray: Electron.Tray | null = null;
   let currentSnapshot: DesktopMenuBarStatusSnapshot = EMPTY_DESKTOP_MENU_BAR_STATUS;
   let darkPopoverTheme = isMac ? yield* electronTheme.shouldUseDarkColors : true;
-  let darkOsMenuBar = isMac
-    ? Electron.systemPreferences.getUserDefault("AppleInterfaceStyle", "string") === "Dark"
-    : true;
   let lastTitle: string | null = null;
   let lastToolTip: string | null = null;
   let lastIcon: Electron.NativeImage | null = null;
@@ -133,17 +130,6 @@ export const make = Effect.gen(function* () {
       })
     : null;
 
-  const syncMacTrayIcon = Effect.sync(() => {
-    if (tray === null || tray.isDestroyed()) return;
-    const icon = getMacMenuBarIcon(resolveMacMenuBarIconState(currentSnapshot), darkOsMenuBar);
-    if (icon !== lastIcon) {
-      tray.setImage(icon);
-      lastIcon = icon;
-    }
-  }).pipe(
-    Effect.catchCause((cause) => logWarning("failed to update the menu bar icon", { cause })),
-  );
-
   const renderTrayMeta = () => {
     if (tray === null || tray.isDestroyed()) return;
     const summaryParts = formatCountSummary(currentSnapshot, m);
@@ -159,6 +145,12 @@ export const make = Effect.gen(function* () {
         lastTitle = title;
       }
       popover?.refresh();
+      const icon = getMacMenuBarIcon(resolveMacMenuBarIconState(currentSnapshot));
+      if (icon !== lastIcon) {
+        tray.setImage(icon);
+        lastIcon = icon;
+      }
+
       return;
     }
     const template = buildTrayMenuTemplate(
@@ -178,7 +170,6 @@ export const make = Effect.gen(function* () {
   };
 
   const renderTray = Effect.sync(renderTrayMeta).pipe(
-    Effect.andThen(isMac ? syncMacTrayIcon : Effect.void),
     Effect.catchCause((cause) => logWarning("failed to update the tray status", { cause })),
   );
 
@@ -202,18 +193,7 @@ export const make = Effect.gen(function* () {
     }
   });
 
-  let osAppearanceSubscriptionId: number | null = null;
   if (isMac) {
-    osAppearanceSubscriptionId = Electron.systemPreferences.subscribeNotification(
-      "AppleInterfaceThemeChangedNotification",
-      () => {
-        const nextDark =
-          Electron.systemPreferences.getUserDefault("AppleInterfaceStyle", "string") === "Dark";
-        if (nextDark === darkOsMenuBar) return;
-        darkOsMenuBar = nextDark;
-        void runPromise(syncMacTrayIcon);
-      },
-    );
     yield* electronTheme.onUpdated(() => {
       void runPromise(
         electronTheme.shouldUseDarkColors.pipe(
@@ -246,13 +226,10 @@ export const make = Effect.gen(function* () {
   });
 
   yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      unsubscribeLocaleChange();
-      if (osAppearanceSubscriptionId !== null) {
-        Electron.systemPreferences.unsubscribeNotification(osAppearanceSubscriptionId);
-        osAppearanceSubscriptionId = null;
-      }
-    }).pipe(Effect.andThen(Ref.set(state.closeToTray, false)), Effect.andThen(destroyTray)),
+    Effect.sync(unsubscribeLocaleChange).pipe(
+      Effect.andThen(Ref.set(state.closeToTray, false)),
+      Effect.andThen(destroyTray),
+    ),
   );
 
   const isEnabled = (settings: TrayToggleSettings) =>
@@ -263,7 +240,7 @@ export const make = Effect.gen(function* () {
     if (tray !== null) return;
     let created: Electron.Tray;
     if (isMac) {
-      const idleImage = getMacMenuBarIcon("idle", darkOsMenuBar);
+      const idleImage = getMacMenuBarIcon("idle");
       lastIcon = idleImage;
       created = yield* Effect.sync(() => new Electron.Tray(idleImage, MAC_MENU_BAR_TRAY_GUID));
     } else {
