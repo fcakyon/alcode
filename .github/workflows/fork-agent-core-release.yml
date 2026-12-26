@@ -134,9 +134,13 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression
           $executable = (Get-Item $env:AGENT_CORE_BIN).FullName
           $archive = Join-Path $env:RUNNER_TEMP "agent-core-$env:VERSION-$env:AGENT_CORE_TARGET.$env:ARCHIVE_EXT"
+          $root = Split-Path $executable
           $files = [ordered]@{
             'agent-core.exe' = $executable
-            'antigravity-node/node.exe' = Join-Path (Split-Path $executable) 'antigravity-node/node.exe'
+            'antigravity-node/node.exe' = Join-Path $root 'antigravity-node/node.exe'
+          }
+          foreach ($file in Get-ChildItem (Join-Path $root 'node_modules') -Recurse -File | Sort-Object FullName) {
+            $files[$file.FullName.Substring($root.Length + 1).Replace('\', '/')] = $file.FullName
           }
           $zip = [System.IO.Compression.ZipArchive]::new([System.IO.File]::Create($archive), 'Create')
           foreach ($name in $files.Keys) {

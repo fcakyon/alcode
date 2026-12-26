@@ -163,12 +163,15 @@ jobs:
           import assert from "node:assert/strict";
           import { spawn, spawnSync } from "node:child_process";
           import { once } from "node:events";
-          import { mkdtempSync, rmSync } from "node:fs";
+          import { cpSync, mkdtempSync, rmSync } from "node:fs";
           import { tmpdir } from "node:os";
           import { dirname, join, resolve } from "node:path";
           import { createInterface } from "node:readline";
 
-          const exe = resolve(process.env.AGENT_CORE_EXE);
+          // Run a copy outside the checkout, so no module of the repository can stand in.
+          const install = mkdtempSync(join(tmpdir(), "agent-core install-"));
+          cpSync(dirname(resolve(process.env.AGENT_CORE_EXE)), install, { recursive: true });
+          const exe = join(install, "agent-core-win-x64.exe");
 
           // The call and the checks of apps/server/src/provider/antigravityAuthSupport.ts.
           const helper = join(dirname(exe), "antigravity-node", "node.exe");
@@ -227,6 +230,7 @@ jobs:
             core.kill();
             await closed.catch(() => {});
             rmSync(state, { recursive: true, force: true });
+            rmSync(install, { recursive: true, force: true });
           }
           EOF
 
