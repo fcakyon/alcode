@@ -1395,6 +1395,19 @@ it("normalizes Antigravity literal-quoted non-identifier keys only for tools/cal
   );
   assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(trailingText), trailingText);
 
+  const bomBody = textEncoder.encode(
+    '\uFEFF{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"\\"a-b\\"":1}}}',
+  );
+  assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(bomBody), bomBody);
+
+  const duplicateMethod = textEncoder.encode(
+    '{"jsonrpc":"2.0","id":1,"method":"resources/read","method":"tools/call","params":{"name":"x","arguments":{"\\"a-b\\"":1}}}',
+  );
+  assert.strictEqual(
+    McpGatewayHttp.normalizeAntigravityGatewayBody(duplicateMethod),
+    duplicateMethod,
+  );
+
   const nonToolCall = encode({
     jsonrpc: "2.0",
     id: 2,
@@ -1412,7 +1425,7 @@ it("normalizes Antigravity literal-quoted non-identifier keys only for tools/cal
   assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(cleanToolCall), cleanToolCall);
 });
 
-it.effect(
+it.live(
   "unwraps Antigravity quoted keys in HTTP gateway for default and custom Antigravity instances only",
   () =>
     Effect.gen(function* () {

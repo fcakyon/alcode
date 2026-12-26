@@ -78,7 +78,7 @@ const readBounded = (request: HttpServerRequest.HttpServerRequest) =>
 const IDENTIFIER_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const textDecoder = new TextDecoder();
-const fatalTextDecoder = new TextDecoder("utf-8", { fatal: true });
+const fatalTextDecoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const textEncoder = new TextEncoder();
 
 type KeyEdit = { readonly start: number; readonly end: number; readonly replacement: string };
@@ -90,6 +90,9 @@ type MessageFrame = {
   expect: Expect;
   currentKey?: string;
   methodIsToolsCall: boolean;
+  seenMethod: boolean;
+  seenParams: boolean;
+  ambiguous: boolean;
   readonly argsEdits: Array<KeyEdit>;
 };
 type ParamsFrame = {
@@ -97,6 +100,7 @@ type ParamsFrame = {
   readonly role: "params";
   expect: Expect;
   currentKey?: string;
+  seenArguments: boolean;
   readonly msgFrame: MessageFrame;
 };
 type ArgsObjectFrame = {
@@ -123,10 +127,12 @@ type ArrayFrame =
 type StackFrame = MessageFrame | ParamsFrame | ArgsObjectFrame | OtherObjectFrame | ArrayFrame;
 
 const hasEscapedQuoteBytes = (body: Uint8Array): boolean => {
-  let pos = 0;
+  let pos = 1;
   while (true) {
     const slash = body.indexOf(0x5c, pos);
     if (slash < 0 || slash + 1 >= body.length) return false;
+    pos = slash + 2;
+    if (body[slash - 1] !== 0x22) continue;
     const next = body[slash + 1];
     if (next === 0x22) return true;
     if (
@@ -139,7 +145,6 @@ const hasEscapedQuoteBytes = (body: Uint8Array): boolean => {
     ) {
       return true;
     }
-    pos = slash + 1;
   }
 };
 
@@ -260,7 +265,9 @@ export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array =>
         ? undefined
         : parent.role === "args"
           ? parent.msgFrame
-          : parent.role === "params" && parent.currentKey === "arguments"
+          : parent.role === "params" &&
+              parent.currentKey === "arguments" &&
+              !parent.msgFrame.ambiguous
             ? parent.msgFrame
             : undefined;
     if (ch === 0x7b) {
@@ -270,12 +277,21 @@ export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array =>
           role: "message",
           expect: "entry_or_end",
           methodIsToolsCall: false,
+          seenMethod: false,
+          seenParams: false,
+          ambiguous: false,
           argsEdits: [],
         });
         return;
       }
-      if (parent.role === "message" && parent.currentKey === "params") {
-        stack.push({ kind: "object", role: "params", expect: "entry_or_end", msgFrame: parent });
+      if (parent.role === "message" && parent.currentKey === "params" && !parent.ambiguous) {
+        stack.push({
+          kind: "object",
+          role: "params",
+          expect: "entry_or_end",
+          seenArguments: false,
+          msgFrame: parent,
+        });
         return;
       }
       if (argsMsgFrame !== undefined) {
@@ -336,7 +352,12 @@ export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array =>
           }
         }
       }
-    } else if (frame.role === "message" && frame.methodIsToolsCall && frame.argsEdits.length > 0) {
+    } else if (
+      frame.role === "message" &&
+      !frame.ambiguous &&
+      frame.methodIsToolsCall &&
+      frame.argsEdits.length > 0
+    ) {
       for (const edit of frame.argsEdits) {
         if (edit.start < lastEditStart) needsSort = true;
         else lastEditStart = edit.start;
@@ -397,6 +418,26 @@ export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array =>
               top.candidates.push({ start: pos, end, target });
             }
           } else {
+            if (top.role === "message") {
+              if (!top.ambiguous) {
+                if (decodedKey === "method") {
+                  if (top.seenMethod) {
+                    top.ambiguous = true;
+                    top.argsEdits.length = 0;
+                  } else top.seenMethod = true;
+                } else if (decodedKey === "params") {
+                  if (top.seenParams) {
+                    top.ambiguous = true;
+                    top.argsEdits.length = 0;
+                  } else top.seenParams = true;
+                }
+              }
+            } else if (decodedKey === "arguments" && !top.msgFrame.ambiguous) {
+              if (top.seenArguments) {
+                top.msgFrame.ambiguous = true;
+                top.msgFrame.argsEdits.length = 0;
+              } else top.seenArguments = true;
+            }
             top.currentKey = decodedKey;
           }
         }
@@ -410,13 +451,6 @@ export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array =>
         top.expect = "value";
         continue;
       }
-    }
-
-    if (top.role === "message") {
-      if (top.currentKey === "method") top.methodIsToolsCall = false;
-      else if (top.currentKey === "params") top.argsEdits.length = 0;
-    } else if (top.role === "params" && top.currentKey === "arguments") {
-      top.msgFrame.argsEdits.length = 0;
     }
 
     if (ch === 0x7b || ch === 0x5b) {
