@@ -2,6 +2,11 @@ import {
   isGitLabApprovalWithdrawal,
   type ActivityFilter,
 } from "@t3tools/client-runtime/pull-request-activity-filter";
+import {
+  commitFullMessage,
+  commitMessageBody,
+  formatCommitMetadata,
+} from "@t3tools/client-runtime/pull-request-commit";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
   PullRequestComment,
@@ -21,16 +26,18 @@ import { useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { pullRequests } from "../../state/forge.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { fileIconName, Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { ReactionPills } from "../forge/ReactionPills.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { RelativeTimeText } from "../../ui/RelativeTimeText.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { copyText } from "../../ui/uikit.ts";
 import { PullRequestBody, PullRequestBodyToggle } from "./PullRequestBody.tsx";
 import { pullRequestTarget, type PullRequestParams } from "./pullRequestDiff.ts";
 import type { PullRequestPermissions } from "./pullRequestPermissions.ts";
-import { Avatar } from "./PullRequestUI.tsx";
+import { Avatar, DiffStats } from "./PullRequestUI.tsx";
 
 const normalizedReviewState = (state: string | null) => state?.toUpperCase().replaceAll("-", "_");
 
@@ -80,7 +87,43 @@ const DISCUSSION_ROW_LAYOUT = {
   alignItems: "center" as const,
   gap: 8,
 };
-const COMMIT_ROW_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const, gap: 8 };
+const COMMIT_ROW_LAYOUT = {
+  flexDirection: "row" as const,
+  alignItems: "flex-start" as const,
+  gap: 8,
+};
+const COMMIT_HEADER_COL_LAYOUT = { flex: 1, gap: 4 } as const;
+const COMMIT_TITLE_ROW_LAYOUT = {
+  flexDirection: "row" as const,
+  alignItems: "flex-start" as const,
+  gap: 6,
+};
+const COMMIT_CHEVRON_LAYOUT = { paddingTop: 4 } as const;
+const COMMIT_META_ROW_LAYOUT = {
+  flexDirection: "row" as const,
+  flexWrap: "wrap" as const,
+  alignItems: "center" as const,
+  gap: 5,
+};
+const COMMIT_BODY_BADGE_LAYOUT = {
+  paddingLeft: 4,
+  paddingRight: 4,
+  paddingTop: 1,
+  paddingBottom: 1,
+};
+const COMMIT_CARD_LAYOUT = { padding: 12, gap: 10 } as const;
+const COMMIT_ACTIONS_LAYOUT = {
+  flexDirection: "row" as const,
+  flexWrap: "wrap" as const,
+  alignItems: "center" as const,
+  gap: 12,
+};
+const COMMIT_ACTION_BUTTON_LAYOUT = {
+  flexDirection: "row" as const,
+  alignItems: "center" as const,
+  gap: 4,
+  minHeight: 30,
+};
 const FOOTER_LAYOUT = {
   flexDirection: "row" as const,
   flexWrap: "wrap" as const,
@@ -104,6 +147,7 @@ type TimelineThemeStyles = {
     readonly borderColor: string;
   };
   readonly card: { readonly background: string; readonly cornerRadius: number };
+  readonly commitBodyBadge: { readonly background: string; readonly cornerRadius: number };
 };
 
 const timelineStyleCache = new WeakMap<Theme, TimelineThemeStyles>();
@@ -118,6 +162,7 @@ function timelineStyles(theme: Theme): TimelineThemeStyles {
         borderColor: theme.separator,
       },
       card: { background: theme.groupedCard, cornerRadius: 16 },
+      commitBodyBadge: { background: theme.subtle, cornerRadius: 4 },
     };
     timelineStyleCache.set(theme, cached);
   }
@@ -428,26 +473,128 @@ export const TimelineDiscussionRow = memo(function TimelineDiscussionRow(props: 
 
 export const TimelineCommitRow = memo(function TimelineCommitRow(props: {
   readonly commit: PullRequestCommit;
+  readonly expanded: boolean;
+  readonly onToggleExpanded: () => void;
 }) {
   const theme = useTheme();
-  const { commit } = props;
+  const m = useMessages();
+  const { monoFont } = useAppearanceTypography();
+  const styles = timelineStyles(theme);
+  const { commit, expanded } = props;
+  const headline = commit.messageHeadline.trimEnd() || m(msg("Untitled commit"));
+  const body = commitMessageBody(commit);
+  const hasCommittedDate = !Number.isNaN(Date.parse(commit.committedDate));
+  const metadata = expanded ? formatCommitMetadata(commit, m) : "";
+  const hasStats = commit.additions !== undefined && commit.deletions !== undefined;
   return (
     <TimelineEvent icon="smallcircle.filled.circle">
-      <View layout={COMMIT_ROW_LAYOUT}>
+      <Pressable onPress={props.onToggleExpanded} layout={COMMIT_ROW_LAYOUT}>
         <Avatar actor={commit.authors?.[0] ?? null} size={22} />
-        <Text
-          fontSize={14}
-          color={theme.foreground}
-          numberOfLines={1}
-          iosRenderer="core-text"
-          layout={FLEX_1}
-        >
-          {commit.messageHeadline}
-        </Text>
-        <Text fontSize={11} color={theme.secondary}>
-          {commit.oid.slice(0, 7)}
-        </Text>
-      </View>
+        <View layout={COMMIT_HEADER_COL_LAYOUT}>
+          <View layout={COMMIT_TITLE_ROW_LAYOUT}>
+            {expanded ? (
+              <Text
+                fontSize={14}
+                fontWeight="medium"
+                color={theme.foreground}
+                numberOfLines={0}
+                layout={FLEX_1}
+              >
+                {headline}
+              </Text>
+            ) : (
+              <Text
+                fontSize={14}
+                color={theme.foreground}
+                numberOfLines={1}
+                iosRenderer="core-text"
+                layout={FLEX_1}
+              >
+                {headline}
+              </Text>
+            )}
+            <View layout={COMMIT_CHEVRON_LAYOUT}>
+              <Icon
+                name={expanded ? "chevron.up" : "chevron.down"}
+                size={11}
+                color={theme.iconMuted}
+              />
+            </View>
+          </View>
+          <View layout={COMMIT_META_ROW_LAYOUT}>
+            <Text
+              fontSize={11}
+              color={theme.secondary}
+              {...(monoFont === undefined ? {} : { font: monoFont })}
+            >
+              {commit.oid.slice(0, 7)}
+            </Text>
+            {hasCommittedDate ? (
+              <>
+                <Text fontSize={11} color={theme.tertiary}>
+                  {"·"}
+                </Text>
+                <RelativeTimeText
+                  timestamp={commit.committedDate}
+                  format="label"
+                  fontSize={11}
+                  color={theme.tertiary}
+                />
+              </>
+            ) : null}
+            {body !== null && !expanded ? (
+              <View layout={COMMIT_BODY_BADGE_LAYOUT} style={styles.commitBodyBadge}>
+                <Text fontSize={10} color={theme.secondary}>
+                  {"···"}
+                </Text>
+              </View>
+            ) : null}
+            {hasStats ? (
+              <>
+                <Text fontSize={11} color={theme.tertiary}>
+                  {"·"}
+                </Text>
+                <DiffStats
+                  additions={commit.additions!}
+                  deletions={commit.deletions!}
+                  fontSize={11}
+                />
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+      {expanded ? (
+        <View layout={COMMIT_CARD_LAYOUT} style={styles.card}>
+          {body !== null ? (
+            <Text fontSize={13} color={theme.foreground} numberOfLines={0}>
+              {body}
+            </Text>
+          ) : null}
+          {metadata !== "" ? (
+            <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+              {metadata}
+            </Text>
+          ) : null}
+          <View layout={COMMIT_ACTIONS_LAYOUT}>
+            <Pressable onPress={() => copyText(commit.oid)} layout={COMMIT_ACTION_BUTTON_LAYOUT}>
+              <Icon name="doc.on.doc" size={13} color={theme.iconMuted} />
+              <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+                {m(msg("Copy SHA"))}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => copyText(commitFullMessage(commit, body))}
+              layout={COMMIT_ACTION_BUTTON_LAYOUT}
+            >
+              <Icon name="doc.text" size={13} color={theme.iconMuted} />
+              <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+                {m(msg("Copy message"))}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </TimelineEvent>
   );
 });

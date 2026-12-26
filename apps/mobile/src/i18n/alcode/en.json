@@ -1,4 +1,6 @@
 {
+  "7c6198fdd5ff505a": "Untitled commit",
+  "b0a60b8d96c6feba": "Copy SHA",
   "37c6a3942269bdd0": "Thread key",
   "48a173ea2efad2c6": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread.",
   "3d66f1248f10fb50": [
@@ -22,5 +24,9 @@
   "3f87caf2fe3d47b7": [["remaining"], " of ", ["granted"]],
   "09f5a8ebd4e3e7a3": "Reach your servers from anywhere and get notified when agents need you.",
   "a78c745bd3f85c75": "Check that your browser shows this code",
+  "9d619cf177475d3e": ["Commit ", ["sha"], ", ", ["headline"]],
+  "3e2fbf04a39d714d": "Copy SHA",
+  "820dead5d5d033ac": "Copy message",
+  "7321239f9f7b70e3": "View changes",
   "4fa6d82ca0fe0bc3": "Reuses an open thread with the same key instead of starting a new one. Settled or archived threads start a new thread."
 }

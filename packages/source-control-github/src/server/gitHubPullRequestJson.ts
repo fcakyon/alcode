@@ -1,4 +1,7 @@
-import { trimOptionalString as trimmed } from "@t3tools/source-control-core/server/pullRequestUtils";
+import {
+  normalizeCommitMessageBody,
+  trimOptionalString as trimmed,
+} from "@t3tools/source-control-core/server/pullRequestUtils";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
@@ -1515,12 +1518,16 @@ export function toPullRequestActivityPage(
     ...(pr.commits === undefined
       ? {}
       : {
-          commits: nodesOf(pr.commits).map(({ commit }) => ({
-            oid: commit.oid,
-            messageHeadline: commit.messageHeadline,
-            committedDate: commit.committedDate,
-            authors: nodesOf(commit.authors).flatMap((author) => toCommitActor(author) ?? []),
-          })),
+          commits: nodesOf(pr.commits).map(({ commit }) => {
+            const messageBody = normalizeCommitMessageBody(commit.messageBody);
+            return {
+              oid: commit.oid,
+              messageHeadline: commit.messageHeadline,
+              ...(messageBody === undefined ? {} : { messageBody }),
+              committedDate: commit.committedDate,
+              authors: nodesOf(commit.authors).flatMap((author) => toCommitActor(author) ?? []),
+            };
+          }),
         }),
     remarks: toComments({ comments: nodesOf(pr.comments), reviews: nodesOf(pr.reviews) }),
     nextCommentsCursor: nextCursorOf(pr.comments?.pageInfo),

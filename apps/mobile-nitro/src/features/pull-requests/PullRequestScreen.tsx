@@ -204,6 +204,7 @@ type Rows = {
   };
   eventCommit: {
     readonly commit: PullRequestCommit;
+    readonly expanded: boolean;
   };
   note: { readonly message: string };
   guideNotice: {
@@ -506,7 +507,18 @@ function EventDiscussionRow(props: Rows["eventDiscussion"]) {
 }
 
 function EventCommitRow(props: Rows["eventCommit"]) {
-  return <TimelineCommitRow commit={props.commit} />;
+  const overview = useContext(OverviewContext);
+  const toggleOverview = overview?.toggleExpanded;
+  const key = `commit:${props.commit.oid}`;
+  const toggleExpanded = useCallback(() => toggleOverview?.(key), [toggleOverview, key]);
+  if (overview === null) return null;
+  return (
+    <TimelineCommitRow
+      commit={props.commit}
+      expanded={props.expanded}
+      onToggleExpanded={toggleExpanded}
+    />
+  );
 }
 
 function FiltersRow(props: Rows["filters"]) {
@@ -620,7 +632,8 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.pr === right.data.pr &&
     left.data.expanded === right.data.expanded,
   eventDiscussion: (left, right) => left.data.thread === right.data.thread,
-  eventCommit: (left, right) => left.data.commit === right.data.commit,
+  eventCommit: (left, right) =>
+    left.data.commit === right.data.commit && left.data.expanded === right.data.expanded,
   note: (left, right) => left.data.message === right.data.message,
   guideNotice: (left, right) =>
     left.data.notice.kind === right.data.notice.kind &&
@@ -1103,7 +1116,10 @@ export function PullRequestScreen() {
           items.push({
             type: "eventCommit",
             key: event.key,
-            data: { commit: event.commit },
+            data: {
+              commit: event.commit,
+              expanded: expanded.has(`commit:${event.commit.oid}`),
+            },
           });
         }
       }

@@ -307,3 +307,42 @@ it("keeps an unsaved comment edit when its row scrolls out of view", async () =>
 
   await expect.element(input).toHaveValue("Unsaved words");
 });
+
+it("expands a commit message body without firing onOpenCommit", async () => {
+  const oid = "abcdef1234567890abcdef1234567890abcdef12";
+  const onOpenCommit = vi.fn();
+  const view: PullRequestDetailView = {
+    ...detail,
+    commits: [
+      {
+        oid,
+        messageHeadline: "feat: add expandable commit row",
+        messageBody: "Detailed explanation line.\nSecond line.",
+        committedDate: "2026-09-01T00:00:00Z",
+      },
+    ],
+  };
+  await using screen = await render(
+    <div style={{ height: 600 }}>
+      <PullRequestTimelineTab
+        scrollerRef={() => {}}
+        detail={view}
+        environmentId={EnvironmentId.make("commit-expand-environment")}
+        reference={detail}
+        order="oldest"
+        onOpenCommit={onOpenCommit}
+        onRefresh={() => {}}
+      />
+    </div>,
+  );
+  await expect.element(screen.getByText(/Detailed explanation line/)).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Show commit message", exact: true }).click();
+  await expect.element(screen.getByText(/Detailed explanation line/)).toBeVisible();
+  expect(onOpenCommit).not.toHaveBeenCalled();
+
+  await screen.getByRole("button", { name: `View commit ${oid}`, exact: true }).click();
+  expect(onOpenCommit).toHaveBeenCalledWith(oid);
+
+  await screen.getByRole("button", { name: "Hide commit message", exact: true }).click();
+  await expect.element(screen.getByText(/Detailed explanation line/)).not.toBeInTheDocument();
+});

@@ -1,4 +1,6 @@
 {
+  "7c6198fdd5ff505a": "Unbenannter Commit",
+  "b0a60b8d96c6feba": "SHA kopieren",
   "37c6a3942269bdd0": "Thread-Schlüssel",
   "48a173ea2efad2c6": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
   "3d66f1248f10fb50": [
@@ -22,5 +24,9 @@
   "3f87caf2fe3d47b7": [["remaining"], " von ", ["granted"]],
   "09f5a8ebd4e3e7a3": "Erreiche deine Server von überall und werde benachrichtigt, wenn Agenten dich brauchen.",
   "a78c745bd3f85c75": "Prüfe, ob dein Browser diesen Code anzeigt",
+  "9d619cf177475d3e": ["Commit ", ["sha"], ", ", ["headline"]],
+  "3e2fbf04a39d714d": "SHA kopieren",
+  "820dead5d5d033ac": "Nachricht kopieren",
+  "7321239f9f7b70e3": "Änderungen ansehen",
   "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread."
 }

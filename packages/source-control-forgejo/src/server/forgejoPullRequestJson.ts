@@ -1,4 +1,4 @@
-import { toIsoUtc } from "@t3tools/source-control-core/server/pullRequestUtils";
+import { splitCommitMessage, toIsoUtc } from "@t3tools/source-control-core/server/pullRequestUtils";
 import * as Schema from "effect/Schema";
 import type {
   PullRequestActor,
@@ -239,7 +239,7 @@ export function forgejoCommit(commit: typeof ForgejoCommit.Type): PullRequestCom
     (signature ? { login: signature, name: signature, avatarUrl: null } : null);
   return {
     oid: commit.sha,
-    messageHeadline: commit.commit.message.split("\n")[0] ?? "",
+    ...splitCommitMessage(commit.commit.message),
     committedDate: toIsoUtc(commit.commit.committer.date),
     authors: author ? [author] : [],
     ...(commit.stats

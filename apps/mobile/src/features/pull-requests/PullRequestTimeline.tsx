@@ -10,6 +10,7 @@ import {
   pullRequestConversationThreads,
   type PullRequestActivity,
   type PullRequestComment,
+  type PullRequestCommit,
 } from "@t3tools/contracts/pullRequest";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { StackActions, type NavigationProp } from "@react-navigation/native";
@@ -20,9 +21,15 @@ import { parseMarkdownDocument } from "../../lib/markdownDocument";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { isGitLabApprovalWithdrawal } from "@t3tools/client-runtime/pull-request-activity-filter";
+import {
+  commitFullMessage,
+  commitMessageBody,
+  formatCommitMetadata,
+} from "@t3tools/client-runtime/pull-request-commit";
 import { orderByTime } from "@t3tools/client-runtime/time-order";
 import { RelativeTime } from "../../components/RelativeTime";
-import { PullRequestAvatar } from "./PullRequestPresentation";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { PullRequestAvatar, PullRequestDiffStats } from "./PullRequestPresentation";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
 import { collapsedTimelineCommentMarkdown } from "./PullRequestTimeline.logic";
@@ -201,6 +208,136 @@ function TimelineComment({
   );
 }
 
+function TimelineCommit({
+  commit,
+  params,
+  navigation,
+}: {
+  commit: PullRequestCommit;
+  params: PullRequestParams;
+  navigation: Pick<NavigationProp<ReactNavigation.RootParamList>, "dispatch">;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const gt = useGT();
+  const messages = useMessages();
+  const headline = commit.messageHeadline.trimEnd() || gt`Untitled commit`;
+  const body = commitMessageBody(commit);
+  const hasCommittedDate = !Number.isNaN(Date.parse(commit.committedDate));
+  const metadata = expanded ? formatCommitMetadata(commit, messages) : "";
+  const hasStats = commit.additions !== undefined && commit.deletions !== undefined;
+  return (
+    <TimelineEvent icon="commit">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={gt`Commit ${{ sha: commit.oid.slice(0, 7) }}, ${{ headline }}`}
+        onPress={() => setExpanded((current) => !current)}
+        className="flex-row items-start gap-2 active:opacity-70"
+      >
+        <PullRequestAvatar actor={commit.authors?.[0] ?? null} size={22} />
+        <View className="min-w-0 flex-1 gap-1">
+          <View className="flex-row items-start gap-1.5">
+            <Text
+              className={
+                expanded ? "min-w-0 flex-1 text-sm font-t3-medium" : "min-w-0 flex-1 text-sm"
+              }
+              numberOfLines={expanded ? undefined : 1}
+            >
+              {headline}
+            </Text>
+            <View className="pt-1">
+              <SymbolView
+                name={expanded ? "chevron.up" : "chevron.down"}
+                size={11}
+                tintColorClassName="accent-icon-muted"
+              />
+            </View>
+          </View>
+          <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <Text className="font-mono text-2xs text-foreground-muted">
+              {commit.oid.slice(0, 7)}
+            </Text>
+            {hasCommittedDate ? (
+              <>
+                <Text className="text-2xs text-foreground-tertiary">·</Text>
+                <Text className="text-2xs text-foreground-tertiary">
+                  <RelativeTime timestamp={commit.committedDate} format="label" />
+                </Text>
+              </>
+            ) : null}
+            {body !== null && !expanded ? (
+              <View className="rounded bg-subtle px-1 py-px">
+                <Text className="text-2xs leading-3 text-foreground-muted">···</Text>
+              </View>
+            ) : null}
+            {hasStats ? (
+              <>
+                <Text className="text-2xs text-foreground-tertiary">·</Text>
+                <PullRequestDiffStats
+                  additions={commit.additions!}
+                  deletions={commit.deletions!}
+                  compact
+                  showZero
+                />
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+      {expanded ? (
+        <View className="gap-2.5 rounded-2xl bg-grouped-card p-3">
+          {body !== null ? (
+            <Text selectable className="text-xs leading-5 text-foreground">
+              {body}
+            </Text>
+          ) : null}
+          {metadata !== "" ? (
+            <Text className="text-xs text-foreground-muted">{metadata}</Text>
+          ) : null}
+          <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => copyTextWithHaptic(commit.oid, { target: "commit sha" })}
+              className="flex-row items-center gap-1 py-1 active:opacity-70"
+            >
+              <SymbolView name="doc.on.doc" size={13} tintColorClassName="accent-icon-muted" />
+              <Text className="text-xs font-t3-medium text-foreground-muted">
+                <T>Copy SHA</T>
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                copyTextWithHaptic(commitFullMessage(commit, body), { target: "commit message" })
+              }
+              className="flex-row items-center gap-1 py-1 active:opacity-70"
+            >
+              <SymbolView name="doc.text" size={13} tintColorClassName="accent-icon-muted" />
+              <Text className="text-xs font-t3-medium text-foreground-muted">
+                <T>Copy message</T>
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.dispatch(
+                  StackActions.push("PullRequestFile", { ...params, commit: commit.oid, path: "" }),
+                )
+              }
+              className="flex-row items-center gap-1 py-1 active:opacity-70"
+            >
+              <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+              <Text className="text-xs font-t3-medium text-foreground-muted">
+                <T>View changes</T>
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+    </TimelineEvent>
+  );
+}
+
 export function pullRequestTimelineRows(
   activity: PullRequestActivity,
   params: PullRequestParams,
@@ -304,30 +441,7 @@ export function pullRequestTimelineRows(
     ...activity.commits.map((commit) => ({
       key: `commit:${commit.oid}`,
       date: commit.committedDate,
-      content: (
-        <TimelineEvent icon="commit">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={resolve(
-              msg`View commit ${{ sha: commit.oid.slice(0, 7) }}, ${{ headline: commit.messageHeadline }}`,
-            )}
-            onPress={() =>
-              navigation.dispatch(
-                StackActions.push("PullRequestFile", { ...params, commit: commit.oid, path: "" }),
-              )
-            }
-            className="flex-row items-center gap-2 active:opacity-70"
-          >
-            <PullRequestAvatar actor={commit.authors?.[0] ?? null} size={22} />
-            <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
-              {commit.messageHeadline}
-            </Text>
-            <Text className="font-mono text-2xs text-foreground-muted">
-              {commit.oid.slice(0, 7)}
-            </Text>
-          </Pressable>
-        </TimelineEvent>
-      ),
+      content: <TimelineCommit commit={commit} params={params} navigation={navigation} />,
     })),
   ];
   const events = orderByTime(unordered, (event) => event.date, newestFirst);

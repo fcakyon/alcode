@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   decodeAwardEmojiJson,
+  decodeCommitsJson,
   decodeGraphqlListSupportJson,
   decodeMergeRequestGraphqlListJson,
   decodeMergeRequestDetailJson,
@@ -739,5 +740,37 @@ describe("decodeMergeRequestWatchFingerprintJson", () => {
       read({ approvedBy: { nodes: usernames.map((username) => ({ username })) } });
 
     expect(approvedBy("reviewer")?.remarks).not.toBe(approvedBy()?.remarks);
+  });
+});
+
+describe("decodeCommitsJson", () => {
+  it("extracts commit message bodies from message and omits empty ones", () => {
+    const commits = expectSuccess(
+      decodeCommitsJson(
+        JSON.stringify([
+          {
+            id: "aaa1111",
+            title: "Add feature",
+            message: "Add feature\r\n\r\nExplain why it exists.\r\n",
+            committed_date: "2026-07-05T00:00:00Z",
+          },
+          {
+            id: "bbb2222",
+            title: "Single line",
+            message: "Single line\n",
+            committed_date: "2026-07-04T00:00:00Z",
+          },
+          {
+            id: "ccc3333",
+            title: "No message field",
+            committed_date: "2026-07-03T00:00:00Z",
+          },
+        ]),
+      ),
+    );
+    expect(commits.map((commit) => commit.oid)).toEqual(["ccc3333", "bbb2222", "aaa1111"]);
+    expect(commits[0]).not.toHaveProperty("messageBody");
+    expect(commits[1]).not.toHaveProperty("messageBody");
+    expect(commits[2]?.messageBody).toBe("Explain why it exists.");
   });
 });

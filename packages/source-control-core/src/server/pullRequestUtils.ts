@@ -1,6 +1,8 @@
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
+export { normalizeCommitMessageBody, splitCommitMessage } from "../shared/commitMessage.ts";
+
 export function trimOptionalString(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? "";
   return trimmed.length > 0 ? trimmed : null;

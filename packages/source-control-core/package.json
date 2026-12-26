@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./shared/definition": "./src/shared/definition.ts",
+    "./shared/commitMessage": "./src/shared/commitMessage.ts",
     "./shared/threadPullRequests": "./src/shared/threadPullRequests.ts",
     "./server/diffFileRevisions": "./src/server/diffFileRevisions.ts",
     "./server/discovery": "./src/server/discovery.ts",

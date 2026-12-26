@@ -274,6 +274,7 @@
     "./state/query-persistence": "./src/state/queryPersistence.ts",
     "./pull-request-markdown": "./src/pullRequestMarkdown.ts",
     "./pull-request-checks": "./src/pullRequestChecks.ts",
+    "./pull-request-commit": "./src/pullRequestCommit.ts",
     "./pull-request-actions": "./src/pullRequestActions.ts",
     "./pull-request-editing": "./src/pullRequestEditing.ts",
     "./pull-request-reactions": "./src/pullRequestReactions.ts",

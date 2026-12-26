@@ -14,6 +14,7 @@ import type {
   PullRequestViewerPermissions,
 } from "@t3tools/contracts/pullRequest";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { splitCommitMessage } from "@t3tools/source-control-core/server/pullRequestUtils";
 import {
   PullRequestProviderError,
   type ProviderChangeRequest,
@@ -870,7 +871,7 @@ export const make = Effect.gen(function* () {
               reviewThreads: toThreads(comments.items, avatars, headSha),
               commits: commits.items.map((commit) => ({
                 oid: commit.sha,
-                messageHeadline: commit.commit.message.split("\n")[0] ?? "",
+                ...splitCommitMessage(commit.commit.message),
                 committedDate:
                   commit.commit.committer?.date ?? commit.commit.author?.date ?? UNKNOWN_TIME,
                 ...(commit.stats?.additions == null ? {} : { additions: commit.stats.additions }),

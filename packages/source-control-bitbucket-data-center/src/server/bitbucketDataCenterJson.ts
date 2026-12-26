@@ -11,6 +11,7 @@ import type {
   PullRequestState,
   PullRequestThreadComment,
 } from "@t3tools/contracts/pullRequest";
+import { splitCommitMessage } from "@t3tools/source-control-core/server/pullRequestUtils";
 import type { ProviderCheck } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -381,7 +382,7 @@ export const toCheck = (build: typeof BuildStatus.Type): ProviderCheck => ({
 
 export const toCommit = (commit: typeof Commit.Type, baseUrl: string): PullRequestCommit => ({
   oid: commit.id,
-  messageHeadline: commit.message?.split("\n", 1)[0] ?? "",
+  ...splitCommitMessage(commit.message),
   committedDate: iso(commit.committerTimestamp ?? commit.authorTimestamp),
   authors: [
     commit.author.slug

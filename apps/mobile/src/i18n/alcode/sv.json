@@ -1,4 +1,6 @@
 {
+  "7c6198fdd5ff505a": "Namnlös commit",
+  "b0a60b8d96c6feba": "Kopiera SHA",
   "37c6a3942269bdd0": "Trådnyckel",
   "48a173ea2efad2c6": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd.",
   "3d66f1248f10fb50": [
@@ -22,5 +24,9 @@
   "3f87caf2fe3d47b7": [["remaining"], " av ", ["granted"]],
   "09f5a8ebd4e3e7a3": "Nå dina servrar var du än är och få en avisering när agenter behöver dig.",
   "a78c745bd3f85c75": "Kontrollera att webbläsaren visar den här koden",
+  "9d619cf177475d3e": ["Commit ", ["sha"], ", ", ["headline"]],
+  "3e2fbf04a39d714d": "Kopiera SHA",
+  "820dead5d5d033ac": "Kopiera meddelande",
+  "7321239f9f7b70e3": "Visa ändringar",
   "4fa6d82ca0fe0bc3": "Återanvänder en öppen tråd med samma nyckel i stället för att starta en ny. Avslutade eller arkiverade trådar startar en ny tråd."
 }
