@@ -22,6 +22,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { resolveAttachmentPath } from "../attachmentStore.ts";
+import { type AgentCoreEvent, AgentCoreRequest } from "./protocol.ts";
 import {
   buildDoneEvent,
   buildModelSelection,
@@ -34,8 +35,7 @@ import {
   projectTurnItem,
   resolveChatRuntimePolicy,
   shouldAutoApproveRuntimeRequest,
-} from "./evalSupport.ts";
-import { type AgentCoreEvent, AgentCoreRequest } from "./protocol.ts";
+} from "./turnSupport.ts";
 
 const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AgentCoreRequest));
 const now = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
@@ -44,7 +44,7 @@ const PNG_1X1_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const PNG_1X1_DATA_URL = `data:image/png;base64,${PNG_1X1_BASE64}`;
 
-it.effect("decodes legacy and extended chat requests with backwards compatibility", () =>
+it.effect("decodes legacy and composable chat requests with backwards compatibility", () =>
   Effect.gen(function* () {
     const legacy = yield* decodeRequest(
       JSON.stringify({
@@ -59,10 +59,13 @@ it.effect("decodes legacy and extended chat requests with backwards compatibilit
     );
     assert.equal(legacy.method, "chat");
     if (legacy.method === "chat") {
-      assert.isUndefined(legacy.mode);
       assert.isUndefined(legacy.effort);
       assert.isUndefined(legacy.images);
       assert.isUndefined(legacy.outputSchema);
+      assert.isUndefined(legacy.cwd);
+      assert.isUndefined(legacy.runtimeMode);
+      assert.isUndefined(legacy.allowedTools);
+      assert.isUndefined(legacy.mcpServers);
     }
 
     const extended = yield* decodeRequest(
@@ -71,13 +74,12 @@ it.effect("decodes legacy and extended chat requests with backwards compatibilit
         chat: "c2",
         provider: "chatgpt",
         model: "gpt-5.4",
-        system: "Evaluate code.",
+        system: "Inspect workspace.",
         tools: [],
         text: "Inspect image and run tests.",
         images: [{ name: "sample.png", mimeType: "image/png", dataUrl: PNG_1X1_DATA_URL }],
         effort: "high",
         outputSchema: { type: "object", properties: { answer: { type: "string" } } },
-        mode: "agent",
         cwd: "/tmp/repo",
         runtimeMode: "full-access",
         allowedTools: ["Read", "Bash"],
@@ -93,15 +95,15 @@ it.effect("decodes legacy and extended chat requests with backwards compatibilit
     );
     assert.equal(extended.method, "chat");
     if (extended.method === "chat") {
-      assert.equal(extended.mode, "agent");
       assert.equal(extended.effort, "high");
+      assert.equal(extended.cwd, "/tmp/repo");
       assert.equal(extended.runtimeMode, "full-access");
       assert.deepEqual(extended.allowedTools, ["Read", "Bash"]);
       assert.lengthOf(extended.images ?? [], 1);
       assert.lengthOf(extended.mcpServers ?? [], 2);
     }
 
-    const invalidMode = yield* Effect.exit(
+    const invalidRuntimeMode = yield* Effect.exit(
       decodeRequest(
         JSON.stringify({
           method: "chat",
@@ -111,11 +113,11 @@ it.effect("decodes legacy and extended chat requests with backwards compatibilit
           system: "",
           tools: [],
           text: "hi",
-          mode: "invalid",
+          runtimeMode: "invalid",
         }),
       ),
     );
-    assert.isTrue(Exit.isFailure(invalidMode));
+    assert.isTrue(Exit.isFailure(invalidRuntimeMode));
   }),
 );
 
@@ -154,7 +156,7 @@ it.effect("builds status event with version, efforts, and defaultEffort per prov
     const status = buildStatusEvent("claude", {
       installed: true,
       version: "2.1.100",
-      auth: { status: "authenticated", label: "Max", email: "eval@example.com" },
+      auth: { status: "authenticated", label: "Max", email: "user@example.com" },
       usageLimits: {
         checkedAt: "2026-01-01T00:00:00.000Z",
         windows: [{ id: "5h", kind: "session", label: "5h", usedPercent: 12 }],
@@ -275,7 +277,7 @@ it.effect("materializes base64 image attachments and cleans them up", () =>
     const attachmentsDir = yield* fs.makeTempDirectoryScoped();
 
     const { attachments, paths } = yield* materializeChatImages({
-      chatId: "eval-vision-1",
+      chatId: "vision-1",
       attachmentsDir,
       images: [{ name: "img.png", mimeType: "image/png", dataUrl: PNG_1X1_DATA_URL }],
     });
@@ -298,7 +300,7 @@ it.effect("materializes base64 image attachments and cleans them up", () =>
     // Invalid second image rolls back the first image.
     const failed = yield* Effect.exit(
       materializeChatImages({
-        chatId: "eval-vision-2",
+        chatId: "vision-2",
         attachmentsDir,
         images: [
           { name: "ok.png", mimeType: "image/png", dataUrl: PNG_1X1_DATA_URL },
@@ -311,7 +313,7 @@ it.effect("materializes base64 image attachments and cleans them up", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("enforces runtimePolicy isolation in chat mode and validates cwd in agent mode", () =>
+it.effect("validates cwd whenever provided and enforces runtimeMode approval rules", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -320,78 +322,65 @@ it.effect("enforces runtimePolicy isolation in chat mode and validates cwd in ag
     const regularFile = path.join(repoDir, "file.txt");
     yield* fs.writeFileString(regularFile, "hello");
 
-    // Chat mode ignores cwd and runtimeMode completely.
-    const chatPolicy = yield* resolveChatRuntimePolicy(
-      { mode: "chat", cwd: repoDir, runtimeMode: "full-access" },
+    // Default policy uses chatDirectory and approval-required.
+    const defaultPolicy = yield* resolveChatRuntimePolicy({}, chatDir);
+    assert.equal(defaultPolicy.cwd, chatDir);
+    assert.equal(defaultPolicy.runtimeMode, "approval-required");
+
+    // Explicit cwd and runtimeMode are validated and applied directly.
+    const workspacePolicy = yield* resolveChatRuntimePolicy(
+      { cwd: repoDir, runtimeMode: "full-access" },
       chatDir,
     );
-    assert.equal(chatPolicy.mode, "chat");
-    assert.equal(chatPolicy.policy.cwd, chatDir);
-    assert.equal(chatPolicy.policy.runtimeMode, "approval-required");
+    assert.equal(workspacePolicy.cwd, repoDir);
+    assert.equal(workspacePolicy.runtimeMode, "full-access");
 
-    // Agent mode honors valid cwd and runtimeMode.
-    const agentPolicy = yield* resolveChatRuntimePolicy(
-      { mode: "agent", cwd: repoDir, runtimeMode: "full-access" },
-      chatDir,
-    );
-    assert.equal(agentPolicy.mode, "agent");
-    assert.equal(agentPolicy.policy.cwd, repoDir);
-    assert.equal(agentPolicy.policy.runtimeMode, "full-access");
-
-    // Agent mode rejects missing directory or regular file.
+    // Missing directory and regular file are always rejected.
     const missingExit = yield* Effect.exit(
-      resolveChatRuntimePolicy({ mode: "agent", cwd: path.join(repoDir, "missing") }, chatDir),
+      resolveChatRuntimePolicy({ cwd: path.join(repoDir, "missing") }, chatDir),
     );
     assert.isTrue(Exit.isFailure(missingExit));
 
-    const fileExit = yield* Effect.exit(
-      resolveChatRuntimePolicy({ mode: "agent", cwd: regularFile }, chatDir),
-    );
+    const fileExit = yield* Effect.exit(resolveChatRuntimePolicy({ cwd: regularFile }, chatDir));
     assert.isTrue(Exit.isFailure(fileExit));
 
-    // Auto-approval only in agent + full-access, never for user_input or chat mode.
+    // Auto-approval only in full-access, never for user_input, auth_refresh, or other modes.
     assert.isTrue(
-      shouldAutoApproveRuntimeRequest("agent", { runtimeMode: "full-access" }, { kind: "command" }),
+      shouldAutoApproveRuntimeRequest({ runtimeMode: "full-access" }, { kind: "command" }),
     );
     assert.isFalse(
-      shouldAutoApproveRuntimeRequest(
-        "agent",
-        { runtimeMode: "full-access" },
-        { kind: "user_input" },
-      ),
+      shouldAutoApproveRuntimeRequest({ runtimeMode: "full-access" }, { kind: "user_input" }),
     );
     assert.isFalse(
-      shouldAutoApproveRuntimeRequest(
-        "agent",
-        { runtimeMode: "approval-required" },
-        { kind: "command" },
-      ),
+      shouldAutoApproveRuntimeRequest({ runtimeMode: "full-access" }, { kind: "auth_refresh" }),
     );
     assert.isFalse(
-      shouldAutoApproveRuntimeRequest("chat", { runtimeMode: "full-access" }, { kind: "command" }),
+      shouldAutoApproveRuntimeRequest({ runtimeMode: "approval-required" }, { kind: "command" }),
+    );
+    assert.isFalse(
+      shouldAutoApproveRuntimeRequest({ runtimeMode: "auto-accept-edits" }, { kind: "command" }),
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect(
-  "captures executed model, usage, item traces, and approval decisions in turn events",
+  "captures executed model, usage, durationMs, costUsd, item traces, and approval decisions",
   () =>
     Effect.gen(function* () {
       const emitted: Array<AgentCoreEvent> = [];
       const responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> = [];
       const driver = ProviderDriverKind.make("claudeAgent");
-      const threadId = ThreadId.make("eval-1");
+      const threadId = ThreadId.make("turn-1");
       const providerThreadId = ProviderThreadId.make("pt-1");
       const providerTurnId = ProviderTurnId.make("turn-1");
       const nodeId = NodeId.make("node-1");
-      const turn = makeActiveTurnState();
+      const turn = makeActiveTurnState(1_000);
       const sent = new Map<string, number>();
 
       const dispatch = (event: ProviderAdapter.ProviderAdapterEvent) =>
         handleProviderAdapterEvent({
-          chatId: "eval-1",
+          chatId: "turn-1",
           turn,
-          mode: "agent",
           policy: { runtimeMode: "full-access" },
           sent,
           event,
@@ -400,7 +389,7 @@ it.effect(
           onInterrupt: () => Effect.void,
           onRespondRuntimeRequest: (req) => Effect.sync(() => void responses.push(req)),
           onEndTurn: (result) =>
-            Effect.sync(() => void emitted.push(buildDoneEvent("eval-1", turn, result))),
+            Effect.sync(() => void emitted.push(buildDoneEvent("turn-1", turn, result, 1_450))),
         });
 
       // 1. Running turn update assigns turn id and initial context tokenUsage.
@@ -526,7 +515,7 @@ it.effect(
         },
       });
 
-      // 6. Pending command approval auto-approved in agent + full-access mode.
+      // 6. Pending command approval auto-approved in full-access mode.
       yield* dispatch({
         type: "runtime_request.updated",
         driver,
@@ -576,7 +565,7 @@ it.effect(
         },
       });
 
-      // 8. turn.terminal emits done with captured model and usage.
+      // 8. turn.terminal emits done with captured model, usage, and wall-clock durationMs fallback.
       yield* dispatch({
         type: "turn.terminal",
         driver,
@@ -633,7 +622,7 @@ it.effect(
       const doneEvent = emitted.find((e) => e.event === "done");
       assert.deepEqual(doneEvent, {
         event: "done",
-        chat: "eval-1",
+        chat: "turn-1",
         status: "completed",
         model: "claude-opus-4-7-20260401",
         usage: {
@@ -643,7 +632,132 @@ it.effect(
           reasoningOutputTokens: 50,
           totalTokens: 1450,
         },
+        durationMs: 450,
       });
+
+      // Adapter or SDK telemetry overrides wall-clock durationMs and attaches costUsd.
+      const telemetryTurn = makeActiveTurnState(2_000);
+      telemetryTurn.durationMs = 310;
+      telemetryTurn.costUsd = 0.0125;
+      assert.deepEqual(buildDoneEvent("turn-2", telemetryTurn, { status: "completed" }, 2_900), {
+        event: "done",
+        chat: "turn-2",
+        status: "completed",
+        durationMs: 310,
+        costUsd: 0.0125,
+      });
+
+      // Adapter-provided durationMs and costUsd on provider_turn.updated flow into done,
+      // and non-full-access runtimeModes decline pending tool requests.
+      const declinedResponses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> =
+        [];
+      const adapterTelemetryEmitted: Array<AgentCoreEvent> = [];
+      const adapterTurn = makeActiveTurnState(3_000);
+      for (const runtimeMode of ["approval-required", "auto-accept-edits"] as const) {
+        yield* handleProviderAdapterEvent({
+          chatId: "turn-adapter",
+          turn: adapterTurn,
+          policy: { runtimeMode },
+          sent: new Map(),
+          event: {
+            type: "runtime_request.updated",
+            driver,
+            runtimeRequest: {
+              id: RuntimeRequestId.make(`req-${runtimeMode}`),
+              nodeId,
+              providerTurnId,
+              nativeRequestRef: null,
+              kind: "command",
+              status: "pending",
+              responseCapability: {
+                type: "live",
+                providerSessionId: ProviderSessionId.make("s-1"),
+              },
+              createdAt: now,
+              resolvedAt: null,
+            },
+          },
+          emit: () => {},
+          onProviderThread: () => {},
+          onInterrupt: () => Effect.void,
+          onRespondRuntimeRequest: (req) => Effect.sync(() => void declinedResponses.push(req)),
+          onEndTurn: () => Effect.void,
+        });
+      }
+      assert.deepEqual(declinedResponses, [
+        { requestId: RuntimeRequestId.make("req-approval-required"), decision: "decline" },
+        { requestId: RuntimeRequestId.make("req-auto-accept-edits"), decision: "decline" },
+      ]);
+
+      yield* handleProviderAdapterEvent({
+        chatId: "turn-adapter",
+        turn: adapterTurn,
+        policy: { runtimeMode: "approval-required" },
+        sent: new Map(),
+        event: {
+          type: "provider_turn.updated",
+          driver,
+          providerTurn: {
+            id: providerTurnId,
+            providerThreadId,
+            nodeId,
+            runAttemptId: null,
+            nativeTurnRef: null,
+            ordinal: 1,
+            status: "completed",
+            startedAt: now,
+            completedAt: now,
+            durationMs: 275,
+            costUsd: 0.008,
+          } as never,
+        },
+        emit: (e) => adapterTelemetryEmitted.push(e),
+        onProviderThread: () => {},
+        onInterrupt: () => Effect.void,
+        onRespondRuntimeRequest: () => Effect.void,
+        onEndTurn: () => Effect.void,
+      });
+      yield* handleProviderAdapterEvent({
+        chatId: "turn-adapter",
+        turn: adapterTurn,
+        policy: { runtimeMode: "approval-required" },
+        sent: new Map(),
+        event: {
+          type: "turn.terminal",
+          driver,
+          providerThreadId,
+          providerTurnId,
+          runOrdinal: 1,
+          status: "completed",
+          failure: null,
+          threadDisposition: "reusable",
+        },
+        emit: (e) => adapterTelemetryEmitted.push(e),
+        onProviderThread: () => {},
+        onInterrupt: () => Effect.void,
+        onRespondRuntimeRequest: () => Effect.void,
+        onEndTurn: (result) =>
+          Effect.sync(
+            () =>
+              void adapterTelemetryEmitted.push(
+                buildDoneEvent("turn-adapter", adapterTurn, result, 4_000),
+              ),
+          ),
+      });
+      assert.deepEqual(adapterTelemetryEmitted.at(-1), {
+        event: "done",
+        chat: "turn-adapter",
+        status: "completed",
+        durationMs: 275,
+        costUsd: 0.008,
+      });
+
+      // Clock skew never produces a negative durationMs.
+      assert.equal(
+        buildDoneEvent("turn-3", makeActiveTurnState(5_000), { status: "completed" }, 4_500)
+          .durationMs,
+        0,
+      );
 
       // Context-window tokenUsage must not overwrite finalized turnTokenUsage.
       const preserved = extractTurnUsage(

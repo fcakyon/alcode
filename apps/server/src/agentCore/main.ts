@@ -35,6 +35,7 @@ import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderL
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -89,12 +90,11 @@ import {
   makeActiveTurnState,
   materializeChatImages,
   resolveChatRuntimePolicy,
-} from "./evalSupport.ts";
+} from "./turnSupport.ts";
 import * as HostTools from "./hostTools.ts";
 import {
   type AgentCoreEvent,
   AgentCoreRequest,
-  type ChatMode,
   type ChatRequest,
   CoreProvider,
 } from "./protocol.ts";
@@ -121,7 +121,6 @@ interface Chat {
 interface OpenChat {
   readonly session: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly thread: OrchestrationV2AppThread;
-  readonly mode: ChatMode;
   readonly policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"];
   /** Length already sent, by message. The adapters report each message whole every time. */
@@ -249,17 +248,24 @@ const program = Effect.fn("AgentCore.program")(function* (
     });
   });
 
-  const endTurn = (chatId: string, chat: Chat, result: DoneResult) =>
-    Effect.suspend(() => {
-      const active = chat.turn;
-      if (active === undefined) return Effect.void;
-      chat.turn = undefined;
-      chat.open?.sent.clear();
-      emit(buildDoneEvent(chatId, active, result));
-      return cleanupAttachmentPaths(active.attachmentPaths).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-      );
-    });
+  const endTurn = Effect.fn("AgentCore.endTurn")(function* (
+    chatId: string,
+    chat: Chat,
+    result: DoneResult,
+  ) {
+    const active = chat.turn;
+    if (active === undefined) return;
+    chat.turn = undefined;
+    chat.open?.sent.clear();
+    const telemetry = tools.consumeTurnTelemetry(chatId);
+    active.durationMs ??= telemetry?.durationMs;
+    active.costUsd ??= telemetry?.costUsd;
+    const nowMs = yield* Clock.currentTimeMillis;
+    emit(buildDoneEvent(chatId, active, result, nowMs));
+    yield* cleanupAttachmentPaths(active.attachmentPaths).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+    );
+  });
 
   /** Forgets the chat at once, so its id is free for a new one while the CLI shuts down. */
   const closeChat = (chatId: string, chat: Chat) =>
@@ -327,7 +333,6 @@ const program = Effect.fn("AgentCore.program")(function* (
     handleProviderAdapterEvent({
       chatId,
       turn: chat.turn,
-      mode: open.mode,
       policy: open.policy,
       sent: open.sent,
       event,
@@ -371,7 +376,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       instance: { orchestrationAdapter: adapter, instanceId },
       selection,
     } = resolved;
-    const { mode, policy } = yield* resolveChatRuntimePolicy(request, chatDirectory);
+    const policy = yield* resolveChatRuntimePolicy(request, chatDirectory);
     const chatId = request.chat;
     const threadId = ThreadId.make(chatId);
     const providerSessionId = ProviderSessionId.make(`session:${chatId}`);
@@ -383,8 +388,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       providerInstanceId: instanceId,
       ...tools.open(chatId, {
         ...request,
-        mode,
-        ...(mode === "agent" && policy.cwd !== null ? { cwd: policy.cwd } : {}),
+        ...(request.cwd !== undefined ? { cwd: policy.cwd } : {}),
       }),
       browserToolsAvailable: false,
     });
@@ -405,7 +409,6 @@ const program = Effect.fn("AgentCore.program")(function* (
     const open: OpenChat = {
       session,
       providerThread,
-      mode,
       policy,
       sent: new Map(),
       thread: {
@@ -516,7 +519,8 @@ const program = Effect.fn("AgentCore.program")(function* (
         if (chat.turn !== undefined) {
           return emit({ event: "error", message: `Chat ${request.chat} is still answering.` });
         }
-        chat.turn = makeActiveTurnState();
+        chat.turn = makeActiveTurnState(yield* Clock.currentTimeMillis);
+        tools.consumeTurnTelemetry(request.chat);
         chats.set(request.chat, chat);
         // In the chat's scope, so closing the chat also ends an open still under way.
         yield* startTurn(request, chat).pipe(

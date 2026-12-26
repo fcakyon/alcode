@@ -5,9 +5,6 @@ import type { HostToolCall } from "./hostTools.ts";
 export const CoreProvider = Schema.Literals(["claude", "chatgpt", "antigravity"]);
 export type CoreProvider = typeof CoreProvider.Type;
 
-export const ChatMode = Schema.Literals(["chat", "agent"]);
-export type ChatMode = typeof ChatMode.Type;
-
 export const ChatRuntimeMode = Schema.Literals([
   "approval-required",
   "auto-accept-edits",
@@ -51,9 +48,9 @@ const ChatRequest = Schema.Struct({
   images: Schema.optional(Schema.Array(ChatImage)),
   effort: Schema.optional(Schema.String),
   outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  mode: Schema.optional(ChatMode),
   cwd: Schema.optional(Schema.String),
   runtimeMode: Schema.optional(ChatRuntimeMode),
+  /** Omitted or empty disables built-in CLI tools so only host tools run. Use `["*"]` for defaults. */
   allowedTools: Schema.optional(Schema.Array(Schema.String)),
   mcpServers: Schema.optional(Schema.Array(ChatMcpServer)),
 });
@@ -152,6 +149,8 @@ export type AgentCoreEvent =
       readonly status: "completed" | "interrupted" | "cancelled" | "failed";
       readonly model?: string;
       readonly usage?: AgentCoreUsage;
+      readonly durationMs?: number;
+      readonly costUsd?: number;
       /** Kind `closed` means the CLI is gone: the next message starts the chat without history. */
       readonly error?: { readonly kind: string; readonly message: string };
     }

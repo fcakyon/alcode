@@ -35,7 +35,6 @@ import type {
   AgentCoreItem,
   AgentCoreUsage,
   ChatImage,
-  ChatMode,
   ChatRequest,
   CoreProvider,
 } from "./protocol.ts";
@@ -124,8 +123,8 @@ export function buildModelSelection(input: {
   };
 }
 
-export class AgentCoreEvalError extends Schema.TaggedError<AgentCoreEvalError>()(
-  "AgentCoreEvalError",
+export class AgentCoreTurnError extends Schema.TaggedError<AgentCoreTurnError>()(
+  "AgentCoreTurnError",
   {
     detail: Schema.String,
     cause: Schema.optional(Schema.Defect()),
@@ -137,27 +136,13 @@ export class AgentCoreEvalError extends Schema.TaggedError<AgentCoreEvalError>()
 }
 
 export const resolveChatRuntimePolicy = Effect.fn("AgentCore.resolveChatRuntimePolicy")(function* (
-  request: Pick<ChatRequest, "mode" | "cwd" | "runtimeMode">,
+  request: Pick<ChatRequest, "cwd" | "runtimeMode">,
   chatDirectory: string,
 ): Effect.fn.Return<
-  {
-    readonly mode: ChatMode;
-    readonly policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
-  },
-  AgentCoreEvalError,
+  ProviderAdapter.ProviderAdapterRuntimePolicy & { readonly cwd: string },
+  AgentCoreTurnError,
   FileSystem.FileSystem | Path.Path
 > {
-  const mode: ChatMode = request.mode ?? "chat";
-  if (mode === "chat") {
-    return {
-      mode,
-      policy: {
-        runtimeMode: "approval-required",
-        interactionMode: "default",
-        cwd: chatDirectory,
-      },
-    };
-  }
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   let cwd = chatDirectory;
@@ -166,33 +151,29 @@ export const resolveChatRuntimePolicy = Effect.fn("AgentCore.resolveChatRuntimeP
     const info = yield* fileSystem.stat(resolved).pipe(
       Effect.mapError(
         (cause) =>
-          new AgentCoreEvalError({
+          new AgentCoreTurnError({
             detail: `cwd does not exist or is not a directory: ${request.cwd}`,
             cause,
           }),
       ),
     );
     if (info.type !== "Directory") {
-      return yield* new AgentCoreEvalError({ detail: `cwd is not a directory: ${request.cwd}` });
+      return yield* new AgentCoreTurnError({ detail: `cwd is not a directory: ${request.cwd}` });
     }
     cwd = resolved;
   }
   return {
-    mode,
-    policy: {
-      runtimeMode: request.runtimeMode ?? "approval-required",
-      interactionMode: "default",
-      cwd,
-    },
+    runtimeMode: request.runtimeMode ?? "approval-required",
+    interactionMode: "default",
+    cwd,
   };
 });
 
 export function shouldAutoApproveRuntimeRequest(
-  mode: ChatMode,
   policy: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "runtimeMode">,
   request: Pick<OrchestrationV2RuntimeRequest, "kind">,
 ): boolean {
-  if (mode !== "agent" || policy.runtimeMode !== "full-access") {
+  if (policy.runtimeMode !== "full-access") {
     return false;
   }
   return request.kind !== "user_input" && request.kind !== "auth_refresh";
@@ -220,7 +201,7 @@ export const materializeChatImages = Effect.fn("AgentCore.materializeChatImages"
       readonly attachments: ReadonlyArray<ChatImageAttachment>;
       readonly paths: ReadonlyArray<string>;
     },
-    AgentCoreEvalError,
+    AgentCoreTurnError,
     FileSystem.FileSystem
   > {
     if (input.images === undefined || input.images.length === 0) {
@@ -234,26 +215,26 @@ export const materializeChatImages = Effect.fn("AgentCore.materializeChatImages"
     for (const image of input.images) {
       const parsed = parseBase64DataUrl(image.dataUrl);
       if (parsed === null) {
-        return yield* new AgentCoreEvalError({
+        return yield* new AgentCoreTurnError({
           detail: `Invalid image dataUrl for "${image.name}".`,
         });
       }
       const declaredMime = image.mimeType.trim().toLowerCase();
       const mimeType = /^image\//i.test(declaredMime) ? declaredMime : parsed.mimeType;
       if (!/^image\//i.test(mimeType) || mimeType.length > 100) {
-        return yield* new AgentCoreEvalError({
+        return yield* new AgentCoreTurnError({
           detail: `Unsupported image MIME type "${mimeType}".`,
         });
       }
       const bytes = Buffer.from(parsed.base64, "base64");
       if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-        return yield* new AgentCoreEvalError({
+        return yield* new AgentCoreTurnError({
           detail: `Image "${image.name}" exceeds maximum size of ${PROVIDER_SEND_TURN_MAX_IMAGE_BYTES} bytes.`,
         });
       }
       const id = createAttachmentId(input.chatId) ?? createAttachmentId("chat");
       if (id === null) {
-        return yield* new AgentCoreEvalError({ detail: "Failed to allocate attachment id." });
+        return yield* new AgentCoreTurnError({ detail: "Failed to allocate attachment id." });
       }
       const name = image.name.trim().slice(0, 255) || "image";
       const attachment: ChatImageAttachment = {
@@ -268,7 +249,7 @@ export const materializeChatImages = Effect.fn("AgentCore.materializeChatImages"
         attachment,
       });
       if (filePath === null) {
-        return yield* new AgentCoreEvalError({
+        return yield* new AgentCoreTurnError({
           detail: `Failed to resolve attachment path for "${name}".`,
         });
       }
@@ -279,7 +260,7 @@ export const materializeChatImages = Effect.fn("AgentCore.materializeChatImages"
     yield* fileSystem.makeDirectory(input.attachmentsDir, { recursive: true }).pipe(
       Effect.mapError(
         (cause) =>
-          new AgentCoreEvalError({
+          new AgentCoreTurnError({
             detail: `Failed to prepare attachmentsDir: ${String(cause)}`,
             cause,
           }),
@@ -294,7 +275,7 @@ export const materializeChatImages = Effect.fn("AgentCore.materializeChatImages"
           Effect.tap(() => Effect.sync(() => void writtenPaths.push(filePath))),
           Effect.mapError(
             (cause) =>
-              new AgentCoreEvalError({
+              new AgentCoreTurnError({
                 detail: `Failed to write image attachment "${attachment.name}".`,
                 cause,
               }),
@@ -444,19 +425,25 @@ export function projectTurnItem(turnItem: OrchestrationV2TurnItem): AgentCoreIte
 export interface ActiveTurnState {
   id: ProviderTurnId | undefined;
   stopped: boolean;
+  readonly startedAtMs: number;
   model: string | undefined;
   usage: AgentCoreUsage | undefined;
   fromTurnUsage: boolean;
+  durationMs: number | undefined;
+  costUsd: number | undefined;
   attachmentPaths: ReadonlyArray<string>;
 }
 
-export function makeActiveTurnState(): ActiveTurnState {
+export function makeActiveTurnState(startedAtMs: number): ActiveTurnState {
   return {
     id: undefined,
     stopped: false,
+    startedAtMs,
     model: undefined,
     usage: undefined,
     fromTurnUsage: false,
+    durationMs: undefined,
+    costUsd: undefined,
     attachmentPaths: [],
   };
 }
@@ -466,24 +453,37 @@ export type DoneResult = Omit<
   "event" | "chat"
 >;
 
+export function nonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function readNonNegativeNumber(record: object, key: string): number | undefined {
+  return nonNegativeNumber((record as Record<string, unknown>)[key]);
+}
+
 export function buildDoneEvent(
   chatId: string,
   active: ActiveTurnState,
   result: DoneResult,
+  nowMs: number,
 ): Extract<AgentCoreEvent, { readonly event: "done" }> {
+  const durationMs =
+    result.durationMs ?? active.durationMs ?? Math.max(0, Math.round(nowMs - active.startedAtMs));
+  const costUsd = result.costUsd ?? active.costUsd;
   return {
     event: "done",
     chat: chatId,
     ...result,
     ...(result.model === undefined && active.model !== undefined ? { model: active.model } : {}),
     ...(result.usage === undefined && active.usage !== undefined ? { usage: active.usage } : {}),
+    durationMs,
+    ...(costUsd === undefined ? {} : { costUsd }),
   };
 }
 
 export function handleProviderAdapterEvent(input: {
   readonly chatId: string;
   readonly turn: ActiveTurnState | undefined;
-  readonly mode: ChatMode;
   readonly policy: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "runtimeMode">;
   readonly sent: Map<string, number>;
   readonly event: ProviderAdapter.ProviderAdapterEvent;
@@ -515,6 +515,14 @@ export function handleProviderAdapterEvent(input: {
         const nextUsage = extractTurnUsage(event.providerTurn, turn);
         turn.usage = nextUsage.usage;
         turn.fromTurnUsage = nextUsage.fromTurnUsage;
+        const reportedDurationMs = readNonNegativeNumber(event.providerTurn, "durationMs");
+        if (reportedDurationMs !== undefined) {
+          turn.durationMs = Math.round(reportedDurationMs);
+        }
+        const reportedCostUsd = readNonNegativeNumber(event.providerTurn, "costUsd");
+        if (reportedCostUsd !== undefined) {
+          turn.costUsd = reportedCostUsd;
+        }
       }
       if (turn.id === event.providerTurn.id || event.providerTurn.status !== "running") {
         return Effect.void;
@@ -543,22 +551,23 @@ export function handleProviderAdapterEvent(input: {
       return event.runtimeRequest.status === "pending"
         ? input.onRespondRuntimeRequest({
             requestId: event.runtimeRequest.id,
-            decision: shouldAutoApproveRuntimeRequest(
-              input.mode,
-              input.policy,
-              event.runtimeRequest,
-            )
+            decision: shouldAutoApproveRuntimeRequest(input.policy, event.runtimeRequest)
               ? "accept"
               : "decline",
           })
         : Effect.void;
-    case "turn.terminal":
+    case "turn.terminal": {
+      const durationMs = readNonNegativeNumber(event, "durationMs");
+      const costUsd = readNonNegativeNumber(event, "costUsd");
       return input.onEndTurn({
         status: event.status,
+        ...(durationMs === undefined ? {} : { durationMs: Math.round(durationMs) }),
+        ...(costUsd === undefined ? {} : { costUsd }),
         ...(event.status === "failed"
           ? { error: { kind: event.failure.class, message: event.failure.message } }
           : {}),
       });
+    }
     default:
       return Effect.void;
   }

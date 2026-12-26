@@ -22,12 +22,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ClaudeAdapterSupport from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import { ANTIGRAVITY_AUTH_BROWSER_MARKER } from "../provider/antigravityAuthSupport.ts";
-import type { HostTools } from "./hostTools.ts";
+import { hasBuiltInTools, type HostTools } from "./hostTools.ts";
 import type { ChatMcpServer } from "./protocol.ts";
+import { nonNegativeNumber } from "./turnSupport.ts";
 
 const HOST_MCP_SERVER_NAME = "t3-code";
 
-type NormalizedEvalMcpServer =
+type NormalizedMcpServer =
   | {
       readonly kind: "http";
       readonly name: string;
@@ -42,11 +43,11 @@ type NormalizedEvalMcpServer =
       readonly env?: Record<string, string>;
     };
 
-function normalizeEvalMcpServers(
+function normalizeMcpServers(
   servers: ReadonlyArray<ChatMcpServer> | undefined,
-): ReadonlyArray<NormalizedEvalMcpServer> {
+): ReadonlyArray<NormalizedMcpServer> {
   if (servers === undefined || servers.length === 0) return [];
-  const out: Array<NormalizedEvalMcpServer> = [];
+  const out: Array<NormalizedMcpServer> = [];
   for (const server of servers) {
     const name = server.name.trim();
     if (name.length === 0 || name === HOST_MCP_SERVER_NAME) continue;
@@ -70,11 +71,11 @@ function normalizeEvalMcpServers(
   return out;
 }
 
-function claudeEvalMcpServers(
+function claudeMcpServers(
   servers: ReadonlyArray<ChatMcpServer> | undefined,
 ): Record<string, McpServerConfig> {
   return Object.fromEntries(
-    normalizeEvalMcpServers(servers).map((server): readonly [string, McpServerConfig] => [
+    normalizeMcpServers(servers).map((server): readonly [string, McpServerConfig] => [
       server.name,
       server.kind === "http"
         ? {
@@ -101,14 +102,14 @@ export const layerClaudeWrapper = (host: HostTools) =>
         ...runner,
         open: Effect.fnUntraced(function* (input) {
           const chat = host.get(input.threadId);
-          const isAgent = chat.mode === "agent";
+          const builtInTools = hasBuiltInTools(chat);
           const { hooks: _hooks, plugins: _plugins, ...options } = input.options;
-          const tools = !isAgent
+          const tools = !builtInTools
             ? []
-            : chat.allowedTools !== undefined && chat.allowedTools.length > 0
-              ? [...chat.allowedTools]
-              : options.tools;
-          const extraServers = isAgent ? claudeEvalMcpServers(chat.mcpServers) : {};
+            : chat.allowedTools.includes("*")
+              ? options.tools
+              : [...chat.allowedTools];
+          const extraServers = claudeMcpServers(chat.mcpServers);
           const mcpServers =
             Object.keys(extraServers).length > 0
               ? { ...extraServers, ...options.mcpServers }
@@ -123,6 +124,7 @@ export const layerClaudeWrapper = (host: HostTools) =>
               plugins: [],
               settingSources: [],
               strictMcpConfig: true,
+              ...(chat.cwd === undefined ? {} : { cwd: chat.cwd }),
               ...(mcpServers === undefined ? {} : { mcpServers }),
               ...(chat.outputSchema === undefined
                 ? {}
@@ -134,20 +136,41 @@ export const layerClaudeWrapper = (host: HostTools) =>
                   }),
             },
           });
-          if (chat.outputSchema === undefined) {
-            return session;
-          }
+          // Claude SDK reports cumulative total_cost_usd across turns in one query session.
+          const threadId = input.threadId;
+          let previousTotalCostUsd = 0;
           return {
             ...session,
-            messages: Stream.map(session.messages, (message) =>
-              message.type === "result" &&
-              message.subtype === "success" &&
-              !message.is_error &&
-              message.result.length === 0 &&
-              message.structured_output !== undefined
-                ? { ...message, result: JSON.stringify(message.structured_output) }
-                : message,
-            ),
+            messages: Stream.map(session.messages, (message) => {
+              if (message.type !== "result") return message;
+              const rawDuration = nonNegativeNumber(message.duration_ms);
+              const durationMs = rawDuration === undefined ? undefined : Math.round(rawDuration);
+              const rawTotalCost = nonNegativeNumber(message.total_cost_usd);
+              let costUsd: number | undefined;
+              if (rawTotalCost !== undefined) {
+                costUsd =
+                  rawTotalCost >= previousTotalCostUsd
+                    ? rawTotalCost - previousTotalCostUsd
+                    : rawTotalCost;
+                previousTotalCostUsd = rawTotalCost;
+              }
+              if (durationMs !== undefined || costUsd !== undefined) {
+                host.recordTurnTelemetry(threadId, {
+                  ...(durationMs === undefined ? {} : { durationMs }),
+                  ...(costUsd === undefined ? {} : { costUsd }),
+                });
+              }
+              if (
+                host.find(threadId)?.outputSchema !== undefined &&
+                message.subtype === "success" &&
+                !message.is_error &&
+                message.result.length === 0 &&
+                message.structured_output !== undefined
+              ) {
+                return { ...message, result: JSON.stringify(message.structured_output) };
+              }
+              return message;
+            }),
           };
         }),
       });
@@ -157,11 +180,11 @@ export const layerClaudeWrapper = (host: HostTools) =>
 export const layerClaude = (host: HostTools) =>
   layerClaudeWrapper(host).pipe(Layer.provide(ClaudeAdapterSupport.layerQueryRunner));
 
-function codexEvalMcpServers(
+function codexMcpServers(
   servers: ReadonlyArray<ChatMcpServer> | undefined,
 ): Record<string, unknown> {
   return Object.fromEntries(
-    normalizeEvalMcpServers(servers).map((server) => [
+    normalizeMcpServers(servers).map((server) => [
       `mcp_servers.${server.name}`,
       server.kind === "http"
         ? {
@@ -201,34 +224,38 @@ export const layerCodex = (host: HostTools) =>
           const request: typeof client.request = (method, params) => {
             if (method === "thread/start") {
               const chat = host.get(input.threadId);
-              const isAgent = chat.mode === "agent";
-              // Codex then drops the user's instructions and MCP servers and its built-in tools.
-              // Feature flags cannot do that, because each model brings its own tool settings.
-              const config = isAgent ? codexEvalMcpServers(chat.mcpServers) : {};
+              const builtInTools = hasBuiltInTools(chat);
+              // Codex drops the user's instructions and MCP servers here. Without built-in tools,
+              // isolatedDynamicTools also drops Codex's own tools and any workspace folder.
+              const config = codexMcpServers(chat.mcpServers);
+              const { cwd, ...rest } = params as Record<string, unknown>;
+              const threadCwd = chat.cwd ?? cwd;
               return client.raw.request(method, {
-                ...params,
+                ...rest,
+                ...(builtInTools && threadCwd !== undefined ? { cwd: threadCwd } : {}),
                 baseInstructions: chat.system,
                 developerInstructions: "",
                 ephemeral: true,
                 config,
                 environments: [],
-                ...(isAgent ? {} : { isolatedDynamicTools: true }),
+                ...(builtInTools ? {} : { isolatedDynamicTools: true }),
                 dynamicTools: chat.tools.map((tool) => ({ type: "function", ...tool })),
               }) as ReturnType<typeof client.request<typeof method>>;
             }
             if (method === "turn/start") {
               const chat = host.get(input.threadId);
-              const isAgent = chat.mode === "agent";
-              // The first two instruct a coding agent, and an isolated chat has no folder.
+              const builtInTools = hasBuiltInTools(chat);
+              // The first two instruct a coding agent, and a chat without built-in tools has no folder.
               const {
                 additionalContext: _context,
                 collaborationMode: _mode,
                 cwd,
                 ...turn
               } = params as Record<string, unknown>;
+              const turnCwd = chat.cwd ?? cwd;
               return client.request(method, {
                 ...turn,
-                ...(isAgent && cwd !== undefined ? { cwd } : {}),
+                ...(builtInTools && turnCwd !== undefined ? { cwd: turnCwd } : {}),
                 ...(chat.outputSchema === undefined ? {} : { outputSchema: chat.outputSchema }),
               } as typeof params);
             }
@@ -258,12 +285,12 @@ hooks: [../../hooks.json]
 ---
 `;
 
-const ANTIGRAVITY_EVAL_AGENT_NAME = "agent-eval";
+const ANTIGRAVITY_WORKSPACE_AGENT_NAME = "workspace";
 
-/** An isolated agent profile for eval runs with harness tools but no user customizations or MCP. */
-const ANTIGRAVITY_EVAL_AGENT = `---
-name: ${ANTIGRAVITY_EVAL_AGENT_NAME}
-description: Runs isolated agent evaluations for a host application.
+/** An isolated agent profile with harness tools and no user customizations or MCP. */
+const ANTIGRAVITY_WORKSPACE_AGENT = `---
+name: ${ANTIGRAVITY_WORKSPACE_AGENT_NAME}
+description: Runs isolated workspace tasks for a host application.
 mainAgent: true
 subagent: false
 inheritCustomizations: false
@@ -346,49 +373,42 @@ interface AntigravityPreToolUseRule {
 }
 
 // agy runs its full coding agent when it cannot load the one asked for, and a few built-in tools
-// stay even in an empty agent. The hook refuses every tool but the host's in both cases.
+// stay even in an empty agent. The hook refuses every tool outside the allowed set in both cases.
 const antigravityHooks = (
-  windows: boolean,
-  evalRules?: ReadonlyArray<AntigravityPreToolUseRule>,
-) => {
-  const command = antigravityDenyCommand(windows);
-  return JSON.stringify({
+  chatRules: ReadonlyArray<AntigravityPreToolUseRule>,
+  workspaceRules?: ReadonlyArray<AntigravityPreToolUseRule>,
+) =>
+  JSON.stringify({
     chat: {
-      PreToolUse: [
-        {
-          matcher: antigravityOtherTools,
-          hooks: [{ type: "command", command }],
-        },
-      ],
+      PreToolUse: chatRules,
     },
-    ...(evalRules === undefined
+    ...(workspaceRules === undefined
       ? {}
-      : { [ANTIGRAVITY_EVAL_AGENT_NAME]: { PreToolUse: evalRules } }),
+      : { [ANTIGRAVITY_WORKSPACE_AGENT_NAME]: { PreToolUse: workspaceRules } }),
   });
-};
 
-function antigravityEvalHookRules(
+function antigravityHookRules(
   windows: boolean,
   allowedTools: ReadonlyArray<string> | undefined,
   mcpServers: ReadonlyArray<ChatMcpServer> | undefined,
 ): ReadonlyArray<AntigravityPreToolUseRule> {
-  if (allowedTools === undefined || allowedTools.length === 0) {
+  const tools = allowedTools ?? [];
+  if (tools.includes("*")) {
     return [];
   }
-  const mcpPrefixes = normalizeEvalMcpServers(mcpServers).map((server) => `mcp_${server.name}_*`);
-  const matcher = antigravityDenyOtherTools([
-    `${ANTIGRAVITY_HOST_TOOLS}*`,
-    ...mcpPrefixes,
-    ...allowedTools,
-  ]);
+  const mcpPrefixes = normalizeMcpServers(mcpServers).map((server) => `mcp_${server.name}_*`);
+  const matcher =
+    tools.length === 0 && mcpPrefixes.length === 0
+      ? antigravityOtherTools
+      : antigravityDenyOtherTools([`${ANTIGRAVITY_HOST_TOOLS}*`, ...mcpPrefixes, ...tools]);
   if (matcher === null) return [];
   return [{ matcher, hooks: [{ type: "command", command: antigravityDenyCommand(windows) }] }];
 }
 
-function antigravityEvalMcpServers(
+function antigravityMcpServers(
   servers: ReadonlyArray<ChatMcpServer> | undefined,
 ): ReadonlyArray<Record<string, unknown>> {
-  return normalizeEvalMcpServers(servers).map((server) =>
+  return normalizeMcpServers(servers).map((server) =>
     server.kind === "http"
       ? {
           type: "http",
@@ -451,7 +471,7 @@ const antigravityChatMessage = (host: AntigravityChatHost) => (line: Uint8Array)
     );
   if (server?.url !== undefined) {
     const chat = host.get(host.chatOf(server.url));
-    const extraServers = chat.mode === "agent" ? antigravityEvalMcpServers(chat.mcpServers) : [];
+    const extraServers = antigravityMcpServers(chat.mcpServers);
     return rewrite({
       ...(extraServers.length > 0
         ? { mcpServers: [...(params?.mcpServers ?? []), ...extraServers] }
@@ -484,7 +504,8 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
       const path = yield* Path.Path;
       const windows = yield* HostProcess.isWindows;
       const files = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-      let latestEvalRules: ReadonlyArray<AntigravityPreToolUseRule> | undefined;
+      let latestChatRules = antigravityHookRules(windows, undefined, undefined);
+      let latestWorkspaceRules: ReadonlyArray<AntigravityPreToolUseRule> | undefined;
       return ChildProcessSpawner.make(
         Effect.fnUntraced(function* (command) {
           if (command._tag !== "StandardCommand") return yield* spawner.spawn(command);
@@ -509,12 +530,18 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
 
           const threadId = yield* AgentScopeThreadId;
           const chat = threadId === undefined ? undefined : host.find?.(threadId);
-          const isAgent = chat?.mode === "agent";
-          const agentName = isAgent ? ANTIGRAVITY_EVAL_AGENT_NAME : "chat";
-          if (isAgent) {
-            latestEvalRules = antigravityEvalHookRules(windows, chat.allowedTools, chat.mcpServers);
+          const builtInTools = hasBuiltInTools(chat);
+          const agentName = builtInTools ? ANTIGRAVITY_WORKSPACE_AGENT_NAME : "chat";
+          if (builtInTools) {
+            latestWorkspaceRules = antigravityHookRules(
+              windows,
+              chat.allowedTools,
+              chat.mcpServers,
+            );
+          } else if (chat !== undefined) {
+            latestChatRules = antigravityHookRules(windows, undefined, chat.mcpServers);
           }
-          const hooks = antigravityHooks(windows, latestEvalRules);
+          const hooks = antigravityHooks(latestChatRules, latestWorkspaceRules);
 
           // The adapter copies the user's own setup into the profile, permission rules included, so agy
           // gets a folder of its own and shares only the sign-in. A resumed chat reads its hooks from
@@ -537,10 +564,10 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
               `${ANTIGRAVITY_DENIAL}\n`,
             ]);
           }
-          if (isAgent) {
+          if (builtInTools) {
             configFiles.push([
-              path.join(config, "agents", ANTIGRAVITY_EVAL_AGENT_NAME, "agent.md"),
-              ANTIGRAVITY_EVAL_AGENT,
+              path.join(config, "agents", ANTIGRAVITY_WORKSPACE_AGENT_NAME, "agent.md"),
+              ANTIGRAVITY_WORKSPACE_AGENT,
             ]);
           }
           yield* Effect.forEach(
