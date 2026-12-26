@@ -1,0 +1,222 @@
+name: AgentCore Release
+
+on:
+  push:
+    tags: ["agent-core-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example agent-core-v0.1.0). Leave empty for a dry run.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+jobs:
+  build:
+    if: github.repository == 'fcakyon/alcode'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      AGENT_CORE_TARGET: ${{ matrix.target }}
+      AGENT_CORE_BIN: apps/server/dist-exe/agent-core/agent-core-${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-15
+          - target: linux-x64
+            runner: ubuntu-latest
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ -z "$RELEASE_TAG" ]]; then
+            version=0.0.0-dryrun
+          elif [[ "$RELEASE_TAG" =~ ^agent-core-v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] &&
+            git check-ref-format "refs/tags/$RELEASE_TAG"; then
+            version=${RELEASE_TAG#agent-core-v}
+          else
+            echo 'Expected an AgentCore release tag such as agent-core-v0.1.0' >&2
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3...
+          save-pnpm-store: "false"
+
+      - name: Build AgentCore
+        working-directory: apps/server/src/agentCore
+        run: vp pack
+
+      # GNU strip moves the Linux SEA payload out of its ELF note segment.
+      - name: Strip and sign macOS executable
+        if: matrix.target == 'darwin-arm64'
+        run: |
+          strip -x "$AGENT_CORE_BIN"
+          codesign --force --sign - "$AGENT_CORE_BIN"
+
+      - name: Package executable
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          directory=$(dirname "$AGENT_CORE_BIN")
+          archive="$RUNNER_TEMP/agent-core-$VERSION-$AGENT_CORE_TARGET.tar.gz"
+          mv "$AGENT_CORE_BIN" "$directory/agent-core"
+          chmod 0755 "$directory/agent-core"
+          TZ=UTC touch -t 200001010000 "$directory/agent-core"
+          COPYFILE_DISABLE=1 tar --format ustar -czf "$archive" -C "$directory" agent-core
+          wc -c "$directory/agent-core" "$archive"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test packaged executable
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          mkdir "$scratch/state"
+          tar -xzf "$ARCHIVE" -C "$scratch"
+          node --input-type=module - "$scratch/agent-core" "$scratch/state" <<'NODE'
+          import assert from 'node:assert/strict'
+          import { spawn } from 'node:child_process'
+          import { once } from 'node:events'
+          import { createInterface } from 'node:readline'
+
+          const [bin, state] = process.argv.slice(2)
+          const child = spawn(bin, [state], {
+            env: { HOME: state, PATH: '', TMPDIR: state },
+            stdio: ['pipe', 'pipe', 'inherit'],
+            signal: AbortSignal.timeout(30_000),
+            killSignal: 'SIGKILL',
+          })
+          let ready = false
+          let status = false
+
+          try {
+            const output = createInterface({ input: child.stdout })
+            const read = async () => {
+              for await (const line of output) {
+                const message = JSON.parse(line)
+                if (message.event === 'error') throw new Error(message.message)
+                if (message.event === 'ready' && !ready) {
+                  ready = true
+                  child.stdin.write('{"method":"status","provider":"claude"}\n')
+                } else if (ready && message.event === 'status' && message.provider === 'claude' && !status) {
+                  status = true
+                  child.stdin.end()
+                }
+              }
+            }
+            const [[code, signal]] = await Promise.all([once(child, 'close'), read()])
+            assert.equal(code, 0, `Expected clean exit after stdin EOF (signal: ${signal})`)
+            assert.ok(ready && status, 'Expected ready followed by Claude status')
+            console.log('AgentCore emitted ready and Claude status, then exited 0 after EOF')
+          } finally {
+            child.kill('SIGKILL')
+          }
+          NODE
+
+      - name: Upload archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-core-${{ matrix.target }}
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.repository == 'fcakyon/alcode' && (github.event_name == 'push' || inputs.tag != '')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: agent-core-release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          pattern: agent-core-*
+          merge-multiple: true
+
+      - name: Publish release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=${RELEASE_TAG#agent-core-v}
+          archives=(agent-core-"$version"-{darwin-arm64,linux-arm64,linux-x64}.tar.gz)
+          repository="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          download="$repository/releases/download/$RELEASE_TAG"
+          for archive in "${archives[@]}"; do
+            if [[ ! -s "$archive" ]]; then
+              echo "Missing archive $archive" >&2
+              exit 1
+            fi
+          done
+          sha256sum "${archives[@]}" > SHA256SUMS
+
+          tag_ref="refs/tags/$RELEASE_TAG"
+          existing_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" \
+            --jq ".[] | select(.ref == \"$tag_ref\") | .ref")
+          if [[ -n "$existing_ref" ]]; then
+            tagged_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$existing_ref" --jq .sha)
+            if [[ "$tagged_sha" != "$GITHUB_SHA" ]]; then
+              echo "$RELEASE_TAG points to $tagged_sha but the archives were built from $GITHUB_SHA" >&2
+              exit 1
+            fi
+          fi
+
+          {
+            printf 'Built from commit [%s](%s/commit/%s).\n\n' "$GITHUB_SHA" "$repository" "$GITHUB_SHA"
+            for archive in "${archives[@]}"; do
+              printf -- '- [%s](%s/%s)\n' "$archive" "$download" "$archive"
+            done
+            printf '\nVerify each archive against [SHA256SUMS](%s/SHA256SUMS).\n' "$download"
+          } > release-notes.md
+
+          release_id=$(gh api graphql -F query=@- -f owner="${GITHUB_REPOSITORY%/*}" \
+            -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$RELEASE_TAG" --jq '.data.repository.release.id // empty' <<'GRAPHQL'
+          query($owner: String!, $repo: String!, $tag: String!) {
+            repository(owner: $owner, name: $repo) { release(tagName: $tag) { id } }
+          }
+          GRAPHQL
+          )
+          if [[ -n "$release_id" ]]; then
+            gh release upload "$RELEASE_TAG" "${archives[@]}" SHA256SUMS --clobber
+            gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA" --title "AgentCore v$version" \
+              --notes-file release-notes.md --draft=false --prerelease=false --latest=false
+          else
+            gh release create "$RELEASE_TAG" "${archives[@]}" SHA256SUMS --target "$GITHUB_SHA" \
+              --title "AgentCore v$version" --notes-file release-notes.md --latest=false
+          fi
