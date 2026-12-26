@@ -37,6 +37,7 @@
         "fixtures/*/*.js",
         // Upstream's catalog check, kept as is. AlCode runs check-alcode-i18n.ts instead.
         "i18n-check.ts",
+        "generate-mobile-wrapped.ts",
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "macos-after-pack.ts",
@@ -119,6 +120,8 @@
       "entry": [
         "cloudflare.config.ts!",
         "src/epubPreviewMain.tsx!",
+        "src/components/wrapped/mobileWrappedEntry.tsx!",
+        "src/components/wrapped/mobileWrappedUtilsShim.ts!",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
       ],

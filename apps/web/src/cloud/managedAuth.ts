@@ -30,8 +30,18 @@ export function activateManagedRelayAuthentication(
   });
 }
 
+let restoredAccountId: string | null = null;
+
+/** A saved sign-in that loaded late looks like a new one: signed out, then an account. */
+export const isRestoredAccount = (accountId: string) => accountId === restoredAccountId;
+
+export function setRestoredAccount(accountId: string | null): void {
+  restoredAccountId = accountId;
+}
+
 // A failed route removal fails the switch, so the next account never activates over the old routes.
 async function cleanUpManagedRelayAccount(): Promise<void> {
+  restoredAccountId = null;
   const [removal, tokenReset] = await Promise.all([
     runAtomCommand(appAtomRegistry, environmentCatalog.removeRelayEnvironments, undefined, {
       reportFailure: false,
