@@ -952,6 +952,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
                     id: `${kind}-${oid}`,
                     oid,
                     messageHeadline: oid,
+                    messageBody: "",
                     committedDate: "2026-07-05T00:00:00Z",
                     parents: { totalCount: oid === "merge" ? 2 : 1 },
                     authors: { nodes: [] },

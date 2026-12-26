@@ -1,4 +1,7 @@
-import { trimOptionalString as trimmed } from "@t3tools/source-control-core/server/pullRequestUtils";
+import {
+  splitCommitMessage,
+  trimOptionalString as trimmed,
+} from "@t3tools/source-control-core/server/pullRequestUtils";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
@@ -176,6 +179,7 @@ const RawRevertTargetSchema = Schema.Struct({
 const RawCommitSchema = Schema.Struct({
   id: TrimmedNonEmptyString,
   title: Schema.optional(Schema.NullOr(Schema.String)),
+  message: Schema.optional(Schema.NullOr(Schema.String)),
   committed_date: Schema.optional(Schema.NullOr(Schema.String)),
   created_at: Schema.optional(Schema.NullOr(Schema.String)),
   parent_ids: Schema.optional(Schema.Array(Schema.String)),
@@ -1144,9 +1148,11 @@ export function decodeCommitsJson(
     if (Exit.isFailure(commit)) continue;
     const committedDate = trimmed(commit.value.committed_date) ?? trimmed(commit.value.created_at);
     if (committedDate === null) continue;
+    const split = commit.value.message ? splitCommitMessage(commit.value.message) : null;
     commits.push({
       oid: commit.value.id,
-      messageHeadline: commit.value.title ?? "",
+      messageHeadline: commit.value.title ?? split?.messageHeadline ?? "",
+      ...(split?.messageBody === undefined ? {} : { messageBody: split.messageBody }),
       committedDate,
       ...(commit.value.stats === null || commit.value.stats === undefined
         ? {}

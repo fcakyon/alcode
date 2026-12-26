@@ -619,6 +619,7 @@ fragment PullRequestActivityFields on PullRequest {
         id
         oid
         messageHeadline
+        messageBody
         committedDate
         # Without a page: GitHub charges one for each of the hundred commits.
         parents {

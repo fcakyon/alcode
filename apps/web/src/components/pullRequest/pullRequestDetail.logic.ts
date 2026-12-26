@@ -66,6 +66,7 @@ import type {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
 } from "@t3tools/contracts/threadPullRequest";
+import { commitMessageBody } from "@t3tools/client-runtime/pull-request-commit";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
@@ -469,6 +470,7 @@ export interface PullRequestTimelineEvent {
   readonly kind: "opened" | "commit" | "comment" | "review" | "merged" | "closed";
   readonly title: string;
   readonly body: string | null;
+  readonly commitMessageBody?: string | null;
   readonly markdown: boolean;
   readonly url: string | null;
   readonly actor: PullRequestActor | null;
@@ -904,6 +906,7 @@ export function buildPullRequestTimeline(
       kind: "commit" as const,
       title: resolve(msg`Commit ${{ sha: commit.oid.slice(0, 7) }}`),
       body: commit.messageHeadline || null,
+      commitMessageBody: commitMessageBody(commit),
       markdown: false,
       url: null,
       actor: commit.authors?.[0] ?? null,

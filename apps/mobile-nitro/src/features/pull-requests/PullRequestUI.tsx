@@ -206,14 +206,16 @@ function formatCount(value: number): string {
 export const DiffStats = memo(function DiffStats(props: {
   readonly additions: number;
   readonly deletions: number;
+  readonly fontSize?: number;
 }) {
   const theme = useTheme();
+  const fontSize = props.fontSize ?? 12;
   return (
     <View layout={DIFF_STATS_LAYOUT}>
-      <Text fontSize={12} fontWeight="medium" color={theme.online}>
+      <Text fontSize={fontSize} fontWeight="medium" color={theme.online}>
         {`+${formatCount(props.additions)}`}
       </Text>
-      <Text fontSize={12} fontWeight="medium" color={theme.danger}>
+      <Text fontSize={fontSize} fontWeight="medium" color={theme.danger}>
         {`−${formatCount(props.deletions)}`}
       </Text>
     </View>

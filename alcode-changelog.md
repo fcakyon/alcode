@@ -52,6 +52,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 - fix: Track Nitro-managed children explicitly in iOS `KeyboardInsetHostView` so UIKit system subviews inserted during text editing cannot displace the composer behind the keyboard ([#55288](https://github.com/pingdotgg/t3code/issues/55288), [PR #59216](https://github.com/pingdotgg/t3code/pull/59216)).
 - fix: Keep a silent remote connection until its replacement has connected, so a link that stalls for a few seconds no longer restarts every subscription ([#65141](https://github.com/pingdotgg/t3code/issues/65141)). The replacement's `/ws` URL carries `replaces=silent-socket` or `replaces=resume`, and asset request traces record the response size and range, so a server trace shows why a client reconnected and how large its downloads were.
 - fix: Keep inline videos loaded on Nitro mobile when the connection drops, instead of restarting them or falling back to the raw GitHub URL, and reuse downloaded pull request and message images after a reconnect.
+- feat: Show relative commit timestamps (`5m ago`, `12h ago`, `2d ago`, `just now`) by default on mobile PR timeline commits with an inline accordion for the full headline, body, author(s), exact timestamp, and copy actions on Nitro mobile and React Native (plus inline body expansion on web), backed by an optional `messageBody` field on `PullRequestCommit`.
 
 ## Codex
 

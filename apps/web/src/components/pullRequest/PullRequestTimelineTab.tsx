@@ -679,21 +679,25 @@ function CommitEvent({
   onOpen: (oid: string) => void;
 }) {
   const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
   return (
-    <button
-      type="button"
-      className="group relative mb-5 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      aria-label={gt`View commit ${{ sha: event.id }}`}
-      onClick={() => onOpen(event.id)}
-    >
+    <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
       <ActorTimelineMarker
         actors={event.commitAuthors}
         fallback={<GitCommitHorizontalIcon className="size-3.5" />}
       />
-      <div className="flex min-w-0 items-center gap-2.5 py-1.5">
-        <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 items-center gap-2 py-1.5">
+        <button
+          type="button"
+          className="min-w-0 flex-1 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-label={gt`View commit ${{ sha: event.id }}`}
+          onClick={() => onOpen(event.id)}
+        >
           <div
-            className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary"
+            className={cn(
+              "text-xs font-semibold text-foreground transition-colors group-hover:text-primary",
+              expanded ? "whitespace-normal break-words" : "truncate",
+            )}
             dir={event.body ? textDirection(event.body) : undefined}
           >
             {event.body ?? gt`Untitled commit`}
@@ -703,17 +707,38 @@ function CommitEvent({
             <span>
               <RelativeTime timestamp={event.at} />
             </span>
+            {event.commitMessageBody != null && !expanded ? (
+              <span className="rounded bg-muted px-1 leading-3 text-muted-foreground">···</span>
+            ) : null}
           </div>
-        </div>
+        </button>
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          className="shrink-0"
+          aria-expanded={expanded}
+          aria-label={expanded ? gt`Hide commit message` : gt`Show commit message`}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("size-3.5 transition-transform", expanded && "rotate-180")}
+          />
+        </Button>
         {event.additions !== null && event.deletions !== null ? (
           <PullRequestDiffStat
             additions={event.additions}
             deletions={event.deletions}
-            className="ml-auto shrink-0 font-mono text-3xs"
+            className="shrink-0 font-mono text-3xs"
           />
         ) : null}
       </div>
-    </button>
+      {expanded && event.commitMessageBody != null ? (
+        <p className="mt-1.5 whitespace-pre-wrap rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
+          {event.commitMessageBody}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import {
   isCommitSha,
+  splitCommitMessage,
   trimOptionalString as trimmed,
   toIsoUtc,
 } from "@t3tools/source-control-core/server/pullRequestUtils";
@@ -536,7 +537,7 @@ export function decodeCommitsJson(
     const rawAuthor = trimmed(commit.author?.raw);
     commits.push({
       oid: commit.hash,
-      messageHeadline: (commit.message ?? "").split("\n")[0] ?? "",
+      ...splitCommitMessage(commit.message),
       committedDate: toIsoUtc(committedDate),
       authors:
         linkedAuthor !== null

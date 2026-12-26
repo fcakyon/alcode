@@ -441,6 +441,7 @@ describe("pull request detail decoding", () => {
       {
         oid: "abc1234",
         messageHeadline: "Ship the timeline",
+        messageBody: "",
         committedDate: "2026-07-05T00:00:00Z",
         authors: [{ login: "octocat", name: "Octo Cat" }, { name: "Pair Author" }],
       },
@@ -483,6 +484,7 @@ describe("pull request detail decoding", () => {
                 ({ authors, ...commit }) => ({
                   commit: {
                     id: "commit-id",
+                    messageBody: "",
                     parents: { totalCount: 1 },
                     ...commit,
                     authors: {
@@ -662,6 +664,30 @@ describe("pull request detail decoding", () => {
     const detail = expectSuccess(activity(JSON.parse(detailJson) as Record<string, unknown>));
     expect(detail.comments.map((comment) => comment.id)).toEqual(["r1", "c1", "r2"]);
     expect(detail.comments.at(-1)?.reviewState).toBe("APPROVED");
+    expect(detail.commits[0]).not.toHaveProperty("messageBody");
+  });
+
+  it("keeps normalized commit message bodies and omits blank ones", () => {
+    const detail = expectSuccess(
+      activity({
+        commits: [
+          {
+            oid: "abc1234",
+            messageHeadline: "Add body",
+            messageBody: "\r\n  First line\r\nSecond line  \r\n",
+            committedDate: "2026-07-05T00:00:00Z",
+          },
+          {
+            oid: "def5678",
+            messageHeadline: "Blank body",
+            messageBody: "   \n\t  ",
+            committedDate: "2026-07-06T00:00:00Z",
+          },
+        ],
+      }),
+    );
+    expect(detail.commits[0]?.messageBody).toBe("  First line\nSecond line");
+    expect(detail.commits[1]).not.toHaveProperty("messageBody");
   });
 
   it("drops the bodyless review GitHub opens to hold line comments", () => {

@@ -248,6 +248,7 @@ export type PullRequestLabelCandidateList = typeof PullRequestLabelCandidateList
 export const PullRequestCommit = Schema.Struct({
   oid: TrimmedNonEmptyString,
   messageHeadline: Schema.String,
+  messageBody: Schema.optional(Schema.String),
   committedDate: IsoDateTime,
   additions: Schema.optional(NonNegativeInt),
   deletions: Schema.optional(NonNegativeInt),

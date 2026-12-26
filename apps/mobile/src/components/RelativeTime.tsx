@@ -1,5 +1,6 @@
 import {
   formatCompactRelativeTime,
+  formatRelativeTimeLabel,
   formatRelativeTimeSentence,
   msUntilRelativeTimeChange,
   type RelativeTimeSentence,
@@ -7,9 +8,14 @@ import {
 import { useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 
-// `sentence` wraps the time in one translated message ("asked 5m ago"); otherwise a compact
-// "5m". A component because the React Compiler caches inline calls on the timestamp alone.
-export function RelativeTime(props: { timestamp: string; sentence?: RelativeTimeSentence }) {
+// `sentence` wraps the time in one translated message ("asked 5m ago"). `format="label"` renders
+// "5m ago". Otherwise a compact "5m". A component because the React Compiler caches inline calls
+// on the timestamp alone.
+export function RelativeTime(props: {
+  timestamp: string;
+  sentence?: RelativeTimeSentence;
+  format?: "compact" | "label";
+}) {
   const messages = useMessages();
   const subscribe = (onChange: () => void) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -27,6 +33,8 @@ export function RelativeTime(props: { timestamp: string; sentence?: RelativeTime
   const getSnapshot = () =>
     props.sentence
       ? formatRelativeTimeSentence(props.timestamp, props.sentence, messages)
-      : formatCompactRelativeTime(props.timestamp, messages);
+      : props.format === "label"
+        ? formatRelativeTimeLabel(props.timestamp, messages)
+        : formatCompactRelativeTime(props.timestamp, messages);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
