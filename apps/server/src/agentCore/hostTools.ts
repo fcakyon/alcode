@@ -17,12 +17,29 @@ type HostToolResult = Pick<
   "output" | "isError"
 >;
 
-/** What the host application decides about a chat: its system prompt and its only tools. */
-type HostChat = Pick<ChatRequest, "system" | "tools">;
+/** What the host application decides about a chat: its system prompt, tools, and options. */
+export type HostChat = Pick<
+  ChatRequest,
+  "system" | "tools" | "cwd" | "outputSchema" | "allowedTools" | "mcpServers"
+>;
 
-interface Chat extends HostChat {
+export interface HostTurnTelemetry {
+  readonly durationMs?: number;
+  readonly costUsd?: number;
+}
+
+export interface Chat extends HostChat {
+  outputSchema: Record<string, unknown> | undefined;
+  turnTelemetry: HostTurnTelemetry | undefined;
   readonly token: string;
   readonly pending: Map<string, (result: HostToolResult) => void>;
+}
+
+/** True when the chat enables one or more built-in CLI tools. */
+export function hasBuiltInTools<T extends Pick<HostChat, "allowedTools">>(
+  chat: T | undefined,
+): chat is T & { readonly allowedTools: ReadonlyArray<string> } {
+  return chat !== undefined && chat.allowedTools !== undefined && chat.allowedTools.length > 0;
 }
 
 interface McpMessage {
@@ -50,6 +67,9 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
     if (chat === undefined) throw new Error(`No open chat for ${chatId}.`);
     return chat;
   };
+
+  /** An open chat if one exists, without throwing for non-chat probes. */
+  const find = (chatId: string): Chat | undefined => chats.get(chatId);
 
   /** The chat an `endpoint` belongs to, from its path. */
   const chatOf = (url: string) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
@@ -123,15 +143,55 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
 
   return {
     get,
+    find,
     chatOf,
     call,
-    open: (chatId: string, { system, tools }: HostChat) => {
+    open: (chatId: string, config: HostChat) => {
       const token = NodeCrypto.randomBytes(32).toString("hex");
-      chats.set(chatId, { token, system, tools, pending: new Map() });
+      chats.set(chatId, {
+        token,
+        system: config.system,
+        tools: config.tools,
+        outputSchema: config.outputSchema,
+        turnTelemetry: undefined,
+        ...(config.cwd !== undefined ? { cwd: config.cwd } : {}),
+        ...(config.allowedTools !== undefined ? { allowedTools: config.allowedTools } : {}),
+        ...(config.mcpServers !== undefined ? { mcpServers: config.mcpServers } : {}),
+        pending: new Map(),
+      });
       return {
         endpoint: `http://127.0.0.1:${port}/${encodeURIComponent(chatId)}`,
         authorizationHeader: `Bearer ${token}`,
       };
+    },
+    setOutputSchema: (chatId: string, outputSchema: Record<string, unknown> | undefined) => {
+      const chat = chats.get(chatId);
+      if (chat !== undefined) chat.outputSchema = outputSchema;
+    },
+    recordTurnTelemetry: (chatId: string, telemetry: HostTurnTelemetry) => {
+      const chat = chats.get(chatId);
+      if (chat === undefined) return;
+      const previous = chat.turnTelemetry;
+      const durationMs =
+        telemetry.durationMs === undefined
+          ? previous?.durationMs
+          : (previous?.durationMs ?? 0) + telemetry.durationMs;
+      const costUsd =
+        telemetry.costUsd === undefined
+          ? previous?.costUsd
+          : Math.round(((previous?.costUsd ?? 0) + telemetry.costUsd) * 1e10) / 1e10;
+      if (durationMs === undefined && costUsd === undefined) return;
+      chat.turnTelemetry = {
+        ...(durationMs === undefined ? {} : { durationMs }),
+        ...(costUsd === undefined ? {} : { costUsd }),
+      };
+    },
+    consumeTurnTelemetry: (chatId: string): HostTurnTelemetry | undefined => {
+      const chat = chats.get(chatId);
+      if (chat === undefined) return undefined;
+      const telemetry = chat.turnTelemetry;
+      chat.turnTelemetry = undefined;
+      return telemetry;
     },
     resolve: (chatId: string, call: string, result: HostToolResult) => {
       const chat = chats.get(chatId);
