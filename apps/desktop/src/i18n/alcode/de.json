@@ -84,9 +84,8 @@
   "8e87a705b94895b2": "Läuft",
   "153dca26049e2574": "Fertig",
   "15166c1be00d83be": "Nicht verfügbar",
-  "552e139c0166cffe": "Im Tempo",
-  "4596d8bda5343043": [["points"], " Pkt. darüber"],
-  "742a6177aefee901": [["points"], " Pkt. darunter"],
+  "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
+  "969998aae92707cc": [["remaining"], " % übrig, ", ["target"], " % bei gleichmäßigem Tempo"],
   "47758ddf072d9633": "Sitzung",
   "2e8ae3eb931fdfe5": "Woche",
   "630ffb7626a9499a": "Nutzungstempo"

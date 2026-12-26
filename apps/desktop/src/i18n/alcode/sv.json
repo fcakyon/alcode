@@ -84,9 +84,8 @@
   "8e87a705b94895b2": "Körs",
   "153dca26049e2574": "Klar",
   "15166c1be00d83be": "Inte tillgängligt",
-  "552e139c0166cffe": "I takt",
-  "4596d8bda5343043": [["points"], " pe över"],
-  "742a6177aefee901": [["points"], " pe under"],
+  "b7d2b3e87fd73e81": [["remaining"], " % kvar"],
+  "969998aae92707cc": [["remaining"], " % kvar, ", ["target"], " % vid jämn takt"],
   "47758ddf072d9633": "Session",
   "2e8ae3eb931fdfe5": "Vecka",
   "630ffb7626a9499a": "Användningstakt"

@@ -84,9 +84,8 @@
   "8e87a705b94895b2": "Em execução",
   "153dca26049e2574": "Concluído",
   "15166c1be00d83be": "Indisponível",
-  "552e139c0166cffe": "No ritmo",
-  "4596d8bda5343043": [["points"], " pt acima"],
-  "742a6177aefee901": [["points"], " pt abaixo"],
+  "b7d2b3e87fd73e81": ["Restam ", ["remaining"], "%"],
+  "969998aae92707cc": ["Restam ", ["remaining"], "%, ", ["target"], "% em ritmo constante"],
   "47758ddf072d9633": "Sessão",
   "2e8ae3eb931fdfe5": "Semana",
   "630ffb7626a9499a": "Ritmo de uso"

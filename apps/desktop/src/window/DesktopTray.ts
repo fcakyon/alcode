@@ -1,5 +1,5 @@
 import {
-  desktopMenuBarStatusEqual,
+  desktopMenuBarThreadsEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
   isDesktopTrayEnabled,
 } from "@t3tools/client-runtime/menu-bar-status";
@@ -184,11 +184,11 @@ export const make = Effect.gen(function* () {
 
   const applySnapshot = (snapshot: DesktopMenuBarStatusSnapshot) =>
     Effect.suspend(() => {
-      if (enabled === false || desktopMenuBarStatusEqual(currentSnapshot, snapshot)) {
-        return Effect.void;
-      }
+      if (enabled === false) return Effect.void;
+      const previous = currentSnapshot;
       currentSnapshot = snapshot;
-      return renderTray;
+      // Reloading the document resets focus and scroll. Pick up pace-only changes on the next open.
+      return desktopMenuBarThreadsEqual(previous, snapshot) ? Effect.void : renderTray;
     });
 
   const unsubscribeLocaleChange = onLocaleChange(() => {

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline';"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src data:;"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>__displayName__</title>
@@ -132,37 +132,91 @@
 
       .paces {
         width: 100%;
+        table-layout: fixed;
         border-collapse: collapse;
       }
 
       .paces th,
       .paces td {
-        padding: 5px 8px;
+        padding: 4px 8px;
         text-align: start;
       }
 
-      .paces thead th {
-        padding-block: 4px;
+      .paces .window {
+        width: 88px;
       }
 
       .paces tbody th {
-        width: 100%;
         font-weight: 500;
         overflow-wrap: anywhere;
       }
 
-      .paces .pace,
-      .paces .window {
-        white-space: nowrap;
+      .provider {
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
 
-      .pace.over {
+      .logo {
+        display: flex;
+        flex: none;
+        width: 16px;
+        height: 16px;
+      }
+
+      .logo svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      .logo.codex path,
+      .logo.opencode path:last-child,
+      .logo.grok path {
+        fill: currentColor;
+      }
+
+      .pace {
         font-weight: 600;
+        line-height: 16px;
+      }
+
+      .pace.ok {
+        color: var(--completed);
+      }
+
+      .pace.behind {
         color: var(--attention);
       }
 
-      .pace.unavailable {
+      .pace.unknown {
         color: var(--text-quiet);
+      }
+
+      /* The fill is what remains. The tick is what would remain at an even pace. */
+      .meter {
+        position: relative;
+        display: block;
+        height: 3px;
+        margin: 4px 0 3px;
+        border-radius: 2px;
+        background: var(--track);
+      }
+
+      .meter i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: currentColor;
+      }
+
+      .meter b {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 9px;
+        margin-left: -1px;
+        border-radius: 1px;
+        background: var(--text);
       }
 
       .row {
@@ -303,6 +357,13 @@
   <body>
     <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
+        <symbol id="i-antigravity" viewBox="0 0 48 48">
+          <image
+            href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAB/lBMVEXdmjGjolZkjKgsmdn8cxtMjuCWdJmYxFZTi/DgoyI8n7t3o3rybG7kXEYop7Qvl8xfX/RuuHRRiPLwZDfIikMAf38VY7F/fwBfie986nh2wXS6e1qnbqefyFD1WjbgUlbcry44obYqldN/f39JsJVRsJegbqeFesSfxU//AP/1VznYVmHMwzsAVf8/v385obgpkd1/f79wvnVpu3xVsZB+wmm/P3+7XX+rbJ2FfMu/tzuIhImqqv+6wDyJxWHpPyr/Var/qlUAAAAzifRKiPQ1ldEtifEAf/8yiPlQhtMAAP9HpatVqv8A//9wfM0zhvhKmbKMc7A5f/9VqpWraIwziPvmVUgwiPUyiPgykOXyWDx2erZsgtdytnP/VVXuaDZkhufQaFIwiPOSdJKTuFe3Z3baW1TPWmbCY2rseDA3jttVqqpjtoOHpmirdXCwm03RdUfTmjX/AAD//wD///8Aqv9Kkv9atZB/f/90jJNol5JmqIWQiHeQl2yqqlWxq0YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACvBhh0AAAAgHRSTlPw6uAYC9rk+BsT8ucR2wjeCAhl1+gCAwKQDvvjFiegZqOhjQIbYGb1ogFCsP8DBExpBG+2mL0EHpuy8N8DfmYMAwMA8vPz0QKy5wH0AwHrK+npBvHoE/JykfT24+3yA/Pz51Xh7+ft8Obz7AP06OHo6PEBAQEDCvsC4OPr4OID7SALw9IAAANFSURBVHjajZRpW9pAFIWHVbSoKO5al1atVbvve3sDJkQimwgqLogCbmhVFOv213tnJoEEAnqeBz4k5809Z2YSAiZq/kP/19fN7pHaS6d2/DXb8f/k5CFAL04YJWTXOzwNYL8f6GV2BHY3NobttUQ10HvajO6/HFjx2uGsMXB62zw6iwAlEFjx/nKfNARu4cfsVw54KbAyDOuNgA543GSx3N0ddXV1HR+3tiIxXUUYgX6Y4sCRBYF069LSUuv6SX3gFgdsb29bLAhYBo/T6SwSI8YRVcAUAw4PbxAYTDNiBtz1gFMcgIkO0X9zc20pFPLpLBJuw2YQQ+WfTWtra4+orq+vC4WdfD6XzRoz6YEz+DCAwNXV1b9/l5ffnJnCzk4+lzPW1gFPoR/9B1exmJUCVqczs8gIt74F0Sd6O3BwEIvF5sPhsBWVyWQWFxfzuRH4WGfCu4MLtFM/A1ZXI5TYmYHnZoACHWW/wxEIBFKrSESciHzSHcEK8BImVL/f4Q8wLajEJPw2Afbh/QX65/2ovT2VWEAi4vwMQ2Ydxq1oD3O/IAg+HyMWKDFUaUEq524c/S3U7xeYfChKPItEhqBUA7TBhOpfFgQdkaLIJLypAbphjPuFiijhSyHypbJMpLyobS3G52uAbzOVSnnKBCmv0at2nX8OVSE2U50QrAHGKv5kKA4QDSUqRB98r+5ga9f8Uki7Fpd8KuFwgWwA9sFW9vdAVMS7shgFSGqECy16IAhPVP/cufxCmyB6QJvRp5XQIrW1q/lD5XqokhxXazjODR2Kss2/x/wJvR+bw5ZKuOSgDmjDRMwvyUHZ8BkKaqG0TITvsq1dUAOJxi+jKIfU/TjntxhQhNfcnzQGovJAcpkR6t5RQFbicxyIK2I1oIhxfkocLkVWgSI2M2ustdjiRCcuAQOUbhsfIEV75FoAV0ditx0uUWFAEBLCnGljfW8UG0HwYIfYycRARTBVUItMN5WIYJMYkDQroG1fkh96F/QQxZZkh19iJ85cskfkNSQbRkpwfxyz1ZWiRFXinGypzzcvXC6O7wZfeSLRBol7/JQQE6wGwQbSFjTKo6aSIYRDkqRE39/6fQ2rC/GQQvi8B6lEY/wHCPxYwQYpgAoAAAAASUVORK5CYII="
+            width="48"
+            height="48"
+          />
+        </symbol>
         <symbol
           id="i-branch"
           viewBox="0 0 16 16"

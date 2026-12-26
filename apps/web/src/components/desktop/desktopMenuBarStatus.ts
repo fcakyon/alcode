@@ -6,15 +6,10 @@ import {
   isDesktopTrayEnabled,
   menuBarUsagePaces,
 } from "@t3tools/client-runtime/menu-bar-status";
-import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { projectKey } from "@t3tools/client-runtime/state/entities";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import type { DesktopMenuBarStatusSnapshot } from "@t3tools/contracts/ipc";
-import {
-  collectLimitAccounts,
-  collectLimitPools,
-  displayLimitWindows,
-} from "@t3tools/shared/usageLimits";
+import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
 import type { AnyRouter } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import * as Atom from "effect/reactivity/Atom";
@@ -153,16 +148,7 @@ export function startDesktopMenuBarStatus(
       broadcastMode || resolve === null ? null : getProjectTitles(locale, resolve);
     const envLabels = broadcastMode ? null : getEnvLabels();
     if (platform === "darwin" && !broadcastMode) {
-      usagePaces ??= collectLimitPools(
-        registry.get(usageAccounts),
-        DateTime.toEpochMillis(now),
-      ).flatMap((pool) =>
-        menuBarUsagePaces(
-          pool.driver,
-          providerClients.get(pool.driver)?.label ?? pool.driver,
-          displayLimitWindows(pool),
-        ),
-      );
+      usagePaces ??= menuBarUsagePaces(registry.get(usageAccounts), DateTime.toEpochMillis(now));
     }
     const snapshot = buildDesktopMenuBarStatus({
       usagePaces,

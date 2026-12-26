@@ -8,6 +8,10 @@ import type {
 import type * as Electron from "electron";
 import { getLocale, msg, part, plural, type M } from "gt-i18n";
 
+import claudeLogo from "../../../mobile-nitro/src/features/modelPicker/icons/claudeAgent-dark.svg?raw";
+import codexLogo from "../../../mobile-nitro/src/features/modelPicker/icons/codex-dark.svg?raw";
+import grokLogo from "../../../mobile-nitro/src/features/modelPicker/icons/grok-dark.svg?raw";
+import openCodeLogo from "../../../mobile-nitro/src/features/modelPicker/icons/opencode-dark.svg?raw";
 import { escapeHtml, renderHtml } from "../DesktopHtml.ts";
 import popoverTemplate from "./macMenuBarPopover.html?raw";
 
@@ -387,19 +391,36 @@ export function buildTrayMenuTemplate(
 const QUIT_ICON_SVG =
   '<svg width="14" height="14" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.3v5.1"/><path d="M4.6 4.4a5 5 0 1 0 6.8 0"/></svg>';
 
-function renderPaceCell(marginPoints: number | null, resolve: M): string {
-  if (marginPoints === null) {
-    return `<td><span class="pace unavailable"><span aria-hidden="true">–</span><span class="sr-only">${escapeHtml(resolve(msg("Unavailable")))}</span></span></td>`;
-  }
-  const points = Math.abs(marginPoints);
-  const isOver = marginPoints < 0;
-  const label =
-    points === 0
-      ? resolve(msg("On pace"))
-      : isOver
-        ? resolve(msg({ context: "usage is over an even pace" })`${{ points }} pt over`)
-        : resolve(msg({ context: "usage is under an even pace" })`${{ points }} pt under`);
-  return `<td><span class="pace${isOver ? " over" : ""}">${escapeHtml(label)}</span></td>`;
+const PROVIDER_LOGOS: Readonly<Record<string, string>> = {
+  codex: codexLogo,
+  claudeAgent: claudeLogo,
+  grok: grokLogo,
+  opencode: openCodeLogo,
+  antigravity: '<svg><use href="#i-antigravity"/></svg>',
+};
+
+type UsagePace = NonNullable<DesktopMenuBarStatusSnapshot["usagePaces"]>[number];
+
+function renderPaceCell(
+  pace: UsagePace["session"],
+  resolve: M,
+  percent: Intl.NumberFormat,
+): string {
+  const margin = pace?.margin ?? null;
+  const tone = margin === null ? "unknown" : pace?.over ? "behind" : "ok";
+  const value =
+    margin === null
+      ? `<span aria-hidden="true">–</span><span class="sr-only">${escapeHtml(resolve(msg("Unavailable")))}</span>`
+      : escapeHtml(percent.format(margin / 100));
+  if (pace === null) return `<td class="pace ${tone}">${value}</td>`;
+  const { remaining, target } = pace;
+  const detail = escapeHtml(
+    target === null
+      ? resolve(msg`${{ remaining }}% left`)
+      : resolve(msg`${{ remaining }}% left, ${{ target }}% at even pace`),
+  );
+  const tick = target === null ? "" : `<b style="left:${target}%"></b>`;
+  return `<td class="pace ${tone}" title="${detail}">${value}<span class="meter" role="img" aria-label="${detail}"><i style="width:${remaining}%"></i>${tick}</span></td>`;
 }
 
 function renderUsagePaces(
@@ -407,10 +428,14 @@ function renderUsagePaces(
   resolve: M,
 ): string {
   if (!usagePaces?.length) return "";
-  const rows = usagePaces.map((pace) => {
-    const label = escapeHtml(pace.label);
-    return `<tr><th scope="row">${label}</th>${renderPaceCell(pace.session, resolve)}${renderPaceCell(pace.weekly, resolve)}</tr>`;
+  const percent = new Intl.NumberFormat(getLocale(), {
+    style: "percent",
+    signDisplay: "exceptZero",
   });
+  const rows = usagePaces.map(
+    (pace) =>
+      `<tr><th scope="row"><span class="provider"><span class="logo ${escapeHtml(pace.driver)}" aria-hidden="true">${PROVIDER_LOGOS[pace.driver] ?? ""}</span><span>${escapeHtml(pace.label)}</span></span></th>${renderPaceCell(pace.session, resolve, percent)}${renderPaceCell(pace.weekly, resolve, percent)}</tr>`,
+  );
   const session = escapeHtml(resolve(msg({ context: "usage limit window" })`Session`));
   const weekly = escapeHtml(resolve(msg({ context: "usage limit window" })`Weekly`));
   return `<section class="group"><table class="paces"><thead><tr><th scope="col">${escapeHtml(resolve(msg("Usage pace")))}</th><th scope="col" class="window">${session}</th><th scope="col" class="window">${weekly}</th></tr></thead><tbody>${rows.join("")}</tbody></table></section>`;

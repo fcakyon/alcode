@@ -150,7 +150,14 @@ describe("renderMacMenuBarPopoverHtml", () => {
       ...EMPTY_DESKTOP_MENU_BAR_STATUS,
       approvalCount: 2,
       workingCount: 1,
-      usagePaces: [{ label: "Claude & GPT", session: 0, weekly: -3 }],
+      usagePaces: [
+        {
+          driver: "claudeAgent",
+          label: "Claude & GPT",
+          session: { remaining: 50, target: 50, margin: 0, over: false },
+          weekly: { remaining: 32, target: 35, margin: -3, over: false },
+        },
+      ],
       attentionItems: [
         {
           environmentId: EnvironmentId.make("env-1"),
@@ -185,7 +192,7 @@ describe("renderMacMenuBarPopoverHtml", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("Core &amp; API");
     expect(html).toContain("Claude &amp; GPT");
-    expect(html).toContain("On pace");
+    expect(html).toContain("0%");
     expect(html).toContain("feat/menu-bar");
     expect(html).toContain("fca-m5max");
     expect(html).toContain("+1 more…");
@@ -198,7 +205,14 @@ describe("renderMacMenuBarPopoverHtml", () => {
     const snapshot: DesktopMenuBarStatusSnapshot = {
       ...EMPTY_DESKTOP_MENU_BAR_STATUS,
       broadcastMode: true,
-      usagePaces: [{ label: "Private model", session: 0, weekly: -3 }],
+      usagePaces: [
+        {
+          driver: "codex",
+          label: "Private model",
+          session: null,
+          weekly: { remaining: 32, target: 35, margin: -3, over: false },
+        },
+      ],
       approvalCount: 1,
       attentionItems: [
         {
