@@ -11,13 +11,22 @@ const pack = serverConfig.pack as Exclude<
 const plugins = pack.plugins as ReadonlyArray<{ readonly name: string }>;
 const outDir = "../../dist-exe/agent-core";
 const nodeVersion = rootPackageJson.engines.node;
-const windowsTargets = {
+const defaultTargets = {
+  "darwin-arm64": { platform: "darwin", arch: "arm64", nodeVersion },
+  "linux-x64": { platform: "linux", arch: "x64", nodeVersion },
+  "linux-arm64": { platform: "linux", arch: "arm64", nodeVersion },
+} as const;
+const targets = {
+  ...defaultTargets,
   "win-x64": { platform: "win", arch: "x64", nodeVersion },
   "win-arm64": { platform: "win", arch: "arm64", nodeVersion },
 } as const;
-const target = process.env.AGENT_CORE_TARGET?.trim();
-if (target && !Object.hasOwn(windowsTargets, target)) {
-  throw new Error(`Unsupported AGENT_CORE_TARGET: ${target}`);
+const target = process.env.AGENT_CORE_TARGET;
+const selectedTarget = Object.entries(targets).find(([name]) => name === target)?.[1];
+if (target !== undefined && selectedTarget === undefined) {
+  throw new Error(
+    `Unknown AGENT_CORE_TARGET ${JSON.stringify(target)}. Expected ${Object.keys(targets).join(", ")}.`,
+  );
 }
 
 export default defineConfig({
@@ -33,12 +42,7 @@ export default defineConfig({
     exe: {
       fileName: "agent-core",
       outDir,
-      targets: target
-        ? [windowsTargets[target as keyof typeof windowsTargets]]
-        : [
-            { platform: "darwin", arch: "arm64", nodeVersion },
-            { platform: "linux", arch: "x64", nodeVersion },
-          ],
+      targets: selectedTarget === undefined ? Object.values(defaultTargets) : [selectedTarget],
       // Code cache breaks import().
       seaConfig: { useCodeCache: false },
     },
