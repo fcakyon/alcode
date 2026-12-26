@@ -204,28 +204,39 @@ it.effect.each([
       assert.isFalse(yield* fs.exists(profileServers));
     } else {
       assert.equal(yield* fs.readFileString(servers), "the user's own");
-      assert.equal(
-        yield* fs.readFileString(profileServers),
-        windows ? "the user's own" : '{"mcpServers":{}}\n',
-      );
+      assert.equal(yield* fs.readFileString(profileServers), '{"mcpServers":{}}\n');
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect.each([
-  { platform: "win32", usesShim: false },
-  { platform: "linux", usesShim: true },
-] as const)(
-  "creates the Antigravity browser shim on $platform only if supported",
-  ({ platform, usesShim }) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const baseDir = yield* fs.makeTempDirectoryScoped();
-      const directory = yield* ChatOnly.prepareAntigravityNode(baseDir).pipe(
-        Effect.provideService(HostProcess.Platform, platform),
-      );
-      assert.equal(directory, usesShim ? path.join(baseDir, "antigravity-node") : undefined);
-      assert.equal(yield* fs.exists(path.join(baseDir, "antigravity-node", "node")), usesShim);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect("finds the Antigravity browser helper beside a Windows program", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const install = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(install, "antigravity-node");
+    const prepare = ChatOnly.prepareAntigravityNode(path.join(install, "state")).pipe(
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(HostProcess.ExecutablePath, path.join(install, "agent-core.exe")),
+    );
+    assert.isUndefined(yield* prepare);
+    yield* fs.makeDirectory(directory);
+    yield* fs.writeFileString(path.join(directory, "node.exe"), "");
+    assert.equal(yield* prepare, directory);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("writes the Antigravity browser helper on POSIX", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped();
+    const directory = yield* ChatOnly.prepareAntigravityNode(baseDir).pipe(
+      Effect.provideService(HostProcess.Platform, "linux"),
+    );
+    assert.equal(directory, path.join(baseDir, "antigravity-node"));
+    const info = yield* fs.stat(path.join(baseDir, "antigravity-node", "node"));
+    // Windows file systems keep no execute bits.
+    if (!windowsHost) assert.equal(info.mode & 0o777, 0o755);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

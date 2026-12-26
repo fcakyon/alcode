@@ -156,6 +156,7 @@ const ANTIGRAVITY_CONFIG = JSON.stringify({
 });
 
 const ANTIGRAVITY_SETTINGS = JSON.stringify({ auth: { type: "oauth-personal" } });
+const ANTIGRAVITY_NO_SERVERS = '{"mcpServers":{}}\n';
 const ANTIGRAVITY_SIGN_IN_FILES = ["antigravity-oauth-token", "acp_token.json"];
 
 interface AntigravityMessage {
@@ -306,8 +307,19 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
           if (yield* Effect.isSuccess(fs.readLink(userServers))) {
             yield* fs.remove(userServers, { force: true });
             yield* fs
-              .writeFileString(userServers, `{"mcpServers":{}}\n`, { flag: "wx" })
+              .writeFileString(userServers, ANTIGRAVITY_NO_SERVERS, { flag: "wx" })
               .pipe(Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.void));
+          } else if (windows) {
+            // Windows gets a copy, which the adapter leaves alone once it differs from the user's.
+            const current = yield* fs
+              .readFileString(userServers)
+              .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined));
+            if (current !== undefined && current !== ANTIGRAVITY_NO_SERVERS) {
+              yield* writeFileStringAtomically({
+                filePath: userServers,
+                contents: ANTIGRAVITY_NO_SERVERS,
+              }).pipe(Effect.provide(files));
+            }
           }
 
           // The adapter reads this log to wait for the user's MCP servers, which never start here.
@@ -336,14 +348,19 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
 /**
  * The driver runs `node -e` to catch the links agy would open in a browser, and the built program
  * brings no Node. Last on that driver's PATH, this answers the one call where none is installed.
+ * The Windows package ships it as `antigravity-node/node.exe` beside the program.
  */
 export const prepareAntigravityNode = Effect.fn("AgentCore.prepareAntigravityNode")(function* (
   baseDir: string,
 ) {
-  // The Windows browser helper is launched directly, so it needs a real node.exe on PATH.
-  if (yield* HostProcess.isWindows) return undefined;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  // Windows launches the helper directly, so it must be an executable and no script.
+  if (yield* HostProcess.isWindows) {
+    const executablePath = yield* HostProcess.ExecutablePath;
+    const bundled = path.join(path.dirname(executablePath), "antigravity-node");
+    return (yield* fs.exists(path.join(bundled, "node.exe"))) ? bundled : undefined;
+  }
   const directory = path.join(baseDir, "antigravity-node");
   yield* fs.makeDirectory(directory, { recursive: true });
   yield* fs.writeFileString(
