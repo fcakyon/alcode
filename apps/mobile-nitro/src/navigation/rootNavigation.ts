@@ -38,7 +38,7 @@ import { environmentProjects, environmentThreadShells } from "../state/threads.t
 import { alert, setComposeTabHidden } from "../ui/uikit.ts";
 import { type AppLink, parseAppLink } from "./appLinks.ts";
 import { notificationLinkFromBody, threadDeepLinkOnScreen } from "./notificationLinks.ts";
-import { isPresentedRoute, SHEET_CLOSE_MS } from "./routePresentations.ts";
+import { isPresentedRoute } from "./routePresentations.ts";
 import {
   getTabSplitController,
   getTabSplitLayout,
@@ -593,6 +593,7 @@ export function openAppLink(link: AppLink): void {
       return;
     }
     case "mcp-install": {
+      const SHEET_CLOSE_MS = 600;
       const install = parseMcpInstallLink(link.search);
       openAppLink({ kind: "settings", screen: { name: "Tools" } });
       // Opening Tools closes a sheet over it, and an alert or chooser shown meanwhile is lost.

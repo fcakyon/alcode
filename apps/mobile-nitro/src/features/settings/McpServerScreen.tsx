@@ -29,7 +29,6 @@ import { View } from "nitro-ui-renderer";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
-import { SHEET_CLOSE_MS } from "../../navigation/routePresentations.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
@@ -52,6 +51,10 @@ type Editor = NonNullable<ReturnType<typeof useMcpServerEditor>>;
 type FormSection = ReturnType<typeof draftProblemSection> | "environments";
 
 const useMcpServerEditor = () => useAtomValue(mcpServerEditorAtom);
+
+// Lets this sheet slide away before a server's page is pushed under it. A sign-in sheet waits for
+// the end of that by itself.
+const SHEET_CLOSE_MS = 600;
 
 /** apps/mobile's McpServerSheet: adds, edits or imports an MCP server on the chosen environments. */
 export function McpServerScreen() {
