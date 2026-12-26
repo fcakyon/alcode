@@ -2154,6 +2154,8 @@ function ThreadDetailBody(
                     ) : null}
                     {props.canOperateThread ? (
                       <ManagedRuntimeModeNotice
+                        environmentId={props.environmentId}
+                        threadId={props.selectedThread.id}
                         threadKey={selectedThreadKey}
                         threadRuntimeMode={props.selectedThread.runtimeMode}
                         supportedRuntimeModes={

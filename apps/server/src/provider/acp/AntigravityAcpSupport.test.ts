@@ -21,6 +21,7 @@ import {
   antigravityServesT3Code,
   antigravitySessionMeta,
   antigravitySessionMode,
+  antigravitySkipsPermissions,
   buildAntigravityPrompt,
   makeAntigravityAcpRuntime,
   readAntigravityProfileMcpNames,
@@ -68,6 +69,50 @@ describe("antigravityServesT3Code", () => {
     ["1.5.1", true],
   ] as const)("%s → %s", (version, serves) => {
     expect(antigravityServesT3Code(version)).toBe(serves);
+  });
+});
+
+describe("antigravitySkipsPermissions", () => {
+  it.each([
+    { label: "undefined policy", policy: undefined, expected: false },
+    {
+      label: "unrestricted full-access",
+      policy: { runtimeMode: "full-access" as const },
+      expected: true,
+    },
+    {
+      label: "full-access with matching maxRuntimeMode",
+      policy: { runtimeMode: "full-access" as const, maxRuntimeMode: "full-access" as const },
+      expected: true,
+    },
+    {
+      label: "full-access with narrower maxRuntimeMode",
+      policy: { runtimeMode: "full-access" as const, maxRuntimeMode: "auto" as const },
+      expected: false,
+    },
+    {
+      label: "full-access with explicit approvalPolicy",
+      policy: { runtimeMode: "full-access" as const, approvalPolicy: "on-request" },
+      expected: false,
+    },
+    {
+      label: "full-access with explicit sandboxPolicy",
+      policy: { runtimeMode: "full-access" as const, sandboxPolicy: { type: "readOnly" } },
+      expected: false,
+    },
+    { label: "auto", policy: { runtimeMode: "auto" as const }, expected: false },
+    {
+      label: "auto-accept-edits",
+      policy: { runtimeMode: "auto-accept-edits" as const },
+      expected: false,
+    },
+    {
+      label: "approval-required",
+      policy: { runtimeMode: "approval-required" as const },
+      expected: false,
+    },
+  ])("returns $expected for $label", ({ policy, expected }) => {
+    expect(antigravitySkipsPermissions(policy)).toBe(expected);
   });
 });
 

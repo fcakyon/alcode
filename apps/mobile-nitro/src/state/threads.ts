@@ -22,7 +22,10 @@ import {
   unloadedOlderSettledCount,
 } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { createThreadRuntimeModePicker } from "@t3tools/client-runtime/state/thread-workflows";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   type EnvironmentId,
   type ProjectId,
@@ -38,15 +41,18 @@ import { draftModelPickMatchesThread, modelSelectionsEqual } from "@t3tools/shar
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import { msg } from "gt-i18n";
 
 import { createForegroundReturnTracker } from "../connection/appStateWakeups.ts";
 import { connectionAtomRuntime } from "../connection/runtime.ts";
+import { m as mNow } from "../i18n/messages.ts";
 import { currentAppState, onAppStateChange } from "../platform/deviceSignals.ts";
 import { randomUUID } from "../platform/native.ts";
+import { showAlert } from "../ui/uikit.ts";
 import { environmentCatalog, environmentPresentations, environmentShell } from "./environments.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
-import { serverEnvironment } from "./server.ts";
+import { readEnvironmentScope, serverEnvironment } from "./server.ts";
 
 export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const olderSettledThreads = createOlderSettledThreadAtoms(
@@ -286,7 +292,9 @@ function updateComposerSettings(
   patch: (current: ComposerSettings) => ComposerSettings,
 ) {
   const atom = composerSettingsAtom(ref);
-  appAtomRegistry.set(atom, patch(appAtomRegistry.get(atom)));
+  const current = appAtomRegistry.get(atom);
+  const next = patch(current);
+  if (next !== current) appAtomRegistry.set(atom, next);
 }
 
 /**
@@ -347,9 +355,41 @@ export function reconcileAnswerModel(ref: ThreadRef, pick: ModelSelection, seque
   reconcile();
 }
 
-/** The permissions the next message runs with; the server records them on the turn. */
+const pickRuntimeMode = createThreadRuntimeModePicker();
+
+/** Sets an existing thread's permissions on the server immediately, matching model selection. */
 export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode) {
-  updateComposerSettings(ref, (current) => ({ ...current, runtimeMode }));
+  const canPersist =
+    appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)) !== null &&
+    readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
+  void pickRuntimeMode({
+    key: scopedThreadKey(ref),
+    runtimeMode,
+    canPersist,
+    setDraft: (next) =>
+      updateComposerSettings(ref, (current) => ({ ...current, runtimeMode: next })),
+    releaseDraft: (saved) =>
+      updateComposerSettings(ref, (current) => {
+        if (current.runtimeMode !== saved) return current;
+        const { runtimeMode: _runtimeMode, ...rest } = current;
+        return rest;
+      }),
+    persist: (next) =>
+      runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.setRuntimeMode,
+        { environmentId: ref.environmentId, input: { threadId: ref.threadId, runtimeMode: next } },
+        { label: "change permissions", reportFailure: false },
+      ),
+    onFailure: (error) => {
+      void showAlert(
+        mNow(msg("Could not update permissions")),
+        mNow(
+          msg`Permissions were not saved. ${{ detail: errorDisplayMessage(error, mNow) ?? mNow(msg("Try again.")) }}`,
+        ),
+      );
+    },
+  });
 }
 
 const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([

@@ -49,6 +49,7 @@ import {
   antigravityModelOptions,
   antigravityServesT3Code,
   antigravitySessionMode,
+  antigravitySkipsPermissions,
   antigravityThinkingConfig,
   compareAntigravityVersions,
   legacyAntigravityFamily,
@@ -59,6 +60,7 @@ export {
   antigravityModelOptions,
   antigravityServesT3Code,
   antigravitySessionMode,
+  antigravitySkipsPermissions,
   antigravityThinkingConfig,
   legacyAntigravityFamily,
   OPEN_MODEL_ACCESS_RELEASE,
@@ -229,7 +231,8 @@ export function antigravityPermissionMode(runtimeMode: RuntimeMode): string {
       return "accept-edits";
     case "auto":
       return "auto";
-    // agy has no mode that skips approval, so T3 answers each request it asks about.
+    // Unrestricted Full access passes `--dangerously-skip-permissions` at launch. Restricted
+    // Full access and Supervised stay in `default` and T3 answers each request it asks about.
     case "full-access":
     case "approval-required":
       return "default";

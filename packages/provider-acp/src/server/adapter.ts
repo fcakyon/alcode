@@ -614,6 +614,22 @@ export interface AcpAdapterFlavor {
    * A picked mode this does not place within the thread's runtime mode is not applied.
    */
   readonly runtimeModeForSessionMode?: (modeId: string) => RuntimeMode | undefined;
+  /**
+   * Returns true when changing from the policy that launched the current ACP process to
+   * `nextPolicy` requires restarting the process (for example, process-level permission flags).
+   */
+  readonly requiresRuntimeRestartForPolicy?: (
+    launchedPolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+    nextPolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+  ) => boolean;
+  /**
+   * Returns true when a live ACP process launched with `launchedPolicy` must be detached or
+   * refused when the thread changes to `nextRuntimeMode`.
+   */
+  readonly requiresSessionDetachForRuntimeMode?: (
+    launchedPolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+    nextRuntimeMode: RuntimeMode,
+  ) => boolean;
   readonly clientFileSystem?: {
     /** `extraRoots` are the folders the active policy grants besides `cwd`. */
     readonly readTextFile: (
@@ -2074,7 +2090,7 @@ interface PendingPromptSteer {
 }
 
 interface ActiveAcpTurn {
-  readonly input: ProviderAdapter.ProviderAdapterTurnInput;
+  input: ProviderAdapter.ProviderAdapterTurnInput;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
   readonly nativeThreadId: string;
   readonly nativeTurnId: string;
@@ -3100,6 +3116,49 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         // Client terminals run with server privileges; apply turn policy and prior user approvals.
         const clientPolicyGrants = makeAcpClientPolicyGrants();
         let latestRuntimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy = input.runtimePolicy;
+        let launchedRuntimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy =
+          input.runtimePolicy;
+        let pendingBackgroundWorkEffect: Effect.Effect<boolean> = Effect.succeed(false);
+        const withIncomingRuntimePolicy = Effect.fnUntraced(function* <A, E, R>(
+          nextPolicy: ProviderAdapter.ProviderAdapterRuntimePolicy | undefined,
+          body: (state: {
+            readonly policyRestart: boolean;
+            readonly pendingBackgroundWork: boolean;
+          }) => Effect.Effect<A, E, R>,
+        ) {
+          if (nextPolicy === undefined) {
+            return yield* body({ policyRestart: false, pendingBackgroundWork: false });
+          }
+          const previousRuntimePolicy = latestRuntimePolicy;
+          const previousRestartRequired = yield* Ref.get(runtimeRestartRequired);
+          latestRuntimePolicy = nextPolicy;
+          const wantsRestart =
+            flavor.requiresRuntimeRestartForPolicy?.(launchedRuntimePolicy, nextPolicy) === true;
+          const mandatoryRestart =
+            flavor.requiresSessionDetachForRuntimeMode?.(
+              launchedRuntimePolicy,
+              nextPolicy.runtimeMode,
+            ) === true;
+          const pendingBackgroundWork = wantsRestart ? yield* pendingBackgroundWorkEffect : false;
+          // Do not kill background commands or dev servers for an optional launch-flag upgrade.
+          const policyRestart = wantsRestart && (mandatoryRestart || !pendingBackgroundWork);
+          if (policyRestart) {
+            yield* Ref.set(runtimeRestartRequired, true);
+          }
+          const scopeBefore = runtimeScope;
+          const result = yield* body({ policyRestart, pendingBackgroundWork }).pipe(
+            Effect.onError(() =>
+              Effect.gen(function* () {
+                latestRuntimePolicy = previousRuntimePolicy;
+                yield* Ref.set(runtimeRestartRequired, previousRestartRequired);
+              }),
+            ),
+          );
+          if (policyRestart && runtimeScope !== scopeBefore) {
+            yield* clearTerminatedBackgroundWork();
+          }
+          return result;
+        });
         const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
         const activeTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
         const promptSuggestionsEnabled = input.promptSuggestions ?? Effect.succeed(false);
@@ -4318,16 +4377,17 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           runtimeGeneration: number,
           agentRequests: Set<string>,
           mcpContext: AcpMcpContext,
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
           resumeSessionId?: string,
           onTermination: AcpAdapterRuntimeInput["onTermination"] = () =>
             handleRuntimeTerminationAtGeneration(runtimeGeneration),
         ): AcpAdapterRuntimeInput => {
           return {
-            cwd: sessionCwd,
-            runtimePolicy: input.runtimePolicy,
-            ...(input.runtimePolicy.workspace === undefined
+            cwd: runtimePolicy.cwd ?? sessionCwd,
+            runtimePolicy,
+            ...(runtimePolicy.workspace === undefined
               ? {}
-              : { extraRoots: input.runtimePolicy.workspace.extraRoots }),
+              : { extraRoots: runtimePolicy.workspace.extraRoots }),
             mcpServers: mcpContext.servers,
             acpMcpServers: mcpContext.acpServers,
             httpMcpServers: mcpContext.httpServers,
@@ -10080,10 +10140,17 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const mcpContext = yield* readSessionMcpContext(threadId);
           runtimeMcpBridge = yield* makeRuntimeMcpBridge(mcpContext, runtimeScope);
           const runtimeGeneration = yield* Ref.get(runtimeCallbackGeneration);
+          const spawnPolicy = latestRuntimePolicy;
           openAgentRequests = new Set();
           runtime = yield* flavor
             .makeRuntime(
-              makeRuntimeInput(runtimeGeneration, openAgentRequests, mcpContext, resumeSessionId),
+              makeRuntimeInput(
+                runtimeGeneration,
+                openAgentRequests,
+                mcpContext,
+                spawnPolicy,
+                resumeSessionId,
+              ),
             )
             .pipe(
               Effect.provideService(Scope.Scope, runtimeScope),
@@ -10091,6 +10158,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               Effect.provideService(AgentScope, agentScope),
               Effect.provideService(AgentScopeThreadId, threadId ?? undefined),
             );
+          launchedRuntimePolicy = spawnPolicy;
         });
 
         const startAcpRuntime = Effect.fnUntraced(function* (
@@ -10151,6 +10219,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               stagedSessionUpdates.push(notification);
             });
           let replacementMcpBridge: AcpMcpOverAcpBridge | undefined;
+          const replacementPolicy = latestRuntimePolicy;
           const startup = Effect.gen(function* () {
             const mcpContext = yield* readSessionMcpContext(threadId);
             replacementMcpBridge = yield* makeRuntimeMcpBridge(mcpContext, replacementScope);
@@ -10160,6 +10229,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   replacementGeneration,
                   replacementAgentRequests,
                   mcpContext,
+                  replacementPolicy,
                   undefined,
                   handleCandidateTermination,
                 ),
@@ -10214,6 +10284,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   }
                   yield* quarantineNativeTransportAtGeneration(previousGeneration);
                   runtime = replacementExit.value.replacementRuntime;
+                  launchedRuntimePolicy = replacementPolicy;
                   runtimeScope = replacementScope;
                   runtimeStartedAt = replacementStartedAt;
                   runtimeThreadId = threadId;
@@ -12636,27 +12707,35 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               });
             }
             useProviderThreadIdentity(turnInput.providerThread);
-            // load/resume can invoke client methods; install the incoming policy before activation.
-            latestRuntimePolicy = turnInput.runtimePolicy;
-            let requestedSessionId: string;
-            if (turnInput.providerThread.nativeThreadRef === null) {
-              const prewarmedId = yield* claimPrewarmedSession(turnInput.threadId);
-              if (prewarmedId !== null) {
-                requestedSessionId = prewarmedId;
-              } else {
-                itemIdentityVersion = 2;
-                prepareTerminalEnvironment(
-                  yield* readSessionTerminalEnvironment(turnInput.threadId),
-                );
-                const fresh = yield* startFreshSession(turnInput.threadId);
-                requestedSessionId = fresh.sessionId;
-              }
-            } else {
-              yield* Ref.set(prewarmedSession, null);
-              requestedSessionId = yield* nativeThreadId(driver, turnInput.providerThread);
-            }
-            const restartAfterInterrupt = yield* restartRuntimeAfterTeardownIfRequired(
-              turnInput.threadId,
+            // load/resume can invoke client methods, so install the incoming policy before activation.
+            const { requestedSessionId, restartAfterInterrupt } = yield* withIncomingRuntimePolicy(
+              turnInput.runtimePolicy,
+              () =>
+                Effect.gen(function* () {
+                  let sessionId: string;
+                  if (turnInput.providerThread.nativeThreadRef === null) {
+                    const prewarmedId = yield* claimPrewarmedSession(turnInput.threadId);
+                    if (prewarmedId !== null) {
+                      sessionId = prewarmedId;
+                    } else {
+                      itemIdentityVersion = 2;
+                      prepareTerminalEnvironment(
+                        yield* readSessionTerminalEnvironment(turnInput.threadId),
+                      );
+                      const fresh = yield* startFreshSession(turnInput.threadId);
+                      sessionId = fresh.sessionId;
+                    }
+                  } else {
+                    yield* Ref.set(prewarmedSession, null);
+                    sessionId = yield* nativeThreadId(driver, turnInput.providerThread);
+                  }
+                  return {
+                    requestedSessionId: sessionId,
+                    restartAfterInterrupt: yield* restartRuntimeAfterTeardownIfRequired(
+                      turnInput.threadId,
+                    ),
+                  };
+                }),
             );
             const needsSessionActivation =
               (yield* Ref.get(activeSessionId)) !== requestedSessionId || restartAfterInterrupt;
@@ -13612,6 +13691,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
           return false;
         });
+        pendingBackgroundWorkEffect = sessionHasPendingBackgroundWork;
         const sessionRuntime: ProviderAdapter.ProviderAdapterSessionRuntime = {
           instanceId: options.instanceId,
           driver,
@@ -13653,34 +13733,50 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             function* (threadInput: ProviderAdapter.ProviderAdapterEnsureThreadInput) {
               return yield* runtimeTransitionPermit.withPermit(
                 Effect.gen(function* () {
-                  const prewarmedId = yield* claimPrewarmedSession(threadInput.threadId);
-                  if (
-                    prewarmedId === null &&
-                    (threadInput.forceNewNativeThread || (yield* Ref.get(activeSessionId)) === null)
-                  ) {
-                    const currentTurn = yield* Ref.get(activeTurn);
-                    const pendingWork = yield* (
-                      sessionRuntime.hasPendingBackgroundWork ?? Effect.succeed(false)
-                    );
-                    if (currentTurn !== null || pendingWork)
-                      return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                        driver,
-                        detail:
-                          "Cannot replace ACP session while a turn or background work is active",
-                      });
-                    const previousItemIdentityVersion = itemIdentityVersion;
-                    itemIdentityVersion = 2;
-                    prepareTerminalEnvironment(
-                      yield* readSessionTerminalEnvironment(threadInput.threadId),
-                    );
-                    yield* startFreshSession(threadInput.threadId).pipe(
-                      Effect.tapError(() =>
-                        Effect.sync(() => {
-                          itemIdentityVersion = previousItemIdentityVersion;
-                        }),
-                      ),
-                    );
-                  }
+                  yield* withIncomingRuntimePolicy(
+                    threadInput.runtimePolicy,
+                    ({ policyRestart, pendingBackgroundWork }) =>
+                      Effect.gen(function* () {
+                        const prewarmedId = yield* claimPrewarmedSession(threadInput.threadId);
+                        if (
+                          prewarmedId === null &&
+                          (threadInput.forceNewNativeThread ||
+                            (yield* Ref.get(activeSessionId)) === null ||
+                            policyRestart)
+                        ) {
+                          const currentTurn = yield* Ref.get(activeTurn);
+                          const pendingWork =
+                            threadInput.runtimePolicy !== undefined &&
+                            flavor.requiresRuntimeRestartForPolicy?.(
+                              launchedRuntimePolicy,
+                              threadInput.runtimePolicy,
+                            ) === true
+                              ? pendingBackgroundWork
+                              : yield* (
+                                  sessionRuntime.hasPendingBackgroundWork ?? Effect.succeed(false)
+                                );
+                          if (currentTurn !== null || pendingWork) {
+                            return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                              driver,
+                              detail:
+                                "Cannot replace ACP session while a turn or background work is active",
+                            });
+                          }
+                          const previousItemIdentityVersion = itemIdentityVersion;
+                          itemIdentityVersion = 2;
+                          prepareTerminalEnvironment(
+                            yield* readSessionTerminalEnvironment(threadInput.threadId),
+                          );
+                          yield* startFreshSession(threadInput.threadId).pipe(
+                            Effect.tapError(() =>
+                              Effect.sync(() => {
+                                itemIdentityVersion = previousItemIdentityVersion;
+                              }),
+                            ),
+                          );
+                        }
+                      }),
+                  );
                   const now = yield* DateTime.now;
                   const sessionId = yield* Ref.get(activeSessionId);
                   if (sessionId === null) {
@@ -13747,9 +13843,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   const restorePreviousItemIdentity = Effect.sync(() => {
                     itemIdentityVersion = previousItemIdentityVersion;
                   });
-                  const restartAfterInterrupt = yield* restartRuntimeAfterTeardownIfRequired(
-                    threadInput.providerThread.appThreadId,
-                  ).pipe(Effect.tapError(() => restorePreviousItemIdentity));
+                  const restartAfterInterrupt = yield* withIncomingRuntimePolicy(
+                    threadInput.runtimePolicy,
+                    () =>
+                      restartRuntimeAfterTeardownIfRequired(
+                        threadInput.providerThread.appThreadId,
+                      ).pipe(Effect.tapError(() => restorePreviousItemIdentity)),
+                  );
                   if ((yield* Ref.get(activeSessionId)) !== sessionId || restartAfterInterrupt) {
                     yield* Ref.set(snapshot, emptySnapshotState());
                     const activated = yield* activateSession(
@@ -13817,6 +13917,30 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 }),
               }
             : {}),
+          // Client-answered requests follow the new policy at once, and the native session mode
+          // updates (or the process respawns if launch flags changed) on the next turn.
+          applyRuntimePolicy: Effect.fn("AcpAdapter.applyRuntimePolicy")(function* ({
+            providerThread,
+            runtimePolicy,
+          }) {
+            if (providerThread.nativeThreadRef?.nativeId !== (yield* Ref.get(activeSessionId))) {
+              return;
+            }
+            latestRuntimePolicy = runtimePolicy;
+            const context = yield* Ref.get(activeTurn);
+            if (context !== null && context.input.providerThread.id === providerThread.id) {
+              context.input = { ...context.input, runtimePolicy };
+            }
+          }),
+          ...(flavor.requiresSessionDetachForRuntimeMode === undefined
+            ? {}
+            : {
+                requiresRestartForRuntimeMode: (nextRuntimeMode: RuntimeMode) =>
+                  flavor.requiresSessionDetachForRuntimeMode!(
+                    launchedRuntimePolicy,
+                    nextRuntimeMode,
+                  ),
+              }),
           steerTurn: Effect.fn("AcpAdapter.steerTurn")(
             function* (turnInput) {
               if (steersWithPrompt) return yield* steerWithPrompt(turnInput);

@@ -6185,22 +6185,42 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     // Archive and settle stop idle background work; serialized commands prevent starts racing detach.
     // Settlement rejects active or blocked runs.
+    const threadProviderSessions = providerContext?.providerSessions ?? [];
     const detachSessionIds = new Set(
       command.type === "thread.archive" || command.type === "thread.settle"
-        ? (providerContext?.providerSessions ?? []).map((session) => session.id)
+        ? threadProviderSessions.map((session) => session.id)
         : workspaceSessionsDetach
-          ? (providerContext?.providerSessions ?? []).map((session) => session.id)
+          ? threadProviderSessions.map((session) => session.id)
           : command.type === "thread.runtime-mode.set"
-            ? (providerContext?.providerSessions ?? [])
+            ? threadProviderSessions
                 .filter(
                   (session) => !session.capabilities.sessions.supportsRuntimeModeSwitchInSession,
                 )
                 .map((session) => session.id)
             : toolOverridesChanged
-              ? (providerContext?.providerSessions ?? []).map((session) => session.id)
+              ? threadProviderSessions.map((session) => session.id)
               : (providerSwitchPlan?.releaseProviderSessionIds ?? []),
     );
-    const liveSessions = (providerContext?.providerSessions ?? []).filter(
+    let canSkipApplyRuntimePolicy = threadProviderSessions.length > 0;
+    if (command.type === "thread.runtime-mode.set" && command.runtimeMode !== thread.runtimeMode) {
+      for (const session of threadProviderSessions) {
+        if (detachSessionIds.has(session.id)) continue;
+        const live = yield* providerSessions
+          .get(session.id, { touchActivity: false })
+          .pipe(Effect.orElseSucceed(() => Option.none()));
+        if (
+          Option.isSome(live) &&
+          live.value.requiresRestartForRuntimeMode?.(command.runtimeMode) === true
+        ) {
+          detachSessionIds.add(session.id);
+          continue;
+        }
+        if (Option.isNone(live) || live.value.applyRuntimePolicy !== undefined) {
+          canSkipApplyRuntimePolicy = false;
+        }
+      }
+    }
+    const liveSessions = threadProviderSessions.filter(
       (session) =>
         detachSessionIds.has(session.id) &&
         session.status !== "stopped" &&
@@ -7176,6 +7196,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ]);
         }
       }
+    }
+
+    // Sessions that switch modes in place keep running, so their active turn follows the new mode.
+    if (
+      command.type === "thread.runtime-mode.set" &&
+      updatedThread.runtimeMode !== thread.runtimeMode &&
+      !canSkipApplyRuntimePolicy
+    ) {
+      yield* Ref.update(effects, (existing) => [
+        ...existing,
+        {
+          id: `effect:${command.commandId}:provider-session.apply-runtime-policy`,
+          commandId: command.commandId,
+          threadId: command.threadId,
+          request: { type: "provider-session.apply-runtime-policy" },
+        } satisfies PendingOrchestrationEffectV2,
+      ]);
     }
 
     // Queued even while no session is live: it runs after any in-flight turn start publishes one.

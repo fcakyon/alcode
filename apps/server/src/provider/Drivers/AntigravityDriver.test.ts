@@ -585,24 +585,36 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         const workspace = yield* fs.makeTempDirectoryScoped();
         const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
         const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
-        // agy has no mode that skips approval, so full access runs in `default` and T3 answers.
+        // Unrestricted Full access passes `--dangerously-skip-permissions` so detached subagents do
+        // not time out on unforwarded prompts. Restricted modes stay in `default` without the flag.
         h.controls.selected = yield* h.makeExecutable("runtime cli", { initialMode: "plan" });
-        for (const [runtimeMode, agyMode] of [
-          ["full-access", "default"],
-          ["auto-accept-edits", "accept-edits"],
-          ["auto", "auto"],
-          ["approval-required", "default"],
+        for (const [name, policy, agyMode, skipPermissions] of [
+          ["full-access", { runtimeMode: "full-access" as const }, "default", true],
+          [
+            "full-access-restricted",
+            { runtimeMode: "full-access" as const, approvalPolicy: "on-request" },
+            "default",
+            false,
+          ],
+          [
+            "auto-accept-edits",
+            { runtimeMode: "auto-accept-edits" as const },
+            "accept-edits",
+            false,
+          ],
+          ["auto", { runtimeMode: "auto" as const }, "auto", false],
+          ["approval-required", { runtimeMode: "approval-required" as const }, "default", false],
         ] as const) {
           const requestsBefore = (yield* h.readRequests).length;
-          const cliThreadId = ThreadId.make(`thread-antigravity-cli-${runtimeMode}`);
+          const cliThreadId = ThreadId.make(`thread-antigravity-cli-${name}`);
           const cliPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
-            runtimeMode,
+            ...policy,
             interactionMode: "default",
             cwd: workspace,
           });
           const cliSession = yield* h.instance.orchestrationAdapter.openSession({
             threadId: cliThreadId,
-            providerSessionId: ProviderSessionId.make(`provider-session-cli-${runtimeMode}`),
+            providerSessionId: ProviderSessionId.make(`provider-session-cli-${name}`),
             modelSelection,
             runtimePolicy: cliPolicy,
           });
@@ -632,6 +644,7 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             h.profileDirectory,
             "--app-data-dir",
             "antigravity-acp",
+            ...(skipPermissions ? ["--dangerously-skip-permissions"] : []),
             "--log-file",
             expect.stringMatching(/[/\\]antigravity-acp[/\\]log[/\\]acp-server-t3-[^/\\]+\.log$/),
           ]);
@@ -646,6 +659,74 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
               .map((request) => request.params?.value),
           ).toEqual([agyMode]);
         }
+      }),
+  );
+
+  it.effect.skipIf(windowsHost)(
+    "respawns without --dangerously-skip-permissions when a Full access session downgrades before a turn",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness();
+        const threadId = ThreadId.make("thread-antigravity-downgrade");
+        const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
+
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const workspace = yield* h.fs.makeTempDirectoryScoped({ prefix: "t3-ag-downgrade-" });
+            const fullAccessPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              cwd: workspace,
+            });
+            const supervisedPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+              runtimeMode: "approval-required",
+              interactionMode: "default",
+              cwd: workspace,
+            });
+            const session = yield* h.instance.orchestrationAdapter.openSession({
+              threadId,
+              providerSessionId: ProviderSessionId.make("provider-session-antigravity-downgrade"),
+              modelSelection,
+              runtimePolicy: fullAccessPolicy,
+            });
+            const providerThread = yield* session.ensureThread({
+              threadId,
+              modelSelection,
+              runtimePolicy: fullAccessPolicy,
+            });
+            yield* session.resumeThread({
+              providerThread,
+              modelSelection,
+              runtimePolicy: supervisedPolicy,
+            });
+          }),
+        );
+
+        const agentLaunches = h.launches.filter(
+          (launch) => launch.command === h.first.executablePath,
+        );
+        expect(agentLaunches.map((launch) => launch.args)).toEqual([
+          [
+            "acp",
+            "--gemini-dir",
+            h.profileDirectory,
+            "--app-data-dir",
+            "antigravity-acp",
+            "--dangerously-skip-permissions",
+            "--log-file",
+            expect.stringMatching(/[/\\]antigravity-acp[/\\]log[/\\]acp-server-t3-[^/\\]+\.log$/),
+          ],
+          [
+            "acp",
+            "--gemini-dir",
+            h.profileDirectory,
+            "--app-data-dir",
+            "antigravity-acp",
+            "--log-file",
+            expect.stringMatching(/[/\\]antigravity-acp[/\\]log[/\\]acp-server-t3-[^/\\]+\.log$/),
+          ],
+        ]);
+        yield* h.assertClosed;
       }),
   );
 

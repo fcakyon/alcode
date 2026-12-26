@@ -5666,4 +5666,106 @@ describe("AcpAdapter", () => {
       );
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.effect("respawns when requiresRuntimeRestartForPolicy returns true on resumeThread", () =>
+    Effect.gen(function* () {
+      const opened = yield* openAcpHarness({
+        instanceId: ProviderInstanceId.make("acp-policy-restart"),
+        threadId: ThreadId.make("thread-acp-policy-restart"),
+        runtimeMode: "full-access",
+        flavor: {
+          requiresRuntimeRestartForPolicy: (launched, next) =>
+            launched.runtimeMode !== next.runtimeMode,
+        },
+      });
+      const providerThread = yield* opened.harness.session.ensureThread({
+        threadId: ThreadId.make("thread-acp-policy-restart"),
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("acp-policy-restart"),
+          model: "default",
+        },
+        runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: process.cwd(),
+        }),
+      });
+      assert.lengthOf(opened.runtimeInputs, 1);
+
+      yield* opened.harness.session.resumeThread({
+        providerThread,
+        runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          cwd: process.cwd(),
+        }),
+      });
+      assert.lengthOf(opened.runtimeInputs, 2);
+      assert.equal(opened.runtimeInputs[1]!.runtimePolicy!.runtimeMode, "approval-required");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "defers optional policy upgrades while background work is active and restarts on ensureThread when idle",
+    () =>
+      Effect.gen(function* () {
+        let busy = true;
+        const opened = yield* openAcpHarness({
+          instanceId: ProviderInstanceId.make("acp-policy-upgrade-bg"),
+          threadId: ThreadId.make("thread-acp-policy-upgrade-bg"),
+          runtimeMode: "auto",
+          flavor: {
+            pendingBackgroundTasks: () =>
+              Effect.succeed(busy ? [{ taskId: "bg-1", kind: "command", awaited: true }] : []),
+            requiresRuntimeRestartForPolicy: (launched, next) =>
+              launched.runtimeMode !== next.runtimeMode,
+            requiresSessionDetachForRuntimeMode: (launched, nextMode) =>
+              launched.runtimeMode === "full-access" && nextMode !== "full-access",
+          },
+        });
+        const providerThread = yield* opened.harness.session.ensureThread({
+          threadId: ThreadId.make("thread-acp-policy-upgrade-bg"),
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("acp-policy-upgrade-bg"),
+            model: "default",
+          },
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+            runtimeMode: "auto",
+            interactionMode: "default",
+            cwd: process.cwd(),
+          }),
+        });
+        assert.lengthOf(opened.runtimeInputs, 1);
+
+        // Background work holds the live process open on an optional upgrade.
+        yield* opened.controller().emitSessionUpdate({ sessionUpdate: "session_info_update" });
+        yield* opened.harness.session.resumeThread({
+          providerThread,
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: process.cwd(),
+          }),
+        });
+        assert.lengthOf(opened.runtimeInputs, 1);
+
+        // Once idle, ensureThread sees the mismatched launch policy and respawns.
+        busy = false;
+        yield* opened.controller().emitSessionUpdate({ sessionUpdate: "session_info_update" });
+        yield* opened.harness.session.ensureThread({
+          threadId: ThreadId.make("thread-acp-policy-upgrade-bg"),
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("acp-policy-upgrade-bg"),
+            model: "default",
+          },
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: process.cwd(),
+          }),
+        });
+        assert.lengthOf(opened.runtimeInputs, 2);
+        assert.equal(opened.runtimeInputs[1]!.runtimePolicy!.runtimeMode, "full-access");
+      }).pipe(Effect.provide(layerTest)),
+  );
 });

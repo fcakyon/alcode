@@ -1,5 +1,7 @@
 import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import { isRuntimeModeAbove } from "@t3tools/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/capabilities";
+import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 import type { AcpSessionModeState } from "@t3tools/provider-acp/server/sessionConfig";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as Effect from "effect/Effect";
@@ -34,9 +36,32 @@ export const antigravityServesT3Code = (version: string) => {
 };
 
 /**
+ * Unrestricted Full access passes `--dangerously-skip-permissions` so `agy acp` detached
+ * subagents (`invoke_subagent`) do not time out waiting on unforwarded permission prompts.
+ * Any explicit approval policy, sandbox policy, or narrower runtime-mode ceiling disables it.
+ */
+export function antigravitySkipsPermissions(
+  policy:
+    | Pick<
+        ProviderAdapterRuntimePolicy,
+        "runtimeMode" | "approvalPolicy" | "sandboxPolicy" | "maxRuntimeMode"
+      >
+    | undefined,
+): boolean {
+  return (
+    policy !== undefined &&
+    policy.runtimeMode === "full-access" &&
+    policy.approvalPolicy === undefined &&
+    policy.sandboxPolicy === undefined &&
+    (policy.maxRuntimeMode === undefined ||
+      !isRuntimeModeAbove("full-access", policy.maxRuntimeMode))
+  );
+}
+
+/**
  * Accounts without Auto are not offered `auto`. A mode the session does not offer runs in
- * `default`, where agy asks before acting and T3 answers from the live runtime policy, so
- * permission changes apply on the next turn without a restart.
+ * `default`: unrestricted Full access passes `--dangerously-skip-permissions` at launch, while
+ * restricted Full access and other fallback modes let T3 answer requests from the live policy.
  */
 export function antigravitySessionMode(
   modeId: string,
