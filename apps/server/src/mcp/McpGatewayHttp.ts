@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -75,12 +76,124 @@ const readBounded = (request: HttpServerRequest.HttpServerRequest) =>
     );
   });
 
+const IDENTIFIER_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const textDecoder = new TextDecoder();
+const textEncoder = new TextEncoder();
+
+const unwrapAntigravityQuotedKey = (key: string): string | undefined => {
+  if (key.length < 3 || !key.startsWith('"') || !key.endsWith('"')) return undefined;
+  let inner: string;
+  try {
+    const parsed: unknown = JSON.parse(key);
+    inner = typeof parsed === "string" ? parsed : key.slice(1, -1);
+  } catch {
+    inner = key.slice(1, -1);
+  }
+  if (IDENTIFIER_KEY.test(inner) || UNSAFE_OBJECT_KEYS.has(inner)) {
+    return undefined;
+  }
+  return inner;
+};
+
+const mapArrayIfChanged = (
+  items: Array<unknown>,
+  fn: (item: unknown) => unknown,
+): Array<unknown> => {
+  let out: Array<unknown> | undefined;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const next = fn(item);
+    if (next !== item) {
+      out ??= items.slice(0, i);
+      out.push(next);
+    } else if (out !== undefined) {
+      out.push(item);
+    }
+  }
+  return out ?? items;
+};
+
+const normalizeAntigravityValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return mapArrayIfChanged(value, normalizeAntigravityValue);
+  if (!Predicate.isObject(value)) return value;
+
+  const keys = Object.keys(value);
+  let targetCounts: Map<string, number> | undefined;
+  let targets: Map<string, string> | undefined;
+  for (const key of keys) {
+    const target = unwrapAntigravityQuotedKey(key);
+    if (target === undefined || Object.hasOwn(value, target)) continue;
+    targets ??= new Map();
+    targetCounts ??= new Map();
+    targets.set(key, target);
+    targetCounts.set(target, (targetCounts.get(target) ?? 0) + 1);
+  }
+
+  let out: Record<string, unknown> | undefined;
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i]!;
+    const entry = value[key];
+    const next = normalizeAntigravityValue(entry);
+    const target = targets?.get(key);
+    const renamed = target !== undefined && targetCounts?.get(target) === 1 ? target : undefined;
+    if (renamed !== undefined || next !== entry) {
+      if (out === undefined) {
+        out = Object.create(null) as Record<string, unknown>;
+        for (let j = 0; j < i; j++) {
+          const prev = keys[j]!;
+          out[prev] = value[prev];
+        }
+      }
+      out[renamed ?? key] = next;
+    } else if (out !== undefined) {
+      out[key] = entry;
+    }
+  }
+  return out ?? value;
+};
+
+const normalizeAntigravityMessage = (message: unknown): unknown => {
+  if (
+    !Predicate.isObject(message) ||
+    message.method !== "tools/call" ||
+    !Predicate.isObject(message.params) ||
+    !Predicate.isObject(message.params.arguments)
+  ) {
+    return message;
+  }
+  const args = normalizeAntigravityValue(message.params.arguments);
+  if (args === message.params.arguments) return message;
+  return {
+    ...message,
+    params: { ...message.params, arguments: args },
+  };
+};
+
+// Antigravity wraps non-identifier keys inside call_mcp_tool arguments in literal double quotes.
+// Unwrap them before forwarding to routed MCP upstreams.
+export const normalizeAntigravityGatewayBody = (body: Uint8Array): Uint8Array => {
+  if (!body.includes(0x5c)) return body;
+  const decoded = textDecoder.decode(body);
+  if (!decoded.includes('\\"') && !decoded.includes("\\u0022")) return body;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(decoded);
+  } catch {
+    return body;
+  }
+  const next = Array.isArray(parsed)
+    ? mapArrayIfChanged(parsed, normalizeAntigravityMessage)
+    : normalizeAntigravityMessage(parsed);
+  return next !== parsed ? textEncoder.encode(JSON.stringify(next)) : body;
+};
+
 const decodeMethod = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ method: Schema.String })),
 );
 /** The messages a client opens a session with, before it calls anything. */
 const isHandshake = (body: Uint8Array) => {
-  const message = decodeMethod(new TextDecoder().decode(body));
+  const message = decodeMethod(textDecoder.decode(body));
   return Option.isSome(message) && ["initialize", "server/discover"].includes(message.value.method);
 };
 
@@ -97,9 +210,13 @@ const makeHandler = Effect.gen(function* () {
    * recorded when a session is prepared; settings or the thread's switches may have changed since.
    */
   const stillAllowed = Effect.fn("McpGatewayHttp.stillAllowed")(
-    function* (threadId: ThreadId, upstream: Parameters<typeof gatewayStillAllows>[2]) {
+    function* (
+      threadId: ThreadId,
+      upstream: Parameters<typeof gatewayStillAllows>[2],
+      currentSettings?: Parameters<typeof gatewayStillAllows>[0],
+    ) {
       return gatewayStillAllows(
-        yield* settings.getSettings,
+        currentSettings ?? (yield* settings.getSettings),
         yield* projections.getThreadShell(threadId),
         upstream,
       );
@@ -146,9 +263,19 @@ const makeHandler = Effect.gen(function* () {
     const route = name.startsWith("~")
       ? (yield* gateway.stdio(threadId, providerSessionId))?.get(name)
       : yield* gateway.upstream(scope, name);
+    const currentSettings =
+      route === undefined
+        ? undefined
+        : yield* settings.getSettings.pipe(Effect.orElseSucceed(() => undefined));
     const allowed =
-      route && (yield* stillAllowed(threadId, "upstream" in route ? route.upstream : route));
-    if (route === undefined || !allowed) {
+      route !== undefined &&
+      currentSettings !== undefined &&
+      (yield* stillAllowed(
+        threadId,
+        "upstream" in route ? route.upstream : route,
+        currentSettings,
+      ));
+    if (route === undefined || currentSettings === undefined || !allowed) {
       yield* Effect.logWarning("mcp-gateway.refused", {
         threadId: scope.thread.threadId,
         server: name,
@@ -174,6 +301,12 @@ const makeHandler = Effect.gen(function* () {
       );
       if (Option.isNone(read)) return HttpServerResponse.empty({ status: 413 });
       body = read.value;
+      const driver =
+        currentSettings.providerInstances[scope.thread.providerInstanceId]?.driver ??
+        scope.thread.providerInstanceId;
+      if (driver === "antigravity") {
+        body = normalizeAntigravityGatewayBody(body);
+      }
     }
 
     if ("handle" in route) {

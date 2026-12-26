@@ -217,10 +217,14 @@ const threadA = ThreadId.make("thread-a");
 const threadB = ThreadId.make("thread-b");
 const claude = ProviderInstanceId.make("claudeAgent");
 
-const scopeOf = (threadId: ThreadId, providerSessionId: string): McpThreadInvocationScope => ({
+const scopeOf = (
+  threadId: ThreadId,
+  providerSessionId: string,
+  providerInstanceId: ProviderInstanceId = claude,
+): McpThreadInvocationScope => ({
   environmentId: EnvironmentId.make("environment:gateway-test"),
   requestNamespace: providerSessionId,
-  thread: { threadId, providerSessionId, providerInstanceId: claude },
+  thread: { threadId, providerSessionId, providerInstanceId },
   client: undefined,
   capabilities: new Set(),
   issuedAt: 0,
@@ -344,7 +348,12 @@ const handlerFor = (
     | EventSink.EventSinkV2
     | IdAllocator.IdAllocatorV2
   >,
-  options: { readonly servers: ReadonlyArray<ResolvedMcpServer> },
+  options: {
+    readonly servers: ReadonlyArray<ResolvedMcpServer>;
+    readonly providerInstances?: NonNullable<
+      Parameters<typeof ServerSettings.ServerSettingsService.layerTest>[0]
+    >["providerInstances"];
+  },
 ) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -356,6 +365,9 @@ const handlerFor = (
           Layer.provide(McpSignInNotices.layer.pipe(Layer.provide(layerServices))),
           Layer.provide(
             ServerSettings.ServerSettingsService.layerTest({
+              ...(options.providerInstances === undefined
+                ? {}
+                : { providerInstances: options.providerInstances }),
               mcpServers: Object.fromEntries(
                 options.servers.map((server) => [
                   server.name,
@@ -1283,5 +1295,136 @@ it.live(
       assert.include(yield* Effect.promise(() => stopped.text()), "error");
       assert.isTrue((yield* Effect.promise(() => reader.read())).done);
       assert.strictEqual((yield* call(handler, path, { ...auth, body })).status, 404);
+    }).pipe(Effect.scoped),
+);
+
+it("normalizes Antigravity literal-quoted non-identifier keys only for tools/call arguments", () => {
+  const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+  const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+
+  const toolCall = encode({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: {
+      name: "orc_ingest_zero_shot_ranking",
+      arguments: {
+        splits: [
+          {
+            datasets: {
+              '"floorplancad-2"': {
+                '"mAP50-95"': 3.5181,
+                '"mAP50@0.25"': 3.7356,
+                mAP50: 4.9611,
+                '"mAP50"': 9.9,
+              },
+              '"airbus-oil"': { '"mAP50@0.25"': 1 },
+              "airbus-oil": { '"mAP50@0.25"': 2 },
+              '"colliding-key"': 1,
+              '"colliding\\u002dkey"': 2,
+              '""': 3,
+              '"__proto__"': 4,
+              '"constructor"': 5,
+            },
+          },
+        ],
+      },
+    },
+  });
+  const normalized = decode(McpGatewayHttp.normalizeAntigravityGatewayBody(toolCall)) as {
+    params: { arguments: { splits: Array<{ datasets: Record<string, unknown> }> } };
+  };
+  assert.deepEqual(normalized.params.arguments.splits[0]?.datasets, {
+    "floorplancad-2": {
+      "mAP50-95": 3.5181,
+      "mAP50@0.25": 3.7356,
+      mAP50: 4.9611,
+      '"mAP50"': 9.9,
+    },
+    '"airbus-oil"': { "mAP50@0.25": 1 },
+    "airbus-oil": { "mAP50@0.25": 2 },
+    '"colliding-key"': 1,
+    '"colliding\\u002dkey"': 2,
+    '""': 3,
+    '"__proto__"': 4,
+    '"constructor"': 5,
+  });
+
+  const nonToolCall = encode({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "resources/read",
+    params: { arguments: { '"mAP50@0.25"': 1 } },
+  });
+  assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(nonToolCall), nonToolCall);
+
+  const cleanToolCall = encode({
+    jsonrpc: "2.0",
+    id: 3,
+    method: "tools/call",
+    params: { name: "ok", arguments: { "mAP50@0.25": 1 } },
+  });
+  assert.strictEqual(McpGatewayHttp.normalizeAntigravityGatewayBody(cleanToolCall), cleanToolCall);
+});
+
+it.effect(
+  "unwraps Antigravity quoted keys in HTTP gateway for default and custom Antigravity instances only",
+  () =>
+    Effect.gen(function* () {
+      const { upstream, services, gateway, logs } = yield* setup;
+      const agyDefault = ProviderInstanceId.make("antigravity");
+      const agyCustom = ProviderInstanceId.make("agy-work");
+      sessions.set("session-agy", scopeOf(threadA, "credential-agy", agyDefault));
+      sessions.set("session-agy-custom", scopeOf(threadA, "credential-agy-custom", agyCustom));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          sessions.delete("session-agy");
+          sessions.delete("session-agy-custom");
+        }),
+      );
+
+      const { handler } = yield* handlerFor(services, {
+        servers: [logs],
+        providerInstances: {
+          [agyCustom]: {
+            driver: ProviderDriverKind.make("antigravity"),
+            enabled: true,
+            config: {},
+          },
+        },
+      });
+
+      const rawBody = rpc("tools/call", 10, {
+        name: "ingest",
+        arguments: { '"floorplancad-2"': { '"mAP50@0.25"': 3.7, mAP50: 4.9 } },
+      });
+      for (const [providerInstanceId, credentialId, bearer, shouldNormalize] of [
+        [agyDefault, "credential-agy", "session-agy", true],
+        [agyCustom, "credential-agy-custom", "session-agy-custom", true],
+        [claude, "credential-a", "session-a", false],
+      ] as const) {
+        yield* gateway.route({
+          enabled: true,
+          providerInstanceId,
+          threadId: threadA,
+          credentialId,
+          endpoint: "http://127.0.0.1:3773/mcp",
+          authorizationHeader: `Bearer ${bearer}`,
+          tools: agentTools([logs], []),
+        });
+        const res = yield* call(handler, "/mcp/up/logs", { bearer, body: rawBody });
+        assert.strictEqual(res.status, 200);
+        const sent = upstream.hits.at(-1)!.body;
+        if (shouldNormalize) {
+          const forwarded = JSON.parse(sent) as {
+            params: { arguments: Record<string, unknown> };
+          };
+          assert.deepEqual(forwarded.params.arguments, {
+            "floorplancad-2": { "mAP50@0.25": 3.7, mAP50: 4.9 },
+          });
+        } else {
+          assert.strictEqual(sent, rawBody);
+        }
+      }
     }).pipe(Effect.scoped),
 );

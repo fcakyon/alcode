@@ -39,6 +39,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 - feat: Show Antigravity background commands in Thread Details using agy's conversation database, including commands it does not report as ACP terminals ([`e8a84f972e`](https://github.com/fcakyon/alcode/commit/e8a84f972e), [`f58a00e58b`](https://github.com/fcakyon/alcode/commit/f58a00e58b), upstream declined [#39898](https://github.com/pingdotgg/t3code/issues/39898)).
 - fix: Treat detached Antigravity subagents stopped before writing a transcript or read receipt as stopped unless a post-stop message wakes them.
 - fix: Refresh Antigravity limits without an ACP handshake, match readings to the signed-in account, discard the previous account’s quota on a switch and omit rolling resets on full buckets ([`749831f05fa`](https://github.com/fcakyon/alcode/commit/749831f05fa)).
+- fix: Unwrap Antigravity literal double-quoted non-identifier keys inside `tools/call` arguments in [`McpGatewayHttp.ts`](./apps/server/src/mcp/McpGatewayHttp.ts) before forwarding to gateway-routed MCP servers ([#66499](https://github.com/pingdotgg/t3code/issues/66499), related [#53670](https://github.com/pingdotgg/t3code/issues/53670)).
 
 ## Approvals & UI
 
