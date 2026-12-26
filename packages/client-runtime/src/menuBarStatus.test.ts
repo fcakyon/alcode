@@ -1,11 +1,13 @@
 import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildDesktopMenuBarStatus,
   desktopMenuBarStatusEqual,
+  desktopMenuBarThreadsEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
+  menuBarUsagePaces,
 } from "./menuBarStatus.ts";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 
@@ -254,10 +256,19 @@ describe("buildDesktopMenuBarStatus", () => {
       resolveProjectTitle: () => "Confidential",
       resolveEnvironmentLabel: () => "prod-host",
       broadcastMode: true,
+      usagePaces: [
+        {
+          label: "Private",
+          driver: "codex",
+          session: { remaining: 53, target: 50, margin: 3, over: false },
+          weekly: null,
+        },
+      ],
       now: NOW,
     });
 
     expect(snapshot.broadcastMode).toBe(true);
+    expect(snapshot.usagePaces).toBeUndefined();
     expect(snapshot.approvalCount).toBe(1);
     expect(snapshot.workingCount).toBe(1);
     expect(snapshot.attentionItems).toEqual([]);
@@ -312,6 +323,123 @@ describe("buildDesktopMenuBarStatus", () => {
 
     const copy = { ...snapshot, attentionItems: [...snapshot.attentionItems] };
     expect(desktopMenuBarStatusEqual(snapshot, copy)).toBe(true);
+    const updated = {
+      ...copy,
+      usagePaces: [
+        {
+          label: "Codex",
+          driver: "codex",
+          session: { remaining: 53, target: 50, margin: 3, over: false },
+          weekly: null,
+        },
+      ],
+    };
+    expect(desktopMenuBarStatusEqual(snapshot, updated)).toBe(false);
+    expect(desktopMenuBarThreadsEqual(snapshot, updated)).toBe(true);
+    expect(desktopMenuBarThreadsEqual(snapshot, { ...updated, broadcastMode: true })).toBe(false);
     expect(desktopMenuBarStatusEqual(snapshot, { ...copy, workingCount: 13 })).toBe(false);
   });
+});
+
+it("shows each account, pairs subscription windows and omits Antigravity's shared allowance", () => {
+  const weekly = {
+    id: "secondary",
+    kind: "weekly",
+    label: "Weekly",
+    usedPercent: 25,
+    windowDurationMins: 10080,
+    resetsAt: "2026-12-29T14:00:00.000Z",
+  } as const;
+  const session = {
+    id: "primary",
+    kind: "session",
+    label: "Session",
+    usedPercent: 50,
+    windowDurationMins: 300,
+    resetsAt: "2026-12-26T04:30:00.000Z",
+  } as const;
+  const account = {
+    key: "first",
+    driver: ProviderDriverKind.make("codex"),
+    displayName: "Personal",
+    email: undefined,
+    plan: undefined,
+    accentColor: undefined,
+    environments: [],
+    providerInstances: [],
+    sourceLabel: null,
+    redeem: null,
+    limits: { checkedAt: NOW, windows: [session, weekly] },
+  };
+  const rows = menuBarUsagePaces(
+    [
+      account,
+      {
+        ...account,
+        key: "second",
+        displayName: "Work",
+        limits: {
+          checkedAt: NOW,
+          windows: [
+            { ...weekly, id: "primary" },
+            { ...weekly, usedPercent: 70 },
+          ],
+        },
+      },
+      {
+        ...account,
+        key: "third",
+        driver: ProviderDriverKind.make("antigravity"),
+        displayName: null,
+        limits: {
+          checkedAt: NOW,
+          windows: [
+            { ...weekly, id: "gemini-weekly" },
+            { ...weekly, id: "3p-weekly", label: "Claude and GPT weekly" },
+          ],
+        },
+      },
+      {
+        ...account,
+        key: "fourth",
+        driver: ProviderDriverKind.make("opencode"),
+        displayName: null,
+        limits: {
+          checkedAt: NOW,
+          windows: [
+            { ...session, id: "go_rolling", label: "Go session" },
+            { ...weekly, id: "go_weekly", label: "Go weekly" },
+          ],
+        },
+      },
+      ...["first@example.org", "second@example.org"].map((email) => ({
+        ...account,
+        key: email,
+        driver: ProviderDriverKind.make("claudeAgent"),
+        displayName: null,
+        email,
+      })),
+      {
+        ...account,
+        key: "free",
+        displayName: "Free",
+        limits: { checkedAt: NOW, windows: [{ ...weekly, kind: "monthly", label: "Monthly" }] },
+      },
+    ],
+    Date.parse(NOW),
+  );
+  expect(rows.map((row) => row.label)).toEqual([
+    "Codex · Personal",
+    "Codex · Work",
+    "Codex · Work · secondary",
+    "Antigravity",
+    "OpenCode · Go",
+    "Claude · FE",
+    "Claude · SE",
+    "Codex · Free",
+  ]);
+  expect(rows[0]?.session).toEqual({ remaining: 50, target: 50, margin: 0, over: false });
+  expect(rows[1]?.session).toBeNull();
+  expect(rows[2]?.weekly?.margin).toBe(-20);
+  expect(rows[4]?.weekly).toEqual({ remaining: 75, target: 50, margin: 25, over: false });
 });

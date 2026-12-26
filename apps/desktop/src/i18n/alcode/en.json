@@ -49,7 +49,6 @@
       }
     ]
   ],
-  "0f8bf9c96f5dc5c4": [["count"], " active"],
   "8d20432f01f27297": [
     [
       "count",
@@ -60,6 +59,8 @@
       }
     ]
   ],
+  "0f8bf9c96f5dc5c4": [["count"], " active"],
+  "9a26c77caf8469e4": "No active agents",
   "c8ff395914da0d1a": "Approval",
   "73c283a86c9079bf": "Input",
   "dcb26b0c435cb8a9": "Request",
@@ -77,10 +78,15 @@
   "3512083013f853d1": "Failed",
   "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
   "d35e15e79ab8b8eb": "Untitled thread",
-  "9a26c77caf8469e4": "No active agents",
   "a6e1eb7e7c3154ef": ["+", ["count"], " more…"],
   "cf737dcf601e3c4d": "Thread titles hidden in Broadcast Mode",
   "969c6dfdfacd5f51": "Needs attention",
   "8e87a705b94895b2": "Running",
-  "153dca26049e2574": "Finished"
+  "153dca26049e2574": "Finished",
+  "15166c1be00d83be": "Unavailable",
+  "b7d2b3e87fd73e81": [["remaining"], "% left"],
+  "969998aae92707cc": [["remaining"], "% left, ", ["target"], "% at even pace"],
+  "47758ddf072d9633": "Session",
+  "2e8ae3eb931fdfe5": "Weekly",
+  "630ffb7626a9499a": "Usage pace"
 }

@@ -1,15 +1,18 @@
-import { deadlineStore } from "@t3tools/client-runtime/clock";
+import { deadlineStore, minuteTick } from "@t3tools/client-runtime/clock";
 import {
   buildDesktopMenuBarStatus,
   desktopMenuBarStatusEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
   isDesktopTrayEnabled,
+  menuBarUsagePaces,
 } from "@t3tools/client-runtime/menu-bar-status";
 import { projectKey } from "@t3tools/client-runtime/state/entities";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import type { DesktopMenuBarStatusSnapshot } from "@t3tools/contracts/ipc";
+import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
 import type { AnyRouter } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
+import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getLocale, getMessages, onLocaleChange } from "gt-react";
 
@@ -22,10 +25,14 @@ import {
 } from "~/hooks/useSettings";
 import type { MessageResolver } from "~/i18n/messages";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
-import { environmentSummaries } from "~/state/presentation";
+import { environmentPresentations, environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { revealThreadPopout } from "~/threadPopoutStore";
+
+const usageAccounts = Atom.make((get) =>
+  collectLimitAccounts(get(environmentPresentations.presentationsWithProvidersAtom)),
+);
 
 function findNextSnoozeWakeAtMs(
   threads: ReadonlyArray<{ readonly snoozedUntil?: string | null | undefined }>,
@@ -64,6 +71,12 @@ export function startDesktopMenuBarStatus(
   let cachedProjectTitles = new Map<string, string>();
   let cachedIdentities: ReturnType<typeof environmentSummaries.identitiesAtom.read> | null = null;
   let cachedEnvLabels: Map<string, string> | null = null;
+
+  let usagePaces: DesktopMenuBarStatusSnapshot["usagePaces"];
+  const invalidateUsage = () => {
+    usagePaces = undefined;
+    schedulePublishIfNamed();
+  };
 
   const isEnabled = () =>
     isClientSettingsHydrated() && isDesktopTrayEnabled(getClientSettings(), platform);
@@ -134,7 +147,11 @@ export function startDesktopMenuBarStatus(
     const projectTitles =
       broadcastMode || resolve === null ? null : getProjectTitles(locale, resolve);
     const envLabels = broadcastMode ? null : getEnvLabels();
+    if (platform === "darwin" && !broadcastMode) {
+      usagePaces ??= menuBarUsagePaces(registry.get(usageAccounts), DateTime.toEpochMillis(now));
+    }
     const snapshot = buildDesktopMenuBarStatus({
+      usagePaces,
       threads,
       resolveProjectTitle: (environmentId, projectId) =>
         projectTitles?.get(projectKey({ environmentId, projectId })) ?? "",
@@ -170,6 +187,7 @@ export function startDesktopMenuBarStatus(
         stopWatching();
         stopWatching = null;
       }
+      usagePaces = undefined;
       lastSent = null;
       lastBroadcastMode = null;
       cachedProjects = null;
@@ -194,13 +212,21 @@ export function startDesktopMenuBarStatus(
         schedulePublishIfNamed,
       );
       const unsubscribeLocale = onLocaleChange(schedulePublish);
-      const unsubscribeResume = bridge.onSystemResume(schedulePublish);
+      const mac = platform === "darwin";
+      const unsubscribeUsage = mac ? registry.subscribe(usageAccounts, invalidateUsage) : null;
+      const unsubscribeMinute = mac ? minuteTick.subscribe(invalidateUsage) : null;
+      const unsubscribeResume = bridge.onSystemResume(() => {
+        usagePaces = undefined;
+        schedulePublish();
+      });
       stopWatching = () => {
         unsubscribeThreads();
         unsubscribeProjects();
         unsubscribeEnvironments();
         unsubscribeLocale();
         unsubscribeResume();
+        unsubscribeUsage?.();
+        unsubscribeMinute?.();
       };
       schedulePublish();
       return;

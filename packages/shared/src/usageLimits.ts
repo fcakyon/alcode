@@ -381,6 +381,11 @@ function hubIdentity(environmentId: EnvironmentId, source: UsageLimitSourceSnaps
   return endpoint && !local ? endpoint : `${environmentId}:${source.id}`;
 }
 
+export function accountInitials(email: string): string {
+  const [local = "", domain = ""] = email.split("@");
+  return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase() || "?";
+}
+
 export interface LimitAccount {
   readonly key: string;
   readonly driver: ServerProvider["driver"];
@@ -700,13 +705,21 @@ const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
   other: 3,
 };
 
-function antigravityWindowGroup(window: Pick<ServerProviderUsageWindow, "id" | "label">): {
+export function usageWindowScope(label: string) {
+  return label
+    .trim()
+    .match(/^(.+?)(?: · .+| session| weekly)$/i)?.[1]
+    ?.trim();
+}
+
+export function antigravityWindowGroup(window: Pick<ServerProviderUsageWindow, "id" | "label">): {
   readonly rank: number;
+  readonly sharedClaudeGpt?: true;
   readonly key: string;
 } {
   // Older servers separate the family with a dot. The primary family now omits its name.
   const label = window.label.trim().toLowerCase();
-  const labelGroup = label.match(/^(.+?)(?: · .+| session| weekly)$/)?.[1]?.trim();
+  const labelGroup = usageWindowScope(label);
   const idPrefix = window.id.match(/^(.+)-[^-]+$/)?.[1]?.toLowerCase();
   const key =
     idPrefix ?? (labelGroup !== "antigravity" ? labelGroup : null) ?? window.id.toLowerCase();
@@ -727,7 +740,7 @@ function antigravityWindowGroup(window: Pick<ServerProviderUsageWindow, "id" | "
     labelGroup?.includes("claude") ||
     labelGroup?.includes("gpt")
   ) {
-    return { rank: 1, key: idPrefix ?? "3p" };
+    return { rank: 1, key: idPrefix ?? "3p", sharedClaudeGpt: true };
   }
   return { rank: 2, key };
 }
@@ -1022,6 +1035,21 @@ function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, 
     // Suppression is not session spending, so it has no session pace clock.
     window: { ...reported, usedPercent: 100, resetsAt, windowDurationMins: undefined },
     refillPercent,
+  };
+}
+
+export function accountWindowPace(
+  account: LimitAccount,
+  reported: ServerProviderUsageWindow,
+  now: number,
+) {
+  const { window } = poolMember(account, reported, now);
+  const elapsed = elapsedShare(window, now);
+  return {
+    remaining: remainingPercent(window),
+    target: elapsed === null ? null : Math.round((1 - elapsed) * 100),
+    margin: elapsed === null ? null : Math.round(elapsed * 100 - window.usedPercent),
+    over: elapsed !== null && paceOfShares(window.usedPercent, elapsed) === "ahead",
   };
 }
 

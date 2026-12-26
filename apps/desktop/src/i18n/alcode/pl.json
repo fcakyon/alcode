@@ -49,7 +49,6 @@
       }
     ]
   ],
-  "0f8bf9c96f5dc5c4": [["count"], " aktywnych"],
   "8d20432f01f27297": [
     [
       "count",
@@ -60,6 +59,8 @@
       }
     ]
   ],
+  "0f8bf9c96f5dc5c4": [["count"], " aktywnych"],
+  "9a26c77caf8469e4": "Brak aktywnych agentów",
   "c8ff395914da0d1a": "Zatwierdzenie",
   "73c283a86c9079bf": "Pytanie",
   "dcb26b0c435cb8a9": "Prośba",
@@ -77,10 +78,15 @@
   "3512083013f853d1": "Błąd",
   "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
   "d35e15e79ab8b8eb": "Wątek bez tytułu",
-  "9a26c77caf8469e4": "Brak aktywnych agentów",
   "a6e1eb7e7c3154ef": ["+", ["count"], " więcej…"],
   "cf737dcf601e3c4d": "Tytuły wątków ukryte w trybie Broadcast",
   "969c6dfdfacd5f51": "Wymaga uwagi",
   "8e87a705b94895b2": "Działa",
-  "153dca26049e2574": "Zakończono"
+  "153dca26049e2574": "Zakończono",
+  "15166c1be00d83be": "Niedostępne",
+  "b7d2b3e87fd73e81": ["Pozostało ", ["remaining"], "%"],
+  "969998aae92707cc": ["Pozostało ", ["remaining"], "%, przy równym tempie ", ["target"], "%"],
+  "47758ddf072d9633": "Sesja",
+  "2e8ae3eb931fdfe5": "Tydzień",
+  "630ffb7626a9499a": "Tempo użycia"
 }

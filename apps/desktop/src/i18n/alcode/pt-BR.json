@@ -49,7 +49,6 @@
       }
     ]
   ],
-  "0f8bf9c96f5dc5c4": [["count"], " ativos"],
   "8d20432f01f27297": [
     [
       "count",
@@ -60,6 +59,8 @@
       }
     ]
   ],
+  "0f8bf9c96f5dc5c4": [["count"], " ativos"],
+  "9a26c77caf8469e4": "Nenhum agente ativo",
   "c8ff395914da0d1a": "Aprovação",
   "73c283a86c9079bf": "Entrada",
   "dcb26b0c435cb8a9": "Solicitação",
@@ -77,10 +78,15 @@
   "3512083013f853d1": "Falhou",
   "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
   "d35e15e79ab8b8eb": "Conversa sem título",
-  "9a26c77caf8469e4": "Nenhum agente ativo",
   "a6e1eb7e7c3154ef": ["+", ["count"], " mais…"],
   "cf737dcf601e3c4d": "Títulos ocultos no Modo Broadcast",
   "969c6dfdfacd5f51": "Precisa de atenção",
   "8e87a705b94895b2": "Em execução",
-  "153dca26049e2574": "Concluído"
+  "153dca26049e2574": "Concluído",
+  "15166c1be00d83be": "Indisponível",
+  "b7d2b3e87fd73e81": ["Restam ", ["remaining"], "%"],
+  "969998aae92707cc": ["Restam ", ["remaining"], "%, ", ["target"], "% em ritmo constante"],
+  "47758ddf072d9633": "Sessão",
+  "2e8ae3eb931fdfe5": "Semana",
+  "630ffb7626a9499a": "Ritmo de uso"
 }

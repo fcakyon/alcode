@@ -49,7 +49,6 @@
       }
     ]
   ],
-  "0f8bf9c96f5dc5c4": [["count"], " aktiv"],
   "8d20432f01f27297": [
     [
       "count",
@@ -60,6 +59,8 @@
       }
     ]
   ],
+  "0f8bf9c96f5dc5c4": [["count"], " aktiv"],
+  "9a26c77caf8469e4": "Keine aktiven Agenten",
   "c8ff395914da0d1a": "Genehmigung",
   "73c283a86c9079bf": "Eingabe",
   "dcb26b0c435cb8a9": "Anfrage",
@@ -77,10 +78,15 @@
   "3512083013f853d1": "Fehlgeschlagen",
   "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
   "d35e15e79ab8b8eb": "Unbenannter Thread",
-  "9a26c77caf8469e4": "Keine aktiven Agenten",
   "a6e1eb7e7c3154ef": ["+", ["count"], " weitere…"],
   "cf737dcf601e3c4d": "Thread-Titel im Broadcast-Modus ausgeblendet",
   "969c6dfdfacd5f51": "Aufmerksamkeit erforderlich",
   "8e87a705b94895b2": "Läuft",
-  "153dca26049e2574": "Fertig"
+  "153dca26049e2574": "Fertig",
+  "15166c1be00d83be": "Nicht verfügbar",
+  "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
+  "969998aae92707cc": [["remaining"], " % übrig, ", ["target"], " % bei gleichmäßigem Tempo"],
+  "47758ddf072d9633": "Sitzung",
+  "2e8ae3eb931fdfe5": "Woche",
+  "630ffb7626a9499a": "Nutzungstempo"
 }

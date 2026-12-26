@@ -8,13 +8,16 @@ import type {
 import type * as Electron from "electron";
 import { getLocale, msg, part, plural, type M } from "gt-i18n";
 
+import claudeLogo from "../../../mobile-nitro/src/features/modelPicker/icons/claudeAgent-dark.svg?raw";
+import codexLogo from "../../../mobile-nitro/src/features/modelPicker/icons/codex-dark.svg?raw";
+import grokLogo from "../../../mobile-nitro/src/features/modelPicker/icons/grok-dark.svg?raw";
+import openCodeLogo from "../../../mobile-nitro/src/features/modelPicker/icons/opencode-dark.svg?raw";
 import { escapeHtml, renderHtml } from "../DesktopHtml.ts";
 import popoverTemplate from "./macMenuBarPopover.html?raw";
 
 export const MAC_MENU_BAR_POPOVER_ORIGIN = "https://menubar-popover.invalid";
 export const MAC_MENU_BAR_POPOVER_WIDTH = 356;
 export const MAC_MENU_BAR_POPOVER_MAX_HEIGHT = 540;
-const POPOVER_BODY_MAX_HEIGHT = 432;
 
 const MAX_MENU_TITLE_LENGTH = 52;
 const POPOVER_SCREEN_MARGIN = 8;
@@ -385,111 +388,89 @@ export function buildTrayMenuTemplate(
   return template;
 }
 
-// Mirrors apps/mobile-nitro/ios/ReactNitroWidgets/Assets.xcassets/T3Mark.imageset/T3Mark.svg.
-const BRAND_MARK_SVG =
-  '<svg width="17" height="12" viewBox="0 0 300 210" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 198 103 12h44L49 198Z M158 12h8v186h-38v-38H83l19-38h26V71Z M184 12h39v186h-39Z M235 161h51v37h-51Z" fill="currentColor"/></svg>';
-
-const OPEN_ICON_SVG =
-  '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3" width="11.6" height="10" rx="2"/><path d="M2.2 6h11.6"/></svg>';
-
-const SETTINGS_ICON_SVG =
-  '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1"/></svg>';
-
 const QUIT_ICON_SVG =
-  '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.3v5.1"/><path d="M4.6 4.4a5 5 0 1 0 6.8 0"/></svg>';
+  '<svg width="14" height="14" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.3v5.1"/><path d="M4.6 4.4a5 5 0 1 0 6.8 0"/></svg>';
 
-const PRIVACY_ICON_SVG =
-  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A10.7 10.7 0 0 1 12 5c5 0 9 4.5 10 7-.4.9-1.1 2-2.1 3.1"/><path d="M6.6 6.6C4.4 8 2.8 10 2 12c1 2.5 5 7 10 7 1.9 0 3.7-.6 5.2-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>';
+const PROVIDER_LOGOS: Readonly<Record<string, string>> = {
+  codex: codexLogo,
+  claudeAgent: claudeLogo,
+  grok: grokLogo,
+  opencode: openCodeLogo,
+  antigravity: '<svg><use href="#i-antigravity"/></svg>',
+};
 
-const CALM_ICON_SVG =
-  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.7 12.2 2.2 2.2 4.5-4.7"/></svg>';
+type UsagePace = NonNullable<DesktopMenuBarStatusSnapshot["usagePaces"]>[number];
 
-const CHEVRON_USE_SVG =
-  '<svg class="chevron" width="13" height="13"><use href="#i-chevron"/></svg>';
-
-function statusIconUseSvg(status: DesktopMenuBarThreadStatus): string {
-  const spinClass =
-    status === "working"
-      ? ' class="spin-fast"'
-      : status === "preparing"
-        ? ' class="spin-slow"'
-        : "";
-  return `<svg${spinClass} width="15" height="15"><use href="#i-${status}"/></svg>`;
+function renderPaceCell(
+  pace: UsagePace["session"],
+  resolve: M,
+  percent: Intl.NumberFormat,
+): string {
+  const margin = pace?.margin ?? null;
+  const tone = margin === null ? "unknown" : pace?.over ? "behind" : "ok";
+  const value =
+    margin === null
+      ? `<span aria-hidden="true">–</span><span class="sr-only">${escapeHtml(resolve(msg("Unavailable")))}</span>`
+      : escapeHtml(percent.format(margin / 100));
+  if (pace === null) return `<td class="pace ${tone}">${value}</td>`;
+  const { remaining, target } = pace;
+  const detail = escapeHtml(
+    target === null
+      ? resolve(msg`${{ remaining }}% left`)
+      : resolve(msg`${{ remaining }}% left, ${{ target }}% at even pace`),
+  );
+  const tick = target === null ? "" : `<b style="left:${target}%"></b>`;
+  return `<td class="pace ${tone}" title="${detail}">${value}<span class="meter" role="img" aria-label="${detail}"><i style="width:${remaining}%"></i>${tick}</span></td>`;
 }
 
-function medallionAnimationClass(status: DesktopMenuBarThreadStatus): string {
-  switch (status) {
-    case "approval":
-    case "input":
-    case "action":
-      return "pulse-soft";
-    case "waiting":
-      return "breathe";
-    default:
-      return "";
-  }
-}
-
-function renderHeaderPills(snapshot: DesktopMenuBarStatusSnapshot): string {
-  const pills: Array<{ readonly tone: string; readonly count: number }> = [];
-  if (snapshot.approvalCount > 0) {
-    pills.push({ tone: "approval", count: snapshot.approvalCount });
-  }
-  const promptCount = snapshot.inputCount + snapshot.requestCount;
-  if (promptCount > 0) {
-    pills.push({ tone: "input", count: promptCount });
-  }
-  if (snapshot.failedCount > 0) {
-    pills.push({ tone: "failed", count: snapshot.failedCount });
-  }
-  if (snapshot.workingCount > 0) {
-    pills.push({ tone: "working", count: snapshot.workingCount });
-  }
-  if (pills.length === 0 && snapshot.completedCount > 0) {
-    pills.push({ tone: "completed", count: snapshot.completedCount });
-  }
-  if (pills.length === 0) {
-    return '<span class="count-pill tone-idle" aria-hidden="true"><span class="dot"></span></span>';
-  }
-  const shouldPulse =
-    snapshot.approvalCount + snapshot.inputCount + snapshot.requestCount + snapshot.workingCount >
-    0;
-  return pills
-    .map(
-      (pill, index) =>
-        `<span class="count-pill tone-${pill.tone}"><span class="dot${shouldPulse && index === 0 ? " is-pulsing" : ""}"></span>${pill.count}</span>`,
-    )
-    .join("");
+function renderUsagePaces(
+  usagePaces: DesktopMenuBarStatusSnapshot["usagePaces"],
+  resolve: M,
+): string {
+  if (!usagePaces?.length) return "";
+  const percent = new Intl.NumberFormat(getLocale(), {
+    style: "percent",
+    signDisplay: "exceptZero",
+  });
+  const rows = usagePaces.map(
+    (pace) =>
+      `<tr><th scope="row"><span class="provider"><span class="logo ${escapeHtml(pace.driver)}" aria-hidden="true">${PROVIDER_LOGOS[pace.driver] ?? ""}</span><span>${escapeHtml(pace.label)}</span></span></th>${renderPaceCell(pace.session, resolve, percent)}${renderPaceCell(pace.weekly, resolve, percent)}</tr>`,
+  );
+  const session = escapeHtml(resolve(msg({ context: "usage limit window" })`Session`));
+  const weekly = escapeHtml(resolve(msg({ context: "usage limit window" })`Weekly`));
+  return `<section class="group"><table class="paces"><thead><tr><th scope="col">${escapeHtml(resolve(msg("Usage pace")))}</th><th scope="col" class="window">${session}</th><th scope="col" class="window">${weekly}</th></tr></thead><tbody>${rows.join("")}</tbody></table></section>`;
 }
 
 function renderPopoverRow(item: DesktopMenuBarThreadItem, resolve: M): string {
-  const statusLabel = escapeHtml(formatThreadStatusLabel(item.status, resolve));
   const title = escapeHtml(item.threadTitle || resolve(msg("Untitled thread")));
   const params = new URLSearchParams({
     environmentId: item.environmentId,
     threadId: item.threadId,
   });
-  const chipSpecs: ReadonlyArray<readonly [string, string, string | null]> = [
-    ["project", "i-folder", item.projectTitle],
-    ["branch", "i-branch", item.branch],
-    ["machine", "i-machine", item.environmentLabel],
+  // The section heading already names these two.
+  const statusHtml =
+    item.status === "working" || item.status === "completed"
+      ? ""
+      : `<span class="status tone-${item.status}">${escapeHtml(formatThreadStatusLabel(item.status, resolve))}</span>`;
+  const metaSpecs: ReadonlyArray<readonly [string, string | null]> = [
+    ["", item.projectTitle],
+    ["i-branch", item.branch],
+    ["i-machine", item.environmentLabel],
   ];
-  const metaChips = chipSpecs
-    .filter(
-      (spec): spec is readonly [string, string, string] => spec[2] !== null && spec[2].length > 0,
-    )
-    .map(
-      ([kind, iconId, value]) =>
-        `<span class="meta-chip ${kind}"><svg width="10" height="10"><use href="#${iconId}"/></svg><span>${escapeHtml(value)}</span></span>`,
-    );
-  const animClass = medallionAnimationClass(item.status);
-  const metaHtml = metaChips.length > 0 ? `<div class="row-meta">${metaChips.join("")}</div>` : "";
-  return `<a class="row" href="${MAC_MENU_BAR_POPOVER_ORIGIN}/open?${escapeHtml(params.toString())}"><div class="medallion tone-${item.status}${animClass ? ` ${animClass}` : ""}" aria-hidden="true">${statusIconUseSvg(item.status)}</div><div class="row-content"><div class="row-top"><span class="row-title">${title}</span><span class="status-pill tone-${item.status}">${statusLabel}</span></div>${metaHtml}</div>${CHEVRON_USE_SVG}</a>`;
+  const meta = metaSpecs
+    .filter(([, value]) => value)
+    .map(([iconId, value]) => {
+      const icon = iconId
+        ? `<svg width="10" height="10" aria-hidden="true"><use href="#${iconId}"/></svg>`
+        : "";
+      return `<span${iconId === "i-branch" ? ' class="branch"' : ""}>${icon}${escapeHtml(value ?? "")}</span>`;
+    });
+  const metaHtml = meta.length > 0 ? `<span class="meta">${meta.join("")}</span>` : "";
+  return `<a class="row" href="${MAC_MENU_BAR_POPOVER_ORIGIN}/open?${escapeHtml(params.toString())}"><svg class="tone-${item.status}" width="16" height="16" aria-hidden="true"><use href="#i-${item.status}"/></svg><span class="title" title="${title}">${title}</span>${statusHtml}${metaHtml}</a>`;
 }
 
 function renderPopoverSection(
   heading: string,
-  dotColor: string,
   items: ReadonlyArray<DesktopMenuBarThreadItem>,
   totalCount: number,
   resolve: M,
@@ -498,9 +479,9 @@ function renderPopoverSection(
   const overflow = totalCount - items.length;
   const overflowHtml =
     overflow > 0
-      ? `<div class="overflow-note">${escapeHtml(resolve(msg`+${{ count: overflow }} more…`))}</div>`
+      ? `<div class="more">${escapeHtml(resolve(msg`+${{ count: overflow }} more…`))}</div>`
       : "";
-  return `<div class="section"><div class="section-header"><span class="section-title"><span class="section-dot" style="background:${dotColor};"></span>${escapeHtml(heading)}</span><span class="section-count">${totalCount}</span></div><div class="section-list">${items.map((item) => renderPopoverRow(item, resolve)).join("")}</div>${overflowHtml}</div>`;
+  return `<section class="group"><h2 class="heading"><span>${escapeHtml(heading)}</span><span>${totalCount}</span></h2>${items.map((item) => renderPopoverRow(item, resolve)).join("")}${overflowHtml}</section>`;
 }
 
 export interface RenderMacMenuBarPopoverInput {
@@ -514,45 +495,39 @@ export function renderMacMenuBarPopoverHtml(
   resolve: M,
 ): string {
   const { displayName, darkMenuBar, snapshot } = input;
-  const summaryParts = formatCountSummary(snapshot, resolve);
-  const attentionCount = snapshot.approvalCount + snapshot.inputCount + snapshot.requestCount;
 
   let bodyHtml: string;
   if (snapshot.broadcastMode) {
-    const breakdownChips = buildCountEntries(snapshot, resolve, true).map(
-      (entry) => `<span class="count-pill tone-${entry.tone}">${escapeHtml(entry.label)}</span>`,
+    const counts = buildCountEntries(snapshot, resolve, true).map(
+      (entry) => `<span class="tone-${entry.tone}">${escapeHtml(entry.label)}</span>`,
     );
-    const chipsHtml =
-      breakdownChips.length > 0 ? `<div class="state-chips">${breakdownChips.join("")}</div>` : "";
-    bodyHtml = `<div class="state-card"><div class="state-icon tone-request" aria-hidden="true">${PRIVACY_ICON_SVG}</div><div class="state-title">${escapeHtml(resolve(msg("Thread titles hidden in Broadcast Mode")))}</div>${chipsHtml}</div>`;
+    const countsHtml = counts.length > 0 ? `<div class="counts">${counts.join("")}</div>` : "";
+    bodyHtml = `<section class="group state">${escapeHtml(resolve(msg("Thread titles hidden in Broadcast Mode")))}${countsHtml}</section>`;
   } else {
     const sections = [
       renderPopoverSection(
         resolve(msg("Needs attention")),
-        "var(--amber-fg)",
         snapshot.attentionItems,
-        attentionCount + snapshot.failedCount,
+        snapshot.approvalCount + snapshot.inputCount + snapshot.requestCount + snapshot.failedCount,
         resolve,
       ),
       renderPopoverSection(
         resolve(msg("Running")),
-        "var(--emerald-fg)",
         snapshot.workingItems,
         snapshot.workingCount,
         resolve,
       ),
       renderPopoverSection(
         resolve(msg("Finished")),
-        "var(--green-fg)",
         snapshot.completedItems,
         snapshot.completedCount,
         resolve,
       ),
-    ].filter((section) => section.length > 0);
+    ].join("");
     bodyHtml =
-      sections.length > 0
-        ? sections.join("")
-        : `<div class="state-card"><div class="state-icon tone-idle" aria-hidden="true">${CALM_ICON_SVG}</div><div class="state-title">${escapeHtml(resolve(msg("No active agents")))}</div></div>`;
+      renderUsagePaces(snapshot.usagePaces, resolve) +
+      (sections ||
+        `<section class="group state">${escapeHtml(resolve(msg("No active agents")))}</section>`);
   }
 
   return renderHtml(popoverTemplate, {
@@ -560,16 +535,10 @@ export function renderMacMenuBarPopoverHtml(
     origin: MAC_MENU_BAR_POPOVER_ORIGIN,
     width: String(MAC_MENU_BAR_POPOVER_WIDTH),
     maxHeight: String(MAC_MENU_BAR_POPOVER_MAX_HEIGHT),
-    bodyMaxHeight: String(POPOVER_BODY_MAX_HEIGHT),
     theme: darkMenuBar ? "dark" : "light",
     displayName: escapeHtml(displayName),
-    brandMark: BRAND_MARK_SVG,
-    summary: escapeHtml(formatSummaryText(summaryParts, resolve)),
-    headerPills: renderHeaderPills(snapshot),
     body: bodyHtml,
-    openIcon: OPEN_ICON_SVG,
     openLabel: escapeHtml(resolve(msg`Open ${{ appName: displayName }}`)),
-    settingsIcon: SETTINGS_ICON_SVG,
     settingsLabel: escapeHtml(resolve(msg("Settings..."))),
     quitIcon: QUIT_ICON_SVG,
     quitLabel: escapeHtml(resolve(msg`Quit ${{ appName: displayName }}`)),

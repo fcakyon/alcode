@@ -49,7 +49,6 @@
       }
     ]
   ],
-  "0f8bf9c96f5dc5c4": [["count"], " activos"],
   "8d20432f01f27297": [
     [
       "count",
@@ -60,6 +59,8 @@
       }
     ]
   ],
+  "0f8bf9c96f5dc5c4": [["count"], " activos"],
+  "9a26c77caf8469e4": "No hay agentes activos",
   "c8ff395914da0d1a": "Aprobación",
   "73c283a86c9079bf": "Entrada",
   "dcb26b0c435cb8a9": "Solicitud",
@@ -77,10 +78,15 @@
   "3512083013f853d1": "Falló",
   "45d7e7cf4f4b2208": [["failed"], " · ", ["active"]],
   "d35e15e79ab8b8eb": "Hilo sin título",
-  "9a26c77caf8469e4": "No hay agentes activos",
   "a6e1eb7e7c3154ef": ["+", ["count"], " más…"],
   "cf737dcf601e3c4d": "Títulos de hilos ocultos en modo Broadcast",
   "969c6dfdfacd5f51": "Requiere atención",
   "8e87a705b94895b2": "En curso",
-  "153dca26049e2574": "Terminado"
+  "153dca26049e2574": "Terminado",
+  "15166c1be00d83be": "No disponible",
+  "b7d2b3e87fd73e81": ["Queda un ", ["remaining"], " %"],
+  "969998aae92707cc": ["Queda un ", ["remaining"], " %, ", ["target"], " % a ritmo constante"],
+  "47758ddf072d9633": "Sesión",
+  "2e8ae3eb931fdfe5": "Semana",
+  "630ffb7626a9499a": "Ritmo de uso"
 }
