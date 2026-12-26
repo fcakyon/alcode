@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="__locale__" data-theme="__theme__">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__displayName__</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --panel-bg: rgba(20, 22, 29, 0.74);
+        --panel-border: rgba(255, 255, 255, 0.11);
+        --panel-highlight: rgba(255, 255, 255, 0.08);
+        --divider: rgba(255, 255, 255, 0.075);
+        --text-primary: rgba(247, 248, 252, 0.96);
+        --text-secondary: rgba(182, 190, 205, 0.82);
+        --text-muted: rgba(140, 150, 168, 0.78);
+        --surface: rgba(255, 255, 255, 0.055);
+        --surface-hover: rgba(255, 255, 255, 0.105);
+        --surface-border: rgba(255, 255, 255, 0.07);
+        --chip-bg: rgba(255, 255, 255, 0.075);
+        --chip-text: rgba(208, 214, 226, 0.88);
+        --brand-bg: linear-gradient(145deg, #1b2440 0%, #0e1427 100%);
+        --brand-ring: rgba(148, 179, 255, 0.25);
+        --brand-fg: #f8fafc;
+        --footer-bg: rgba(14, 16, 22, 0.34);
+        --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+        --amber-fg: #fbbf24;
+        --amber-bg: rgba(245, 158, 11, 0.16);
+        --amber-border: rgba(251, 191, 36, 0.3);
+        --sky-fg: #38bdf8;
+        --sky-bg: rgba(14, 165, 233, 0.16);
+        --sky-border: rgba(56, 189, 248, 0.3);
+        --violet-fg: #c084fc;
+        --violet-bg: rgba(168, 85, 247, 0.16);
+        --violet-border: rgba(192, 132, 252, 0.3);
+        --orange-fg: #fb923c;
+        --orange-bg: rgba(249, 115, 22, 0.16);
+        --orange-border: rgba(251, 146, 60, 0.3);
+        --red-fg: #f87171;
+        --red-bg: rgba(239, 68, 68, 0.17);
+        --red-border: rgba(248, 113, 113, 0.32);
+        --emerald-fg: #34d399;
+        --emerald-bg: rgba(16, 185, 129, 0.15);
+        --emerald-border: rgba(52, 211, 153, 0.28);
+        --cyan-fg: #22d3ee;
+        --cyan-bg: rgba(6, 182, 212, 0.15);
+        --cyan-border: rgba(34, 211, 238, 0.28);
+        --indigo-fg: #a5b4fc;
+        --indigo-bg: rgba(99, 102, 241, 0.16);
+        --indigo-border: rgba(129, 140, 248, 0.28);
+        --green-fg: #4ade80;
+        --green-bg: rgba(34, 197, 94, 0.15);
+        --green-border: rgba(74, 222, 128, 0.28);
+        --slate-fg: #94a3b8;
+        --slate-bg: rgba(148, 163, 184, 0.14);
+        --quit-hover-bg: rgba(239, 68, 68, 0.18);
+        --quit-hover-fg: #fca5a5;
+      }
+
+      html[data-theme="light"] {
+        color-scheme: light;
+        --panel-bg: rgba(247, 248, 252, 0.78);
+        --panel-border: rgba(15, 23, 42, 0.11);
+        --panel-highlight: rgba(255, 255, 255, 0.72);
+        --divider: rgba(15, 23, 42, 0.08);
+        --text-primary: rgba(15, 23, 42, 0.94);
+        --text-secondary: rgba(62, 72, 92, 0.86);
+        --text-muted: rgba(96, 107, 128, 0.82);
+        --surface: rgba(255, 255, 255, 0.62);
+        --surface-hover: rgba(255, 255, 255, 0.92);
+        --surface-border: rgba(15, 23, 42, 0.075);
+        --chip-bg: rgba(15, 23, 42, 0.055);
+        --chip-text: rgba(45, 55, 72, 0.88);
+        --brand-bg: linear-gradient(145deg, #172038 0%, #0b1122 100%);
+        --brand-ring: rgba(15, 23, 42, 0.14);
+        --brand-fg: #ffffff;
+        --footer-bg: rgba(236, 239, 246, 0.56);
+        --scrollbar-thumb: rgba(15, 23, 42, 0.18);
+        --amber-fg: #b45309;
+        --amber-bg: rgba(245, 158, 11, 0.14);
+        --amber-border: rgba(217, 119, 6, 0.28);
+        --sky-fg: #0369a1;
+        --sky-bg: rgba(14, 165, 233, 0.13);
+        --sky-border: rgba(2, 132, 199, 0.26);
+        --violet-fg: #7e22ce;
+        --violet-bg: rgba(168, 85, 247, 0.12);
+        --violet-border: rgba(147, 51, 234, 0.24);
+        --orange-fg: #c2410c;
+        --orange-bg: rgba(249, 115, 22, 0.13);
+        --orange-border: rgba(234, 88, 12, 0.25);
+        --red-fg: #b91c1c;
+        --red-bg: rgba(239, 68, 68, 0.12);
+        --red-border: rgba(220, 38, 38, 0.25);
+        --emerald-fg: #047857;
+        --emerald-bg: rgba(16, 185, 129, 0.13);
+        --emerald-border: rgba(5, 150, 105, 0.26);
+        --cyan-fg: #0e7490;
+        --cyan-bg: rgba(6, 182, 212, 0.13);
+        --cyan-border: rgba(8, 145, 178, 0.24);
+        --indigo-fg: #4338ca;
+        --indigo-bg: rgba(99, 102, 241, 0.12);
+        --indigo-border: rgba(79, 70, 229, 0.24);
+        --green-fg: #15803d;
+        --green-bg: rgba(34, 197, 94, 0.13);
+        --green-border: rgba(22, 163, 74, 0.25);
+        --slate-fg: #475569;
+        --slate-bg: rgba(100, 116, 139, 0.12);
+        --quit-hover-bg: rgba(220, 38, 38, 0.11);
+        --quit-hover-fg: #b91c1c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: __width__px;
+        overflow: hidden;
+        background: transparent;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--text-primary);
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .sprite {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+
+      .panel {
+        width: 100%;
+        max-height: __maxHeight__px;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel-bg);
+        border: 1px solid var(--panel-border);
+        border-radius: 14px;
+        box-shadow: inset 0 1px 0 var(--panel-highlight);
+        overflow: hidden;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px 11px;
+        border-bottom: 1px solid var(--divider);
+      }
+
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--brand-bg);
+        box-shadow: inset 0 0 0 1px var(--brand-ring);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        color: var(--brand-fg);
+      }
+
+      .brand-copy {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .brand-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .brand-title {
+        font-size: 13.5px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      .brand-subtitle {
+        font-size: 11px;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .header-pills {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: none;
+      }
+
+      .count-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4.5px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        border: 1px solid transparent;
+      }
+
+      .count-pill .dot {
+        width: 5.5px;
+        height: 5.5px;
+        border-radius: 999px;
+        background: currentColor;
+        position: relative;
+        flex: none;
+      }
+
+      .count-pill .dot.is-pulsing::after {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        border-radius: 999px;
+        border: 1.25px solid currentColor;
+        opacity: 0;
+        animation: beacon-ripple 1.9s ease-out infinite;
+      }
+
+      .tone-approval {
+        color: var(--amber-fg);
+        background: var(--amber-bg);
+        border-color: var(--amber-border);
+      }
+
+      .tone-input,
+      .tone-action {
+        color: var(--sky-fg);
+        background: var(--sky-bg);
+        border-color: var(--sky-border);
+      }
+
+      .tone-request {
+        color: var(--violet-fg);
+        background: var(--violet-bg);
+        border-color: var(--violet-border);
+      }
+
+      .tone-limited {
+        color: var(--orange-fg);
+        background: var(--orange-bg);
+        border-color: var(--orange-border);
+      }
+
+      .tone-failed {
+        color: var(--red-fg);
+        background: var(--red-bg);
+        border-color: var(--red-border);
+      }
+
+      .tone-working {
+        color: var(--emerald-fg);
+        background: var(--emerald-bg);
+        border-color: var(--emerald-border);
+      }
+
+      .tone-preparing {
+        color: var(--cyan-fg);
+        background: var(--cyan-bg);
+        border-color: var(--cyan-border);
+      }
+
+      .tone-waiting {
+        color: var(--indigo-fg);
+        background: var(--indigo-bg);
+        border-color: var(--indigo-border);
+      }
+
+      .tone-completed {
+        color: var(--green-fg);
+        background: var(--green-bg);
+        border-color: var(--green-border);
+      }
+
+      .tone-idle {
+        color: var(--slate-fg);
+        background: var(--slate-bg);
+        border-color: transparent;
+      }
+
+      .body {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: __bodyMaxHeight__px;
+        overflow-y: auto;
+        padding: 9px 10px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .body::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      .body::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      .body::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 999px;
+      }
+
+      .section {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 6px;
+      }
+
+      .section-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+
+      .section-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+      }
+
+      .section-count {
+        font-size: 10.5px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        background: var(--chip-bg);
+        padding: 1px 6px;
+        border-radius: 999px;
+      }
+
+      .section-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 6.5px 8px;
+        border-radius: 10px;
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        transition:
+          background-color 140ms ease,
+          border-color 140ms ease,
+          transform 140ms ease;
+      }
+
+      .row:hover {
+        background: var(--surface-hover);
+        border-color: var(--panel-border);
+      }
+
+      .row:focus-visible {
+        outline: 2px solid var(--sky-fg);
+        outline-offset: -2px;
+      }
+
+      .medallion {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        position: relative;
+      }
+
+      .medallion.pulse-soft {
+        animation: pulse-soft 2.2s ease-in-out infinite;
+      }
+
+      .medallion.breathe {
+        animation: breathe 2.6s ease-in-out infinite;
+      }
+
+      .spin-fast {
+        animation: spin 1.25s linear infinite;
+        transform-origin: center;
+      }
+
+      .spin-slow {
+        animation: spin 1.85s linear infinite;
+        transform-origin: center;
+      }
+
+      .row-content {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .row-top {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .row-title {
+        font-size: 12.5px;
+        font-weight: 580;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 1;
+        min-width: 0;
+      }
+
+      .status-pill {
+        flex: none;
+        font-size: 10px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+        padding: 1.5px 6px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        line-height: 1.3;
+      }
+
+      .row-meta {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow: hidden;
+      }
+
+      .meta-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 10.5px;
+        color: var(--chip-text);
+        background: var(--chip-bg);
+        border-radius: 5px;
+        padding: 1px 4.5px;
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .meta-chip.project {
+        flex-shrink: 0;
+        max-width: 96px;
+      }
+
+      .meta-chip.machine {
+        flex-shrink: 0;
+        max-width: 92px;
+      }
+
+      .meta-chip.branch {
+        font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+        font-size: 10px;
+        flex: 0 2 auto;
+        min-width: 48px;
+        max-width: 140px;
+      }
+
+      .meta-chip span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .meta-chip svg {
+        flex: none;
+        opacity: 0.72;
+      }
+
+      .chevron {
+        flex: none;
+        color: var(--text-muted);
+        opacity: 0.65;
+        transition:
+          transform 140ms ease,
+          opacity 140ms ease,
+          color 140ms ease;
+      }
+
+      .row:hover .chevron {
+        opacity: 1;
+        color: var(--text-primary);
+        transform: translateX(2px);
+      }
+
+      .overflow-note {
+        padding: 3px 8px 1px;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .state-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 8px;
+        padding: 26px 20px;
+        border-radius: 12px;
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+      }
+
+      .state-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid transparent;
+      }
+
+      .state-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .state-chips {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 2px;
+      }
+
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 9px 10px;
+        background: var(--footer-bg);
+        border-top: 1px solid var(--divider);
+      }
+
+      .footer-left {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+      }
+
+      .footer-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5.5px;
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 8px;
+        font-size: 11.5px;
+        font-weight: 560;
+        color: var(--text-primary);
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        white-space: nowrap;
+        transition:
+          background-color 140ms ease,
+          color 140ms ease,
+          border-color 140ms ease;
+      }
+
+      .footer-btn:hover {
+        background: var(--surface-hover);
+        border-color: var(--panel-border);
+      }
+
+      .footer-btn.open {
+        min-width: 0;
+        max-width: 210px;
+      }
+
+      .footer-btn.open span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .footer-btn.quit {
+        width: 28px;
+        justify-content: center;
+        color: var(--text-secondary);
+        background: transparent;
+        border-color: transparent;
+        padding: 0;
+      }
+
+      .footer-btn.quit:hover {
+        background: var(--quit-hover-bg);
+        color: var(--quit-hover-fg);
+      }
+
+      .footer-btn:focus-visible {
+        outline: 2px solid var(--sky-fg);
+        outline-offset: -1px;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes pulse-soft {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.92;
+        }
+        50% {
+          transform: scale(1.045);
+          opacity: 1;
+        }
+      }
+
+      @keyframes breathe {
+        0%,
+        100% {
+          opacity: 0.72;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes beacon-ripple {
+        0% {
+          transform: scale(0.85);
+          opacity: 0.7;
+        }
+        100% {
+          transform: scale(1.75);
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol
+          id="i-folder"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5h2.6l1.4 1.6h5A1.5 1.5 0 0 1 14 6.1v5.4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"
+          />
+        </symbol>
+        <symbol
+          id="i-branch"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="4.5" cy="3.5" r="1.5" />
+          <circle cx="4.5" cy="12.5" r="1.5" />
+          <circle cx="11.5" cy="5.5" r="1.5" />
+          <path d="M4.5 5v6M11.5 7c0 2.5-2.5 2.5-7 3.5" />
+        </symbol>
+        <symbol
+          id="i-machine"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="2.2" y="3" width="11.6" height="7.6" rx="1.4" />
+          <path d="M5.5 13h5M8 10.6V13" />
+        </symbol>
+        <symbol
+          id="i-chevron"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m6 3.5 4.5 4.5L6 12.5" />
+        </symbol>
+        <symbol
+          id="i-approval"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 3 4 6.5v5.3c0 5 3.4 9.2 8 10.2 4.6-1 8-5.2 8-10.2V6.5z" />
+          <path d="M12 8.5v4" />
+          <path d="M12 16h.01" />
+        </symbol>
+        <symbol
+          id="i-input"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 15a2 2 0 0 1-2 2H8l-4 3V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+          <path d="M9 10h6" />
+        </symbol>
+        <symbol
+          id="i-action"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M13 2 4.5 13H12l-1 9 8.5-11H12z" />
+        </symbol>
+        <symbol
+          id="i-request"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 13h4l2 3h4l2-3h4" />
+          <path d="M5.5 6h13L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
+        </symbol>
+        <symbol
+          id="i-limited"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M6 3h12M6 21h12" />
+          <path d="M7 3v3a5 5 0 0 0 10 0V3M7 21v-3a5 5 0 0 1 10 0v3" />
+        </symbol>
+        <symbol
+          id="i-failed"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v4.5" />
+          <path d="M12 16h.01" />
+        </symbol>
+        <symbol
+          id="i-working"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        >
+          <circle cx="12" cy="12" r="8.5" stroke-opacity="0.22" />
+          <path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" />
+          <path d="M12 20.5a8.5 8.5 0 0 1-6.5-3" stroke-opacity="0.65" />
+        </symbol>
+        <symbol
+          id="i-preparing"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        >
+          <circle cx="12" cy="12" r="8.5" stroke-opacity="0.22" />
+          <path d="M12 3.5a8.5 8.5 0 0 1 6.8 3.4" />
+        </symbol>
+        <symbol
+          id="i-waiting"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.5V12l3 2" />
+        </symbol>
+        <symbol
+          id="i-completed"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8.8 12.2 2.2 2.2 4.4-4.6" />
+        </symbol>
+      </defs>
+    </svg>
+    <main class="panel" role="dialog" aria-label="__displayName__">
+      <header class="header">
+        <div class="brand-mark" aria-hidden="true">__brandMark__</div>
+        <div class="brand-copy">
+          <div class="brand-top">
+            <div class="brand-title">__displayName__</div>
+            <div class="header-pills">__headerPills__</div>
+          </div>
+          <div class="brand-subtitle">__summary__</div>
+        </div>
+      </header>
+      <section class="body">__body__</section>
+      <footer class="footer">
+        <div class="footer-left">
+          <a class="footer-btn open" href="__origin__/activate"
+            >__openIcon__<span>__openLabel__</span></a
+          >
+          <a class="footer-btn" href="__origin__/settings"
+            >__settingsIcon__<span>__settingsLabel__</span></a
+          >
+        </div>
+        <a
+          class="footer-btn quit"
+          href="__origin__/quit"
+          title="__quitLabel__"
+          aria-label="__quitLabel__"
+          >__quitIcon__</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

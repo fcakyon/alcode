@@ -35,6 +35,7 @@ function makeShell(
     },
     interactionMode: "default",
     runtimeMode: "auto",
+    branch: null,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
     hasActionableProposedPlan: false,
@@ -139,6 +140,7 @@ describe("buildDesktopMenuBarStatus", () => {
       makeShell("approval", {
         hasPendingApprovals: true,
         environmentId: env2,
+        branch: "feat/menu-bar",
       }),
     ];
 
@@ -166,6 +168,8 @@ describe("buildDesktopMenuBarStatus", () => {
       "failed",
     ]);
     expect(snapshot.attentionItems[0]?.environmentLabel).toBe("fca-m5max");
+    expect(snapshot.attentionItems[0]?.branch).toBe("feat/menu-bar");
+    expect(snapshot.attentionItems[1]?.branch).toBeNull();
     expect(snapshot.workingItems.map((item) => item.threadId)).toEqual([
       "working-new",
       "preparing",
@@ -267,6 +271,7 @@ describe("buildDesktopMenuBarStatus", () => {
         makeShell(`approval-${index}`, {
           hasPendingApprovals: true,
           title: `A${"x".repeat(250)}`,
+          branch: `feat/${"b".repeat(120)}`,
         }),
       ),
       ...Array.from({ length: 14 }, (_, index) =>
@@ -302,6 +307,7 @@ describe("buildDesktopMenuBarStatus", () => {
     expect(snapshot.completedItems).toHaveLength(6);
     expect(snapshot.attentionItems[0]!.threadTitle.length).toBeLessThanOrEqual(200);
     expect(snapshot.attentionItems[0]!.projectTitle.length).toBeLessThanOrEqual(120);
+    expect(snapshot.attentionItems[0]!.branch!.length).toBeLessThanOrEqual(80);
     expect(snapshot.attentionItems[0]!.environmentLabel!.length).toBeLessThanOrEqual(80);
 
     const copy = { ...snapshot, attentionItems: [...snapshot.attentionItems] };

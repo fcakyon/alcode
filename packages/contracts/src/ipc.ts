@@ -1170,6 +1170,7 @@ export const DESKTOP_MENU_BAR_STATUS_LIMITS = {
   maxThreadTitleLength: 200,
   maxProjectTitleLength: 120,
   maxEnvironmentLabelLength: 80,
+  maxBranchLength: 80,
 } as const;
 
 export const DesktopMenuBarThreadItemSchema = Schema.Struct({
@@ -1180,6 +1181,9 @@ export const DesktopMenuBarThreadItemSchema = Schema.Struct({
   ),
   projectTitle: Schema.String.check(
     Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxProjectTitleLength),
+  ),
+  branch: Schema.NullOr(
+    Schema.String.check(Schema.isMaxLength(DESKTOP_MENU_BAR_STATUS_LIMITS.maxBranchLength)),
   ),
   environmentLabel: Schema.NullOr(
     Schema.String.check(

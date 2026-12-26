@@ -73,34 +73,36 @@ function insertTopRanked(
   if (target.length > limit) target.pop();
 }
 
+function normalizeOptionalMenuBarText(value: string | null, maxLength: number): string | null {
+  if (value === null) return null;
+  return truncateMenuBarText(value, maxLength) || null;
+}
+
 function materializeRankedThreads(
   ranked: ReadonlyArray<RankedMenuBarThread>,
   input: BuildDesktopMenuBarStatusInput,
 ): DesktopMenuBarThreadItem[] {
-  return ranked.map(({ thread, status }) => {
-    const environmentLabel = input.resolveEnvironmentLabel(thread.environmentId);
-    const trimmedEnv =
-      environmentLabel === null
-        ? null
-        : truncateMenuBarText(
-            environmentLabel,
-            DESKTOP_MENU_BAR_STATUS_LIMITS.maxEnvironmentLabelLength,
-          ) || null;
-    return {
-      environmentId: thread.environmentId,
-      threadId: thread.id,
-      threadTitle: truncateMenuBarText(
-        thread.title,
-        DESKTOP_MENU_BAR_STATUS_LIMITS.maxThreadTitleLength,
-      ),
-      projectTitle: truncateMenuBarText(
-        input.resolveProjectTitle(thread.environmentId, thread.projectId),
-        DESKTOP_MENU_BAR_STATUS_LIMITS.maxProjectTitleLength,
-      ),
-      environmentLabel: trimmedEnv,
-      status,
-    };
-  });
+  return ranked.map(({ thread, status }) => ({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+    threadTitle: truncateMenuBarText(
+      thread.title,
+      DESKTOP_MENU_BAR_STATUS_LIMITS.maxThreadTitleLength,
+    ),
+    projectTitle: truncateMenuBarText(
+      input.resolveProjectTitle(thread.environmentId, thread.projectId),
+      DESKTOP_MENU_BAR_STATUS_LIMITS.maxProjectTitleLength,
+    ),
+    branch: normalizeOptionalMenuBarText(
+      thread.branch,
+      DESKTOP_MENU_BAR_STATUS_LIMITS.maxBranchLength,
+    ),
+    environmentLabel: normalizeOptionalMenuBarText(
+      input.resolveEnvironmentLabel(thread.environmentId),
+      DESKTOP_MENU_BAR_STATUS_LIMITS.maxEnvironmentLabelLength,
+    ),
+    status,
+  }));
 }
 
 export interface BuildDesktopMenuBarStatusInput {
