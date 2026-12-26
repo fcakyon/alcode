@@ -939,6 +939,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           },
           toolPermission: "proceed-in-sandbox",
           allowNonWorkspaceAccess: true,
+          trustedWorkspaces: ["/machine/repo-a", "/machine/repo-b"],
           sandboxProxy: { allow: ["api.github.com"] },
           auth: { type: "agent-platform" },
         })}`,
@@ -967,6 +968,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
         allowNonWorkspaceAccess: true,
+        trustedWorkspaces: ["/machine/repo-a", "/machine/repo-b"],
         permissions: {
           allow: ["command(gh repo view)", "mcp(alim/meetings_list)", ""],
           ask: ["command(git push)"],
@@ -989,7 +991,13 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           localPreference: true,
           enableTerminalSandbox: true,
           toolPermission: "proceed-in-sandbox",
-          permissions: { allow: ["command(stale)"] },
+          trustedWorkspaces: ["/machine/repo-a", "/profile/local-ws"],
+          permissions: {
+            allow: ["command(gh repo view)", "command(profile-kept)", "command(blocked)"],
+            ask: ["command(profile-ask)", "command(blocked-ask)"],
+            deny: ["command(profile-deny)"],
+            futureFlag: true,
+          },
         }),
       );
       yield* fs.writeFileString(
@@ -999,27 +1007,66 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           plugins: { "kept-off": { enabled: false } },
           userSettings: {
             browserJsExecutionPolicy: "allow",
-            globalPermissionGrants: { allow: ["command(stale)"] },
+            globalPermissionGrants: {
+              allow: ["mcp(alim/meetings_list)", "command(profile-kept)", "command(blocked)"],
+            },
           },
         }),
       );
       yield* fs.writeFileString(
         machineSettings,
-        JSON.stringify({ permissions: { deny: ["command(gh)"] } }),
+        JSON.stringify({
+          trustedWorkspaces: ["/machine/repo-a", "/machine/repo-c"],
+          permissions: {
+            allow: ["command(explicit-both)"],
+            deny: [
+              "command(gh)",
+              "command(blocked)",
+              "command(blocked-ask)",
+              "command(explicit-both)",
+            ],
+            futureFlag: true,
+          },
+        }),
       );
-      yield* fs.remove(userConfigPath);
+      yield* fs.writeFileString(
+        userConfigPath,
+        JSON.stringify({
+          userSettings: {
+            globalPermissionGrants: {
+              deny: ["command(blocked)"],
+            },
+          },
+        }),
+      );
       yield* fs.remove(tokenPath);
       yield* prepareAntigravityProfile(input);
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
         localPreference: true,
-        permissions: { deny: ["command(gh)"] },
+        trustedWorkspaces: ["/machine/repo-a", "/profile/local-ws", "/machine/repo-c"],
+        permissions: {
+          allow: ["command(profile-kept)", "command(explicit-both)"],
+          ask: ["command(profile-ask)"],
+          deny: [
+            "command(profile-deny)",
+            "command(gh)",
+            "command(blocked)",
+            "command(blocked-ask)",
+            "command(explicit-both)",
+          ],
+          futureFlag: true,
+        },
       });
       expect(decodeJson(yield* fs.readFileString(profileConfigPath))).toEqual({
         theme: "dark",
         plugins: { "kept-off": { enabled: false } },
         userSettings: {
           browserJsExecutionPolicy: "allow",
+          globalPermissionGrants: {
+            allow: ["command(profile-kept)"],
+            deny: ["command(blocked)"],
+          },
         },
       });
       expect(yield* fs.exists(tokenPath)).toBe(false);
@@ -1027,20 +1074,67 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         "machine-test-sign-in",
       );
 
-      yield* fs.remove(machineSettings);
+      // A malformed user config.json preserves profile global grants and the manifest baseline.
+      yield* fs.writeFileString(userConfigPath, "{broken");
       yield* prepareAntigravityProfile(input);
-      expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
-        auth: { type: "oauth-personal" },
-        localPreference: true,
-      });
       expect(decodeJson(yield* fs.readFileString(profileConfigPath))).toEqual({
         theme: "dark",
         plugins: { "kept-off": { enabled: false } },
         userSettings: {
           browserJsExecutionPolicy: "allow",
+          globalPermissionGrants: {
+            allow: ["command(profile-kept)"],
+            deny: ["command(blocked)"],
+          },
         },
       });
 
+      // Unknown keys, local rules, and local workspaces survive repeated launches after removal.
+      yield* fs.remove(machineSettings);
+      yield* fs.remove(userConfigPath);
+      for (let i = 0; i < 2; i++) {
+        yield* prepareAntigravityProfile(input);
+        expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
+          auth: { type: "oauth-personal" },
+          localPreference: true,
+          trustedWorkspaces: ["/profile/local-ws"],
+          permissions: {
+            allow: ["command(profile-kept)"],
+            ask: ["command(profile-ask)"],
+            deny: ["command(profile-deny)"],
+          },
+        });
+        expect(decodeJson(yield* fs.readFileString(profileConfigPath))).toEqual({
+          theme: "dark",
+          plugins: { "kept-off": { enabled: false } },
+          userSettings: {
+            browserJsExecutionPolicy: "allow",
+            globalPermissionGrants: {
+              allow: ["command(profile-kept)"],
+            },
+          },
+        });
+      }
+
+      // Invalid non-array trustedWorkspaces does not erase local workspaces on subsequent launches.
+      yield* fs.writeFileString(machineSettings, JSON.stringify({ trustedWorkspaces: "invalid" }));
+      yield* prepareAntigravityProfile(input);
+      expect(decodeJson(yield* fs.readFileString(settingsPath))).toMatchObject({
+        trustedWorkspaces: "invalid",
+      });
+      yield* fs.remove(machineSettings);
+      yield* fs.writeFileString(
+        settingsPath,
+        JSON.stringify({ localPreference: true, trustedWorkspaces: ["/profile/local-ws"] }),
+      );
+      yield* prepareAntigravityProfile(input);
+      expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
+        auth: { type: "oauth-personal" },
+        localPreference: true,
+        trustedWorkspaces: ["/profile/local-ws"],
+      });
+
+      yield* fs.writeFileString(path.join(profile.geminiHome, ".t3-machine-policy.json"), "{");
       yield* fs.writeFileString(
         profileConfigPath,
         JSON.stringify({
@@ -1051,6 +1145,10 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       yield* prepareAntigravityProfile(input);
       expect(decodeJson(yield* fs.readFileString(profileConfigPath))).toEqual({
         theme: "dark",
+      });
+      expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
+        auth: { type: "oauth-personal" },
+        localPreference: true,
       });
 
       const separate = yield* prepareAntigravityProfile({
@@ -1066,6 +1164,55 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       });
       expect(yield* fs.exists(path.join(separate.geminiHome, "config", "config.json"))).toBe(false);
     }),
+  );
+
+  it.effect.skipIf(!symlinksSupported)(
+    "ignores a symlinked machine policy manifest and keeps skipped config grants intact",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped();
+        const userHome = path.join(directory, "home");
+        const profileDirectory = path.join(directory, "profile");
+        const userConfigDir = path.join(userHome, ".gemini", "config");
+        const externalManifest = path.join(directory, "external-manifest.json");
+        const manifestPath = path.join(profileDirectory, ".t3-machine-policy.json");
+        yield* fs.makeDirectory(profileDirectory, { recursive: true });
+        yield* fs.makeDirectory(userConfigDir, { recursive: true });
+        yield* fs.writeFileString(externalManifest, '{"sentinel":true}');
+        yield* fs.symlink(externalManifest, manifestPath);
+        yield* fs.writeFileString(
+          path.join(userConfigDir, "config.json"),
+          JSON.stringify({
+            userSettings: { globalPermissionGrants: { allow: ["command(gh repo view)"] } },
+          }),
+        );
+
+        yield* prepareAntigravityProfile({
+          profileDirectory,
+          userHome,
+          reuseMachineProfile: true,
+        });
+        expect(yield* fs.readFileString(externalManifest)).toBe('{"sentinel":true}');
+        expect(yield* fs.readLink(manifestPath)).toBe(externalManifest);
+
+        yield* fs.remove(manifestPath);
+        const externalConfig = path.join(directory, "external-config");
+        yield* fs.makeDirectory(externalConfig);
+        yield* fs.remove(path.join(profileDirectory, "config"), { recursive: true });
+        yield* fs.symlink(externalConfig, path.join(profileDirectory, "config"));
+        yield* prepareAntigravityProfile({
+          profileDirectory,
+          userHome,
+          reuseMachineProfile: true,
+        });
+        expect(decodeJson(yield* fs.readFileString(manifestPath))).toEqual({
+          version: 1,
+          permissions: {},
+          trustedWorkspaces: [],
+        });
+      }),
   );
 
   it.effect.skipIf(!symlinksSupported)(
