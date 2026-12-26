@@ -11,6 +11,14 @@ const pack = serverConfig.pack as Exclude<
 const plugins = pack.plugins as ReadonlyArray<{ readonly name: string }>;
 const outDir = "../../dist-exe/agent-core";
 const nodeVersion = rootPackageJson.engines.node;
+const windowsTargets = {
+  "win-x64": { platform: "win", arch: "x64", nodeVersion },
+  "win-arm64": { platform: "win", arch: "arm64", nodeVersion },
+} as const;
+const target = process.env.AGENT_CORE_TARGET?.trim();
+if (target && !Object.hasOwn(windowsTargets, target)) {
+  throw new Error(`Unsupported AGENT_CORE_TARGET: ${target}`);
+}
 
 export default defineConfig({
   pack: {
@@ -25,10 +33,12 @@ export default defineConfig({
     exe: {
       fileName: "agent-core",
       outDir,
-      targets: [
-        { platform: "darwin", arch: "arm64", nodeVersion },
-        { platform: "linux", arch: "x64", nodeVersion },
-      ],
+      targets: target
+        ? [windowsTargets[target as keyof typeof windowsTargets]]
+        : [
+            { platform: "darwin", arch: "arm64", nodeVersion },
+            { platform: "linux", arch: "x64", nodeVersion },
+          ],
       // Code cache breaks import().
       seaConfig: { useCodeCache: false },
     },

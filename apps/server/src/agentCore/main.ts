@@ -4,6 +4,8 @@
  * object per line: requests on stdin, events on stdout, logs on stderr. See protocol.ts.
  */
 import * as NodeOS from "node:os";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The standalone entry point resolves paths before building its layers.
+import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -32,6 +34,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -128,13 +131,14 @@ const program = Effect.fn("AgentCore.program")(function* (
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const rootScope = yield* Effect.scope;
   const chats = new Map<string, Chat>();
+  const chatDirectory = NodePath.join(baseDir, "chat");
   const policy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
     runtimeMode: "approval-required",
     interactionMode: "default",
     // Empty, because the base directory holds this program's own state.
-    cwd: `${baseDir}/chat`,
+    cwd: chatDirectory,
   };
-  yield* (yield* FileSystem.FileSystem).makeDirectory(`${baseDir}/chat`, { recursive: true });
+  yield* (yield* FileSystem.FileSystem).makeDirectory(chatDirectory, { recursive: true });
 
   const instanceOf = Effect.fn("AgentCore.instanceOf")(function* (provider: CoreProvider) {
     const instance = yield* registry.getInstance(ProviderInstanceId.make(PROVIDERS[provider].id));
@@ -520,7 +524,7 @@ const program = Effect.fn("AgentCore.program")(function* (
 
   emit({ event: "ready" });
   yield* Stream.fromAsyncIterable(
-    NodeReadline.createInterface({ input: process.stdin }),
+    NodeReadline.createInterface({ input: process.stdin, crlfDelay: Infinity }),
     (cause) => new Cause.UnknownError(cause),
   ).pipe(
     Stream.filter((line) => line.trim().length > 0),
@@ -570,27 +574,40 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
       ProviderEventLoggers.NoOpProviderEventLoggers,
     ),
   );
-  const antigravityPath = {
-    name: "PATH",
-    value: `${process.env.PATH ?? ""}:${ChatOnly.antigravityNodeDirectory(baseDir)}`,
-    sensitive: false,
-  };
-  return ProviderInstanceRegistry.layer<ClaudeDriverEnv | CodexDriverEnv | AntigravityDriverEnv>({
-    drivers: Object.values(PROVIDERS).map(({ driver }) => driver),
-    configMap: Object.fromEntries(
-      Object.values(PROVIDERS).map(({ id, driver }) => [
-        id,
-        {
-          driver: driver.driverKind,
-          enabled: true,
-          environment: driver === AntigravityDriver ? [antigravityPath] : [],
-          // Adding a plan to the host is the user's consent, and Antigravity reads its email and
-          // usage only with it.
-          ...(driver === AntigravityDriver ? { usageAccess: "allowed" as const } : {}),
-        },
-      ]),
-    ),
-  }).pipe(
+  return Layer.unwrap(
+    Effect.gen(function* () {
+      const shimDirectory = yield* ChatOnly.prepareAntigravityNode(baseDir);
+      const env = yield* HostProcess.Environment;
+      const antigravityEnvironment =
+        shimDirectory === undefined
+          ? []
+          : [
+              {
+                name: "PATH",
+                value: [env.PATH, shimDirectory].filter(Boolean).join(NodePath.delimiter),
+                sensitive: false,
+              },
+            ];
+      return ProviderInstanceRegistry.layer<
+        ClaudeDriverEnv | CodexDriverEnv | AntigravityDriverEnv
+      >({
+        drivers: Object.values(PROVIDERS).map(({ driver }) => driver),
+        configMap: Object.fromEntries(
+          Object.values(PROVIDERS).map(({ id, driver }) => [
+            id,
+            {
+              driver: driver.driverKind,
+              enabled: true,
+              environment: driver === AntigravityDriver ? antigravityEnvironment : [],
+              // Adding a plan to the host is the user's consent, and Antigravity reads its email and
+              // usage only with it.
+              ...(driver === AntigravityDriver ? { usageAccess: "allowed" as const } : {}),
+            },
+          ]),
+        ),
+      });
+    }),
+  ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         ChatOnly.layerClaude(tools),
@@ -614,13 +631,12 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
     Layer.provideMerge(ProcessRunner.layer),
     Layer.provideMerge(settings),
     Layer.provideMerge(config),
-    Layer.provideMerge(ChatOnly.layerAntigravityNode(baseDir)),
     Layer.provideMerge(platform),
     Layer.provideMerge(Logger.layer([Logger.withConsoleError(Logger.formatLogFmt)])),
   );
 };
 
-const baseDir = process.argv[2] ?? `${NodeOS.homedir()}/.agent-core`;
+const baseDir = NodePath.resolve(process.argv[2] ?? NodePath.join(NodeOS.homedir(), ".agent-core"));
 const tools = await HostTools.listen((call) => emit({ event: "tool", ...call }));
 await Effect.runPromise(
   program(tools, baseDir).pipe(Effect.scoped, Effect.provide(layer(tools, baseDir))),
