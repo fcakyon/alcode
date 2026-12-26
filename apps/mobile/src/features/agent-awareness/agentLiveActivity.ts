@@ -1,3 +1,4 @@
+import type { MessageResolver } from "../../i18n/messages";
 import type { LiveActivity } from "expo-widgets";
 import type { AgentActivityProps } from "../../widgets/AgentActivity";
 
@@ -10,6 +11,7 @@ export function getAgentLiveActivities(): Array<LiveActivity<AgentActivityProps>
 export function startAgentLiveActivity(
   _props: AgentActivityProps,
   _staleDate?: Date,
+  _resolve?: MessageResolver,
 ): LiveActivity<AgentActivityProps> | null {
   return null;
 }

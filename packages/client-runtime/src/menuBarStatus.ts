@@ -5,17 +5,6 @@ import {
   type DesktopMenuBarThreadItem,
   type DesktopMenuBarThreadStatus,
 } from "@t3tools/contracts/ipc";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import {
-  accountInitials,
-  antigravityWindowGroup,
-  type LimitAccount,
-  accountWindowPace,
-  sortUsageWindows,
-  usageWindowScope,
-} from "@t3tools/shared/usageLimits";
-
-import * as Hash from "effect/Hash";
 
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { sameData, sameDataIgnoring } from "./state/sameData.ts";
@@ -36,64 +25,6 @@ export const EMPTY_DESKTOP_MENU_BAR_STATUS: DesktopMenuBarStatusSnapshot = {
   workingItems: [],
   completedItems: [],
 };
-
-type MenuBarPace = NonNullable<DesktopMenuBarStatusSnapshot["usagePaces"]>[number]["session"];
-
-export function menuBarUsagePaces(accounts: readonly LimitAccount[], now: number) {
-  const counts = new Map<string, number>();
-  const entries = accounts.flatMap((account) => {
-    const { driver, displayName } = account;
-    const provider = PROVIDER_DISPLAY_NAMES[driver] ?? driver;
-    const name =
-      displayName && displayName.toLowerCase() !== provider.toLowerCase()
-        ? displayName
-        : account.email
-          ? accountInitials(account.email)
-          : null;
-    const rows = new Map<
-      string,
-      { driver: string; label: string; session: MenuBarPace; weekly: MenuBarPace }
-    >();
-    for (const window of sortUsageWindows(driver, account.limits.windows)) {
-      const { kind, label } = window;
-      if (kind !== "session" && kind !== "weekly") continue;
-      const family = driver === "antigravity" ? antigravityWindowGroup(window) : null;
-      if (family?.sharedClaudeGpt) continue;
-      const scope = usageWindowScope(label) ?? (label.toLowerCase() === kind ? "" : label);
-      const group = family?.key ?? scope;
-      const slot = rows.get(group)?.[kind] ? window.id : null;
-      const key = slot ?? group;
-      const suffix = slot ?? (scope === provider ? key : scope);
-      const row = rows.get(key) ?? {
-        driver,
-        label: [provider, name, suffix].filter(Boolean).join(" · "),
-        session: null,
-        weekly: null,
-      };
-      row[kind] = accountWindowPace(account, window, now);
-      rows.set(key, row);
-    }
-    if (rows.size === 0 && (driver === "codex" || driver === "claudeAgent")) {
-      rows.set("", {
-        driver,
-        label: [provider, name].filter(Boolean).join(" · "),
-        session: null,
-        weekly: null,
-      });
-    }
-    return [...rows].map(([key, row]) => {
-      counts.set(row.label, (counts.get(row.label) ?? 0) + 1);
-      return { row, identity: `${account.key}:${key}` };
-    });
-  });
-  return entries.map(({ row, identity }) => {
-    if (counts.get(row.label) === 1) return row;
-    return {
-      ...row,
-      label: `${row.label} · ${(Hash.string(identity) >>> 0).toString(36).slice(-4)}`,
-    };
-  });
-}
 
 interface RankedMenuBarThread {
   readonly thread: EnvironmentThreadShell;

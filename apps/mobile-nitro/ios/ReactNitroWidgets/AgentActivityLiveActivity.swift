@@ -10,64 +10,60 @@ struct AgentActivityLiveActivity: Widget {
       let model = AgentActivityLiveModel(context: context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          HStack(spacing: 5) {
-            T3MarkLogo(height: 15, color: model.tint(for: .dark, monochrome: false))
-            Text(model.allDone || context.isStale ? model.activeLabel : "\(model.activeCount)")
-              .font(.system(size: 13, weight: .bold))
-              .foregroundStyle(model.tint(for: .dark, monochrome: false))
-          }
-          .padding(.leading, 4)
-          .padding(.vertical, 4)
+          AlCodeMark(height: 20)
+            .padding(.leading, 4)
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          Text(model.summary)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(model.tint(for: .dark, monochrome: false))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(height: 20)
+            .padding(.trailing, 4)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(model.ordered.prefix(3).enumerated()), id: \.offset) { _, row in
-              AgentActivityCompactRow(
-                row: row,
-                colorScheme: .dark,
-                monochrome: false,
-                isLuminanceReduced: false
+          VStack(alignment: .leading, spacing: 7) {
+            AgentActivityThreads(
+              rows: Array(model.ordered.prefix(model.worstPace == nil ? 3 : 2)),
+              detailed: model.ordered.count == 1,
+              colorScheme: .dark,
+              monochrome: false,
+              isLuminanceReduced: false
+            )
+            if let pace = model.worstPace {
+              AgentActivityPaceLine(
+                reading: pace,
+                usage: model.usage,
+                colors: UsagePaceColors(appearance: .dark, monochrome: false)
               )
             }
           }
-          .padding(.vertical, 2)
-          .padding(.horizontal, 8)
+          .padding(.top, 4)
+          .padding(.horizontal, 4)
           .widgetURL(model.deepLinkURL)
         }
       } compactLeading: {
-        T3MarkLogo(height: 14, color: model.tint(for: .dark, monochrome: false))
+        AlCodeMark(height: 18)
           .widgetURL(model.deepLinkURL)
       } compactTrailing: {
-        if model.showCompactGlyph {
-          Image(systemName: AgentPhaseStyle.symbol(model.heroRow?.phase ?? "running"))
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 14, height: 14)
-            .foregroundStyle(model.tint(for: .dark, monochrome: false))
-            .accessibilityLabel(model.agentsLabel)
-            .widgetURL(model.deepLinkURL)
-        } else {
-          Text(model.compactTrailingLabel)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(model.tint(for: .dark, monochrome: false))
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .widgetURL(model.deepLinkURL)
+        HStack(spacing: 3) {
+          Image(systemName: AgentPhaseStyle.symbol(model.heroPhase))
+          if let count = model.compactCount {
+            Text(count, format: .number).monospacedDigit()
+          }
         }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(model.tint(for: .dark, monochrome: false))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.summary)
+        .widgetURL(model.deepLinkURL)
       } minimal: {
-        if let hero = model.heroRow {
-          Image(systemName: AgentPhaseStyle.symbol(hero.phase))
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 13, height: 13)
-            .foregroundStyle(
-              AgentPhaseStyle.color(hero.phase, colorScheme: .dark, monochrome: false)
-            )
-            .widgetURL(model.deepLinkURL)
-        } else {
-          T3MarkLogo(height: 11, color: model.tint(for: .dark, monochrome: false))
-            .widgetURL(model.deepLinkURL)
-        }
+        Image(systemName: AgentPhaseStyle.symbol(model.heroPhase))
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(model.tint(for: .dark, monochrome: false))
+          .accessibilityLabel(model.summary)
+          .widgetURL(model.deepLinkURL)
       }
       .widgetURL(model.deepLinkURL)
     }
@@ -87,6 +83,9 @@ private extension WidgetConfiguration {
 
 private struct AgentActivityLiveModel {
   let payload: AgentActivityPayload
+  let usage: SubscriptionUsagePayload?
+  /// Set only when an account is more than 5 points behind an even pace.
+  let worstPace: UsagePaceReading?
   let ordered: [AgentActivityRow]
   let attentionRows: [AgentActivityRow]
   let attentionRow: AgentActivityRow?
@@ -102,6 +101,12 @@ private struct AgentActivityLiveModel {
       ?? AgentActivityPayload()
     self.payload = decoded
     self.isStale = context.isStale
+
+    // The app's own snapshot, not the push: it can be older than this update, so expired paces
+    // are left out and the pace line names the time it was checked.
+    self.usage = WidgetAppGroup.readJSON(SubscriptionUsagePayload.self, forKind: "SubscriptionUsage")
+    let worst = context.isStale ? nil : usage?.freshPaces(at: Date()).first?.worstReading
+    self.worstPace = worst.flatMap { ($0.window.margin ?? 0) < -5 ? $0 : nil }
 
     let rawActivities = decoded.activities ?? []
     let activities = context.isStale
@@ -155,39 +160,21 @@ private struct AgentActivityLiveModel {
     return text?.active?[String(activeCount)] ?? "\(activeCount) active"
   }
 
-  var showCompactGlyph: Bool {
-    attentionRow == nil && failedRow == nil && !allDone && !isStale
+  var heroPhase: String { heroRow?.phase ?? "completed" }
+
+  var compactCount: Int? {
+    if !attentionRows.isEmpty { return attentionRows.count }
+    return failedRow != nil || allDone || isStale ? nil : activeCount
   }
 
   var summary: String {
-    attentionSuffix.isEmpty ? activeLabel : attentionSuffix
-  }
-
-  var compactTrailingLabel: String {
-    if let attentionRow {
-      return attentionRow.phase == "waiting_for_approval"
-        ? (text?.approval ?? "Approval")
-        : (text?.input ?? "Input")
-    }
-    if failedRow != nil {
-      return text?.failed ?? "Failed"
-    }
-    return activeLabel
+    if !attentionSuffix.isEmpty { return attentionSuffix }
+    return failedRow != nil ? (text?.failed ?? "Failed") : activeLabel
   }
 
   func tint(for colorScheme: ColorScheme, monochrome: Bool, isLuminanceReduced: Bool = false) -> Color {
     AgentPhaseStyle.color(
-      heroRow?.phase,
-      colorScheme: colorScheme,
-      monochrome: monochrome,
-      isLuminanceReduced: isLuminanceReduced
-    )
-  }
-
-  func headerTint(for colorScheme: ColorScheme, monochrome: Bool, isLuminanceReduced: Bool = false) -> Color {
-    let phase = attentionRow?.phase ?? failedRow?.phase ?? heroRow?.phase
-    return AgentPhaseStyle.color(
-      phase,
+      heroPhase,
       colorScheme: colorScheme,
       monochrome: monochrome,
       isLuminanceReduced: isLuminanceReduced
@@ -263,44 +250,40 @@ private struct AgentActivityMediumBanner: View {
   }
 
   var body: some View {
-    let headerColor = model.headerTint(
-      for: colorScheme,
-      monochrome: monochrome,
-      isLuminanceReduced: isLuminanceReduced
-    )
-    VStack(alignment: .leading, spacing: 6) {
-      ZStack {
-        HStack(spacing: 0) {
-          T3MarkLogo(height: 13, color: .primary)
-          Spacer(minLength: 0)
-        }
-        HStack(spacing: 6) {
-          Spacer(minLength: 0)
-          Text(model.agentsLabel)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(model.allDone ? headerColor : .primary)
-            .lineLimit(1)
-          if !model.attentionSuffix.isEmpty {
-            Text("·")
-              .font(.system(size: 13))
-              .foregroundStyle(.secondary)
-            Text(model.attentionSuffix)
-              .font(.system(size: 13, weight: .semibold))
-              .foregroundStyle(headerColor)
-              .lineLimit(1)
-          }
-          Spacer(minLength: 0)
-        }
-      }
-      ForEach(Array(model.ordered.prefix(5).enumerated()), id: \.offset) { _, row in
-        AgentActivityCompactRow(
-          row: row,
-          colorScheme: colorScheme,
-          monochrome: monochrome,
-          isLuminanceReduced: isLuminanceReduced
+    VStack(alignment: .leading, spacing: 9) {
+      AgentActivityThreads(
+        rows: Array(model.ordered.prefix(model.worstPace == nil ? 4 : 3)),
+        detailed: model.ordered.count <= 2,
+        colorScheme: colorScheme,
+        monochrome: monochrome,
+        isLuminanceReduced: isLuminanceReduced
+      )
+      if let pace = model.worstPace {
+        AgentActivityPaceLine(
+          reading: pace,
+          usage: model.usage,
+          colors: UsagePaceColors(
+            appearance: colorScheme, monochrome: monochrome || isLuminanceReduced)
         )
       }
+      HStack(spacing: 7) {
+        AlCodeMark(height: 16, monochrome: monochrome)
+        Text(model.agentsLabel)
+          .foregroundStyle(.secondary)
+        if !model.attentionSuffix.isEmpty {
+          Text(model.attentionSuffix)
+            .fontWeight(.semibold)
+            .foregroundStyle(
+              model.tint(
+                for: colorScheme, monochrome: monochrome, isLuminanceReduced: isLuminanceReduced)
+            )
+            .layoutPriority(1)
+        }
+      }
+      .font(.system(size: 12))
+      .lineLimit(1)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(14)
     .activityBackgroundTint(backgroundTint)
     .widgetURL(model.deepLinkURL)
@@ -314,43 +297,72 @@ private struct AgentActivitySmallBanner: View {
   let isLuminanceReduced: Bool
 
   var body: some View {
-    let headerColor = model.headerTint(
-      for: colorScheme,
-      monochrome: monochrome,
-      isLuminanceReduced: isLuminanceReduced
-    )
     VStack(alignment: .leading, spacing: 5) {
-      HStack(spacing: 7) {
-        T3MarkLogo(height: 14, color: .primary)
-        Text(model.attentionRows.isEmpty ? model.activeLabel : model.summary)
-          .font(.system(size: 13, weight: .bold))
-          .foregroundStyle(headerColor)
-          .lineLimit(1)
-        Spacer(minLength: 6)
-      }
       if let row = model.ordered.first {
-        HStack(spacing: 7) {
-          Text(row.threadTitle)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-          Spacer(minLength: 6)
-          Text(row.status)
-            .font(.system(size: 11))
-            .foregroundStyle(
-              AgentPhaseStyle.color(
-                row.phase,
-                colorScheme: colorScheme,
-                monochrome: monochrome,
-                isLuminanceReduced: isLuminanceReduced
-              )
-            )
-            .lineLimit(1)
-        }
+        Text(row.threadTitle)
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(.primary)
+          .lineLimit(1)
+      }
+      HStack(spacing: 6) {
+        AlCodeMark(height: 14, monochrome: monochrome)
+        Text(model.summary)
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(
+            model.tint(
+              for: colorScheme, monochrome: monochrome, isLuminanceReduced: isLuminanceReduced)
+          )
+          .lineLimit(1)
+        Spacer(minLength: 0)
       }
     }
     .padding(10)
     .widgetURL(model.deepLinkURL)
+  }
+}
+
+/// The account furthest behind an even pace, with the time its limits were read.
+private struct AgentActivityPaceLine: View {
+  let reading: UsagePaceReading
+  let usage: SubscriptionUsagePayload?
+  let colors: UsagePaceColors
+
+  var body: some View {
+    // The meter repeats the margin, so it gives way before the account or the time is cut.
+    ViewThatFits(in: .horizontal) {
+      line(showsMeter: true)
+      line(showsMeter: false)
+    }
+    .font(.system(size: 12))
+    .lineLimit(1)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func line(showsMeter: Bool) -> some View {
+    HStack(spacing: 7) {
+      ProviderLogo(driver: reading.pace.driver, size: 14, colors: colors)
+      Text(reading.pace.label)
+        .foregroundStyle(.primary)
+        .privacySensitive()
+        .layoutPriority(1)
+      if let asOf = usage?.asOfText(for: [reading.pace]) {
+        Text(asOf)
+          .foregroundStyle(.secondary)
+      }
+      Spacer(minLength: 4)
+      Text(reading.period.label(usage?.text))
+        .foregroundStyle(.secondary)
+        .layoutPriority(1)
+        .accessibilityHidden(true)
+      UsagePaceValue(
+        window: reading.window, period: reading.period, text: usage?.text, colors: colors
+      )
+      .layoutPriority(2)
+      if showsMeter {
+        UsagePaceMeter(window: reading.window, colors: colors)
+          .frame(width: 44)
+      }
+    }
   }
 }
 
@@ -369,36 +381,55 @@ struct AgentActivityRowLink<Content: View>: View {
   }
 }
 
-private struct AgentActivityCompactRow: View {
-  let row: AgentActivityRow
+/// Thread titles first, each with its phase, linking to its own thread.
+struct AgentActivityThreads: View {
+  let rows: [AgentActivityRow]
+  /// Gives the project a line of its own, when there are few rows to show.
+  let detailed: Bool
   let colorScheme: ColorScheme
   let monochrome: Bool
   let isLuminanceReduced: Bool
 
   var body: some View {
-    AgentActivityRowLink(row: row) {
-      HStack(spacing: 7) {
-        Text(row.threadTitle)
-          .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(.primary)
-          .lineLimit(1)
-        Text(row.projectTitle)
-          .font(.system(size: 11))
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-        Spacer(minLength: 8)
-        Text(row.status)
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(
-            AgentPhaseStyle.color(
-              row.phase,
-              colorScheme: colorScheme,
-              monochrome: monochrome,
-              isLuminanceReduced: isLuminanceReduced
-            )
-          )
-          .layoutPriority(1)
+    VStack(alignment: .leading, spacing: 7) {
+      ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+        AgentActivityRowLink(row: row) { content(row) }
       }
     }
+  }
+
+  private func content(_ row: AgentActivityRow) -> some View {
+    let tint = AgentPhaseStyle.color(
+      row.phase,
+      colorScheme: colorScheme,
+      monochrome: monochrome,
+      isLuminanceReduced: isLuminanceReduced
+    )
+    let text = detailed
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 7))
+    return HStack(spacing: 8) {
+      Image(systemName: AgentPhaseStyle.symbol(row.phase))
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(tint)
+        .frame(width: 16)
+        .widgetAccentable()
+        .accessibilityHidden(true)
+      text {
+        Text(row.threadTitle)
+          .font(.system(size: detailed ? 15 : 13, weight: .semibold))
+          .foregroundStyle(.primary)
+          .layoutPriority(1)
+        Text(row.projectTitle)
+          .font(.system(size: detailed ? 12 : 11))
+          .foregroundStyle(.secondary)
+      }
+      Spacer(minLength: 4)
+      Text(row.status)
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(tint)
+        .layoutPriority(1)
+    }
+    .lineLimit(1)
   }
 }

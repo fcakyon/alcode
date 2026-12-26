@@ -1,5 +1,12 @@
+import {
+  widgetResetLabel,
+  type widgetUsagePaces,
+  iosUsageSnapshot,
+  WIDGET_MAX_AGE,
+} from "@t3tools/client-runtime/usage-paces";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  accountInitials,
   collectLimitAccounts,
   collectLimitPools,
   remainingPercent,
@@ -7,7 +14,7 @@ import {
   type LimitPoolWindow,
   type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
-import { type M, mSource, msg, plural, part } from "gt-react-native";
+import { mSource, msg, plural, part } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
 
@@ -19,6 +26,8 @@ import type { WidgetTheme } from "./widgetTheme";
  * widget; `moreInApp` is keyed by count.
  */
 export interface SubscriptionUsageText {
+  readonly session: string;
+  readonly weekly: string;
   refresh: string;
   noSessionLimit: string;
   noWeeklyLimit: string;
@@ -48,6 +57,7 @@ export interface WidgetLimitAccount {
 }
 
 export interface SubscriptionUsageSnapshot {
+  readonly paces?: ReturnType<typeof widgetUsagePaces>;
   theme?: WidgetTheme;
   url?: string;
   text?: SubscriptionUsageText;
@@ -68,8 +78,6 @@ export interface SubscriptionUsageSnapshot {
   }>;
 }
 
-// Snapshots expire after 15 minutes; suspended refresh requires a separate authenticated transport.
-const SNAPSHOT_MAX_AGE = 15 * 60_000;
 export const WIDGET_REFRESH_INTERVAL = 5 * 60_000;
 
 export function createWidgetRefresher<Id>(refresh: (id: Id) => Promise<unknown>) {
@@ -103,18 +111,7 @@ function accountName(account: LimitAccount, resolve: MessageResolver) {
   const email = account.email ?? account.displayName;
   if (!email?.includes("@"))
     return resolve(msg({ context: "an unnamed provider account" })`Account`);
-  const [local = "", domain = ""] = email.split("@");
-  return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
-}
-
-function clockLabel(at: number, from: number) {
-  const time = { hour: "numeric", minute: "2-digit" } as const;
-  if (new Date(at).toDateString() === new Date(from).toDateString())
-    return new Date(at).toLocaleTimeString(undefined, time);
-  return new Date(at).toLocaleString(
-    undefined,
-    at - from < 6 * 86_400_000 ? { weekday: "short", ...time } : { month: "short", day: "numeric" },
-  );
+  return accountInitials(email);
 }
 
 function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): WidgetLimitAccount[] {
@@ -146,7 +143,7 @@ function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): Widg
       refill: reset ? column.refillPercent : 0,
       ...(reset && {
         resetsAt,
-        reset: clockLabel(resetsAt, checkedAt),
+        reset: widgetResetLabel(resetsAt, checkedAt),
       }),
       ...(column.window.windowDurationMins && {
         durationMs: column.window.windowDurationMins * 60_000,
@@ -172,6 +169,8 @@ function subscriptionUsageText(
   maxHiddenWindows: number,
 ): SubscriptionUsageText {
   return {
+    session: resolve(msg({ context: "usage limit window" })`Session`),
+    weekly: resolve(msg({ context: "usage limit window" })`Weekly`),
     refresh: resolve(msg`Open ${{ app: "T3" }} to refresh`),
     noSessionLimit: resolve(msg("No session limit reported")),
     noWeeklyLimit: resolve(msg("No weekly limit reported")),
@@ -215,7 +214,6 @@ function subscriptionUsageProps(
   accounts: readonly LimitAccount[],
   now: number,
   configuredDrivers: ReadonlySet<string>,
-  maxWindowsPerProvider: number,
   resolve: MessageResolver,
 ): SubscriptionUsageSnapshot {
   const pools = collectLimitPools(accounts, now);
@@ -245,7 +243,7 @@ function subscriptionUsageProps(
           };
         const checkedAt = Math.min(...pool.accounts.map((a) => Date.parse(a.limits.checkedAt)));
         const expiresAt = Math.min(
-          checkedAt + SNAPSHOT_MAX_AGE,
+          checkedAt + WIDGET_MAX_AGE,
           ...pool.windows.flatMap((window) =>
             window.resets.filter(isUpcoming).map((reset) => reset.at),
           ),
@@ -262,7 +260,6 @@ function subscriptionUsageProps(
           ]),
         ]
           .filter((window) => window !== undefined)
-          .slice(0, maxWindowsPerProvider)
           .sort((a, b) => a.remainingPercent - b.remainingPercent);
         return {
           name,
@@ -303,9 +300,12 @@ function subscriptionUsageProps(
 export function buildSubscriptionUsageSnapshot(
   presentations: LimitPresentations,
   url: string,
-  maxWindowsPerProvider = 6,
+  platform: "ios" | "android" = "ios",
   resolve: MessageResolver = mSource,
 ): SubscriptionUsageSnapshot {
+  const accounts = collectLimitAccounts(presentations);
+  if (platform === "ios")
+    return { ...iosUsageSnapshot(accounts), url, text: subscriptionUsageText(resolve, 0) };
   const configuredDrivers = new Set(
     [...presentations.values()].flatMap((presentation) =>
       (presentation.serverConfig?.providers ?? [])
@@ -319,13 +319,7 @@ export function buildSubscriptionUsageSnapshot(
         .map((provider) => provider.driver),
     ),
   );
-  const props = subscriptionUsageProps(
-    collectLimitAccounts(presentations),
-    0,
-    configuredDrivers,
-    maxWindowsPerProvider,
-    resolve,
-  );
+  const props = subscriptionUsageProps(accounts, 0, configuredDrivers, resolve);
   return {
     ...props,
     url,
@@ -337,24 +331,13 @@ export function buildSubscriptionUsageSnapshot(
   };
 }
 
-export function subscriptionUsageTimeline(snapshot: SubscriptionUsageSnapshot, now: number, m: M) {
-  const deadlines = [...new Set(snapshot.providers.map((p) => p.expiresAt))]
-    .filter((deadline) => deadline > now)
+export function subscriptionUsageTimeline(snapshot: SubscriptionUsageSnapshot, now: number) {
+  const rows = snapshot.paces ?? [];
+  const deadlines = [...new Set(rows.map((row) => row.expiresAt))]
+    .filter((date) => date > now)
     .sort((a, b) => a - b);
   return [now, ...deadlines].map((date) => ({
     date: new Date(date),
-    props: {
-      ...snapshot,
-      providers: snapshot.providers.map((provider) =>
-        provider.windows.length > 0 && provider.expiresAt <= date
-          ? {
-              ...provider,
-              detail: snapshot.text?.refresh ?? m(msg`Open ${{ app: "T3" }} to refresh`),
-              windows: [],
-              totalWindows: 0,
-            }
-          : provider,
-      ),
-    },
+    props: { ...snapshot, paces: rows.filter((row) => row.expiresAt > date) },
   }));
 }

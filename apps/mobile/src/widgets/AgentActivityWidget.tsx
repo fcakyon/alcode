@@ -11,6 +11,7 @@ import {
   widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { ComponentProps } from "react";
 
 import type {
   AgentActivityPhase,
@@ -72,6 +73,7 @@ export function AgentActivityWidget(
   const rows = [...(props.activities ?? [])].sort(
     (a, b) => phasePriority(a.phase) - phasePriority(b.phase),
   );
+  const stale = rows.some((row) => row.phase === "stale");
   const shown = rows.slice(0, accessory || small ? 2 : 4);
   const attentionCount = rows.filter(
     (row) => row.phase === "waiting_for_approval" || row.phase === "waiting_for_input",
@@ -86,7 +88,7 @@ export function AgentActivityWidget(
         `${attentionCount} need${attentionCount === 1 ? "s" : ""} ${small ? "you" : "attention"}`)
       : workingCount > 0
         ? (text?.active[String(activeCount)] ?? `${activeCount} active`)
-        : rows.some((row) => row.phase === "stale")
+        : stale
           ? (text?.outOfDate ?? "Out of date")
           : rows.some((row) => row.phase === "failed")
             ? (text?.failed ?? "Failed")
@@ -122,6 +124,27 @@ export function AgentActivityWidget(
     </HStack>
   );
 
+  type SFName = NonNullable<ComponentProps<typeof Image>["systemName"]>;
+  const phaseSymbol = (phase: AgentActivityPhase): SFName => {
+    switch (phase) {
+      case "waiting_for_approval":
+        return "exclamationmark.circle.fill";
+      case "waiting_for_input":
+        return "questionmark.circle.fill";
+      case "failed":
+        return "xmark.octagon.fill";
+      case "completed":
+        return "checkmark.circle.fill";
+      case "starting":
+        return "circle.dotted";
+      case "stale":
+        return "clock.arrow.circlepath";
+      case "running":
+      default:
+        return "circle.dashed";
+    }
+  };
+
   const renderRow = (row: AgentActivityRowProps, key: string) =>
     small || accessory ? (
       <VStack key={key} alignment="leading" spacing={1}>
@@ -146,6 +169,11 @@ export function AgentActivityWidget(
       </VStack>
     ) : (
       <HStack key={key} spacing={7} alignment="center">
+        <HStack
+          modifiers={[frame({ width: 12, height: 12 }), foregroundStyle(phaseTint(row.phase))]}
+        >
+          <Image systemName={phaseSymbol(row.phase)} modifiers={[resizable()]} />
+        </HStack>
         <Text
           modifiers={[
             font({ weight: "semibold", size: 13 }),

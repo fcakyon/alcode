@@ -566,6 +566,7 @@ async function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
         ],
       },
       liveActivityStaleDate(),
+      m,
     );
     if (!activity) {
       return;
@@ -1180,6 +1181,7 @@ export const refreshActiveLiveActivityRemoteRegistration = Effect.fn(
                 activities: aggregate.activities,
               },
               liveActivityStaleDate(),
+              m,
             ),
           catch: (cause) =>
             new AgentAwarenessOperationError({

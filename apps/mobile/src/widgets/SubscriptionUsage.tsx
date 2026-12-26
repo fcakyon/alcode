@@ -1,27 +1,25 @@
-import { HStack, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { Capsule, HStack, Image, Rectangle, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import {
   accessibilityElement,
   accessibilityLabel,
   containerBackground,
   environment,
-  fixedSize,
   font,
   foregroundStyle,
   frame,
   layoutPriority,
   lineLimit,
-  progressViewStyle,
-  tint,
+  minimumScaleFactor,
+  monospacedDigit,
+  resizable,
   widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
 import type { SubscriptionUsageSnapshot as SubscriptionUsageProps } from "./subscriptionUsageSnapshot";
 
-type UsageConfiguration = {
-  codexPeriod?: "auto" | "session" | "weekly";
-  claudePeriod?: "auto" | "session" | "weekly";
-};
+type UsagePeriod = "auto" | "session" | "weekly";
+type UsageConfiguration = { codexPeriod?: UsagePeriod; claudePeriod?: UsagePeriod };
 
 function SubscriptionUsage(
   props: SubscriptionUsageProps,
@@ -35,10 +33,11 @@ function SubscriptionUsage(
   // Gallery snapshots can render an old timeline entry after it has expired.
   const now = Math.max(widgetEnvironment.date?.getTime() ?? 0, Date.now());
   const accessory = family === "accessoryRectangular";
-  const compact =
-    family === "systemSmall" || accessory || widgetEnvironment.levelOfDetail === "simplified";
-  const dense = family === "systemSmall" || family === "systemMedium";
-  const limit = family === "systemExtraLarge" ? 6 : family === "systemLarge" ? 4 : 2;
+  const single = accessory || family === "systemSmall";
+  const extraLarge = family === "systemExtraLarge";
+  const simplified = widgetEnvironment.levelOfDetail === "simplified";
+  const familyLimit = single ? 1 : extraLarge ? 12 : family === "systemLarge" ? 6 : 3;
+  const limit = simplified ? Math.ceil(familyLimit / 2) : familyLimit;
   const monochrome =
     widgetEnvironment.widgetRenderingMode !== "fullColor" || widgetEnvironment.isLuminanceReduced;
   const mode = props.theme?.mode;
@@ -48,231 +47,303 @@ function SubscriptionUsage(
       : widgetEnvironment.colorScheme === "dark"
         ? "dark"
         : "light";
-  // StandBy can remove the card even in full color; text must then follow the host.
+  // StandBy can remove the card even in full color; colors must then follow the host.
   const palette =
     !accessory && !monochrome && widgetEnvironment.showsContainerBackground !== false
       ? props.theme?.[appearance]
       : undefined;
+  const light = (palette ? appearance : widgetEnvironment.colorScheme) === "light";
   const primary = palette?.foreground ?? "primary";
   const secondary = palette?.secondary ?? "secondary";
   // English until the app publishes its first snapshot in the UI language.
   const text = props.text ?? {
+    session: "Session",
+    weekly: "Weekly",
     refresh: "Open T3 to refresh",
     noSessionLimit: "No session limit reported",
     noWeeklyLimit: "No weekly limit reported",
-    subscriptionRemaining: "Subscription remaining",
-    percentLeft: "{remaining}% left",
-    windowPercentLeft: "{window} · {remaining}% left",
-    notApplicable: "N/A",
-    openApp: "Open T3",
     noLimits: "No subscription limits available.",
     asOf: "As of {time}",
     tapToConnect: "Tap to connect in T3",
-    providerAccessibility: "{provider}. {detail}.",
     windowAccessibility: "{provider}, {window}, {remaining} percent remaining. {reset}. {detail}.",
-    moreInApp: {} as Record<string, string>,
   };
-  const providers = props.providers ?? [
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Codex", detail: "Open T3 to connect", windows: [], expiresAt: 0 },
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Claude", detail: "Open T3 to connect", windows: [], expiresAt: 0 },
-  ];
-  const columns = providers.map((provider) => {
-    const stale = provider.windows.length > 0 && now >= provider.expiresAt;
-    const period =
-      widgetEnvironment.configuration?.[
-        provider.name === "Claude" ? "claudePeriod" : "codexPeriod"
-      ] ?? "auto";
-    const windows = stale
-      ? []
-      : provider.windows.filter((window) => period === "auto" || window.kind === period);
-    const tightest = windows.reduce<(typeof windows)[number] | undefined>(
-      (result, window) => (!result || window.remaining < result.remaining ? window : result),
-      undefined,
-    );
-    const compactWindows = [
-      windows.find((window) => window.kind === "session"),
-      windows.find((window) => window.kind === "weekly"),
-    ].filter((window) => window !== undefined);
-    const shown =
-      accessory || widgetEnvironment.levelOfDetail === "simplified"
-        ? tightest
-          ? [tightest]
-          : []
-        : family === "systemSmall" && compactWindows.length > 0
-          ? compactWindows
-          : period === "auto" && compactWindows.length > 0
-            ? [
-                ...compactWindows,
-                ...windows.filter((window) => !compactWindows.includes(window)),
-              ].slice(0, limit)
-            : windows.slice(0, limit);
-    const detail = stale
-      ? text.refresh
-      : period !== "auto" && windows.length === 0 && provider.windows.length > 0
-        ? period === "session"
-          ? text.noSessionLimit
-          : text.noWeeklyLimit
-        : provider.detail;
-    const hiddenCount =
-      (period === "auto" ? (provider.totalWindows ?? windows.length) : windows.length) - limit;
-    const barModifiers = [
-      progressViewStyle("linear"),
-      frame({ height: 4 }),
-      ...(monochrome ? [] : [tint(provider.name === "Claude" ? "#d97757" : "#8e8e93")]),
-    ];
-    if (accessory) {
-      return (
-        <VStack
-          key={provider.name}
-          alignment="leading"
-          spacing={2}
+
+  type Pace = NonNullable<NonNullable<SubscriptionUsageProps["paces"]>[number]["session"]>;
+  const periodFor = (driver: string): UsagePeriod =>
+    (driver === "codex"
+      ? widgetEnvironment.configuration?.codexPeriod
+      : driver === "claudeAgent"
+        ? widgetEnvironment.configuration?.claudePeriod
+        : undefined) ?? "auto";
+  const fresh = (props.paces ?? []).filter((row) => row.expiresAt > now);
+  const accounts = fresh
+    .map((row) => {
+      const period = periodFor(row.driver);
+      const cells = (["session", "weekly"] as const).flatMap((kind) => {
+        const pace = period === "auto" || period === kind ? row[kind] : null;
+        return pace ? [{ kind, pace }] : [];
+      });
+      // The tightest selected period leads, so one-account families show what runs out first.
+      cells.sort((a, b) => (a.pace.margin ?? 101) - (b.pace.margin ?? 101));
+      return { driver: row.driver, label: row.label, cells };
+    })
+    .filter((account) => account.cells.length > 0)
+    .sort((a, b) => (a.cells[0]?.pace.margin ?? 101) - (b.cells[0]?.pace.margin ?? 101))
+    .slice(0, limit);
+  type Account = (typeof accounts)[number];
+  const kinds = (["session", "weekly"] as const).filter((kind) =>
+    accounts.some((account) => account.cells.some((cell) => cell.kind === kind)),
+  );
+
+  const percent = new Intl.NumberFormat(undefined, {
+    style: "percent",
+    signDisplay: "exceptZero",
+  });
+  const marginLabel = (pace: Pace) =>
+    pace.margin == null ? "\u2013" : percent.format(pace.margin / 100);
+  const tone = (pace: Pace) =>
+    monochrome
+      ? primary
+      : pace.margin == null
+        ? secondary
+        : pace.over
+          ? light
+            ? "#985200"
+            : "#ffb340"
+          : light
+            ? "#1b7534"
+            : "#5fd37a";
+  const accountLabel = (account: Account) =>
+    account.cells
+      .map(({ kind, pace }) =>
+        text.windowAccessibility
+          .replace("{provider}", () => account.label)
+          .replace("{window}", () => text[kind])
+          .replace("{remaining}", String(pace.remaining))
+          .replace("{reset}", () => pace.reset)
+          .replace("{detail}", () => marginLabel(pace)),
+      )
+      .join(" ");
+
+  // Widgets cannot measure themselves. A gradient whose stops nearly touch draws a hard edge at a
+  // share of any width, which places both the fill and the target tick.
+  const renderBar = (pace: Pace) => {
+    const fill = pace.remaining / 100;
+    const ink = monochrome || !light ? "#ffffff" : "#000000";
+    const tickWidth = single ? 0.016 : 0.028;
+    const tick =
+      pace.target == null
+        ? null
+        : Math.min(1 - tickWidth, Math.max(0, pace.target / 100 - tickWidth / 2));
+    return (
+      <ZStack modifiers={[frame({ height: 9 })]}>
+        <Capsule
           modifiers={[
-            accessibilityElement("ignore"),
-            accessibilityLabel(
-              tightest
-                ? text.windowAccessibility
-                    .replace("{provider}", provider.name)
-                    .replace("{window}", tightest.label)
-                    .replace("{remaining}", String(tightest.remaining))
-                    .replace("{reset}", tightest.reset)
-                    .replace("{detail}", provider.detail)
-                : text.providerAccessibility
-                    .replace("{provider}", provider.name)
-                    .replace("{detail}", detail),
-            ),
+            frame({ height: 3 }),
+            foregroundStyle({
+              type: "linearGradient",
+              colors: [
+                monochrome ? ink : tone(pace),
+                palette?.track ?? `${ink}${monochrome ? "4d" : "24"}`,
+              ],
+              startPoint: { x: fill, y: 0 },
+              endPoint: { x: fill + 0.001, y: 0 },
+            }),
+          ]}
+        />
+        {tick === null ? null : (
+          <Rectangle
+            modifiers={[
+              foregroundStyle({
+                type: "linearGradient",
+                colors: [`${ink}00`, ...Array.from({ length: 10 }, () => ink), `${ink}00`],
+                startPoint: { x: tick, y: 0 },
+                endPoint: { x: tick + tickWidth, y: 0 },
+              }),
+            ]}
+          />
+        )}
+      </ZStack>
+    );
+  };
+
+  // Template logos take the tint; UsageAntigravity is full color and ignores it.
+  const providerMark = (driver: string): { assetName?: string; color: string } => {
+    switch (driver) {
+      case "codex":
+        return { assetName: "UsageCodex", color: primary };
+      case "claudeAgent":
+        return { assetName: "UsageClaude", color: "#d97757" };
+      case "opencode":
+        return { assetName: "UsageOpenCode", color: primary };
+      case "grok":
+        return { assetName: "UsageGrok", color: primary };
+      case "antigravity":
+        return { assetName: "UsageAntigravity", color: primary };
+      default:
+        return { color: secondary };
+    }
+  };
+  const renderAccountName = (account: Account) => {
+    const mark = providerMark(account.driver);
+    return (
+      <HStack spacing={5} modifiers={[frame({ maxWidth: Infinity, alignment: "leading" })]}>
+        <HStack
+          modifiers={[
+            frame({ width: 14, height: 14 }),
+            foregroundStyle(monochrome ? primary : mark.color),
           ]}
         >
-          <HStack spacing={4}>
-            <Text
-              modifiers={[
-                font({ textStyle: "caption", weight: "semibold" }),
-                lineLimit(1),
-                foregroundStyle(primary),
-              ]}
-            >
-              {provider.name}
-              {tightest ? ` · ${tightest.label}` : ""}
-            </Text>
-            <Spacer />
-            <Text
-              modifiers={[
-                font({ textStyle: "caption", weight: "semibold" }),
-                lineLimit(1),
-                layoutPriority(1),
-                foregroundStyle(primary),
-              ]}
-            >
-              {tightest
-                ? text.percentLeft.replace("{remaining}", String(tightest.remaining))
-                : period !== "auto" && !stale && provider.windows.length > 0
-                  ? text.notApplicable
-                  : text.openApp}
-            </Text>
-          </HStack>
-          {tightest ? (
-            <ProgressView value={tightest.remaining / 100} modifiers={barModifiers} />
-          ) : null}
-        </VStack>
-      );
-    }
-    return (
-      <VStack
-        key={provider.name}
-        alignment="leading"
-        spacing={dense ? 1 : compact ? 2 : 4}
-        modifiers={[
-          frame({ maxWidth: Infinity, alignment: "leading" }),
-          fixedSize({ horizontal: false, vertical: true }),
-        ]}
-      >
+          {mark.assetName ? (
+            <Image assetName={mark.assetName} modifiers={[resizable()]} />
+          ) : (
+            <Image systemName="circle" modifiers={[resizable()]} />
+          )}
+        </HStack>
         <Text
           modifiers={[
-            font({ textStyle: compact ? "caption" : "headline", weight: "bold" }),
-            lineLimit(1),
+            font({ size: 13, weight: single ? "semibold" : "medium" }),
             foregroundStyle(primary),
+            lineLimit(1),
+            minimumScaleFactor(0.8),
           ]}
         >
-          {provider.name}
+          {account.label}
         </Text>
-        {!compact || shown.length === 0 ? (
+      </HStack>
+    );
+  };
+  const renderMargin = (pace: Pace, size: number) => (
+    <Text
+      modifiers={[
+        font({ size, weight: "semibold" }),
+        monospacedDigit(),
+        foregroundStyle(tone(pace)),
+        lineLimit(1),
+        layoutPriority(1),
+      ]}
+    >
+      {marginLabel(pace)}
+    </Text>
+  );
+  const caption = [font({ size: 11 }), foregroundStyle(secondary), lineLimit(1)];
+
+  const renderSingle = (account: Account) => (
+    <VStack
+      alignment="leading"
+      spacing={accessory ? 1 : 6}
+      modifiers={[accessibilityElement("ignore"), accessibilityLabel(accountLabel(account))]}
+    >
+      {renderAccountName(account)}
+      {(accessory
+        ? account.cells.slice(0, 1)
+        : kinds.flatMap((kind) => account.cells.filter((cell) => cell.kind === kind))
+      ).map(({ kind, pace }) => (
+        <VStack key={kind} alignment="leading" spacing={1}>
+          <HStack spacing={4}>
+            <Text modifiers={caption}>{text[kind]}</Text>
+            <Spacer minLength={4} />
+            {renderMargin(pace, 15)}
+          </HStack>
+          {renderBar(pace)}
+        </VStack>
+      ))}
+    </VStack>
+  );
+
+  const columnWidth = extraLarge ? 84 : 56;
+  const checkedAt = Math.min(...fresh.map((row) => row.checkedAt));
+  const asOf = fresh.length
+    ? text.asOf.replace("{time}", () =>
+        new Date(checkedAt).toLocaleString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+          month: "short",
+          day: "numeric",
+        }),
+      )
+    : "";
+  const renderTable = (rows: readonly Account[], heading: string) => (
+    <VStack
+      key={heading || "continued"}
+      alignment="leading"
+      spacing={family === "systemMedium" ? 5 : 10}
+      modifiers={[frame({ maxWidth: Infinity, alignment: "leading" })]}
+    >
+      <HStack spacing={10}>
+        <Text
+          modifiers={[
+            ...caption,
+            minimumScaleFactor(0.8),
+            frame({ maxWidth: Infinity, alignment: "leading" }),
+          ]}
+        >
+          {heading}
+        </Text>
+        {kinds.map((kind) => (
           <Text
-            modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(1)]}
-          >
-            {detail === text.subscriptionRemaining ? " " : detail}
-          </Text>
-        ) : null}
-        {shown.map((window) => (
-          <VStack
-            key={window.label}
-            alignment="leading"
-            spacing={dense ? 1 : 2}
+            key={kind}
             modifiers={[
-              accessibilityElement("ignore"),
-              accessibilityLabel(
-                text.windowAccessibility
-                  .replace("{provider}", provider.name)
-                  .replace("{window}", window.label)
-                  .replace("{remaining}", String(window.remaining))
-                  .replace("{reset}", window.reset)
-                  .replace("{detail}", provider.detail),
-              ),
+              font({ size: 11, weight: "semibold" }),
+              foregroundStyle(secondary),
+              lineLimit(1),
+              frame({ width: columnWidth, alignment: "leading" }),
             ]}
           >
-            <HStack spacing={4}>
-              <Text
-                modifiers={[
-                  font({ textStyle: compact || dense ? "caption2" : "caption" }),
-                  foregroundStyle(secondary),
-                  lineLimit(1),
-                ]}
-              >
-                {window.label}
-              </Text>
-              <Spacer />
-              <Text
-                modifiers={[
-                  font({
-                    textStyle: compact || dense ? "caption2" : "caption",
-                    weight: "semibold",
-                  }),
-                  lineLimit(1),
-                  layoutPriority(1),
-                  foregroundStyle(
-                    window.remaining <= 10 && !monochrome
-                      ? (palette?.danger ??
-                          (widgetEnvironment.colorScheme === "light" ? "#dc2626" : "#fca5a5"))
-                      : primary,
-                  ),
-                ]}
-              >
-                {text.percentLeft.replace("{remaining}", String(window.remaining))}
-              </Text>
-            </HStack>
-            <ProgressView value={window.remaining / 100} modifiers={barModifiers} />
-            {!compact ? (
-              <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(1)]}>
-                {window.reset}
-              </Text>
-            ) : null}
-          </VStack>
-        ))}
-        {!compact && !stale && hiddenCount > 0 ? (
-          <Text
-            modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(1)]}
-          >
-            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text */}
-            {text.moreInApp[String(hiddenCount)] ?? `${hiddenCount} more in T3`}
+            {text[kind]}
           </Text>
-        ) : null}
-      </VStack>
-    );
-  });
+        ))}
+      </HStack>
+      {rows.map((account) => (
+        <HStack
+          key={account.label}
+          spacing={10}
+          modifiers={[accessibilityElement("ignore"), accessibilityLabel(accountLabel(account))]}
+        >
+          {renderAccountName(account)}
+          {kinds.map((kind) => {
+            const pace = account.cells.find((cell) => cell.kind === kind)?.pace;
+            return (
+              <VStack
+                key={kind}
+                alignment="leading"
+                spacing={1}
+                modifiers={[frame({ width: columnWidth, alignment: "leading" })]}
+              >
+                {pace ? renderMargin(pace, 13) : <Text modifiers={caption}>{"\u2013"}</Text>}
+                {pace ? renderBar(pace) : null}
+                {pace?.reset && extraLarge && !simplified ? (
+                  <HStack spacing={3} modifiers={[font({ size: 9 }), foregroundStyle(secondary)]}>
+                    <Image systemName="arrow.clockwise" />
+                    <Text modifiers={[font({ size: 10 }), lineLimit(1), minimumScaleFactor(0.8)]}>
+                      {pace.reset}
+                    </Text>
+                  </HStack>
+                ) : null}
+              </VStack>
+            );
+          })}
+        </HStack>
+      ))}
+    </VStack>
+  );
+
+  const first = accounts[0];
+  const emptyMessage =
+    fresh.length > 0
+      ? widgetEnvironment.configuration?.codexPeriod === "weekly" ||
+        widgetEnvironment.configuration?.claudePeriod === "weekly"
+        ? text.noWeeklyLimit
+        : text.noSessionLimit
+      : props.checkedAt
+        ? text.refresh
+        : props.paces?.length === 0
+          ? text.noLimits
+          : text.tapToConnect;
   return (
     <VStack
       alignment="leading"
-      spacing={accessory || dense ? 2 : 6}
+      spacing={4}
       modifiers={[
         ...(props.url ? [widgetURL(props.url)] : []),
         ...(palette
@@ -283,36 +354,23 @@ function SubscriptionUsage(
           : []),
       ]}
     >
-      {providers.length === 0 ? (
-        <Text modifiers={[font({ textStyle: "caption" }), foregroundStyle(secondary)]}>
-          {text.noLimits}
+      {!first ? (
+        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary), lineLimit(3)]}>
+          {emptyMessage}
         </Text>
-      ) : compact ? (
-        <VStack alignment="leading" spacing={accessory || dense ? 4 : 8}>
-          {columns}
-        </VStack>
-      ) : (
-        <HStack alignment="top" spacing={16}>
-          {columns}
+      ) : single ? (
+        renderSingle(first)
+      ) : accounts.length > 6 ? (
+        <HStack alignment="top" spacing={24}>
+          {renderTable(accounts.slice(0, 6), asOf)}
+          {renderTable(accounts.slice(6), "")}
         </HStack>
+      ) : (
+        renderTable(accounts, asOf)
       )}
-      {!accessory ? <Spacer /> : null}
-      {!accessory ? (
-        <Text
-          modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(1)]}
-        >
-          {props.checkedAt
-            ? text.asOf.replace(
-                "{time}",
-                new Date(props.checkedAt).toLocaleString(undefined, {
-                  hour: "numeric",
-                  minute: "2-digit",
-                  month: "short",
-                  day: "numeric",
-                }),
-              )
-            : text.tapToConnect}
-        </Text>
+      {accessory ? null : <Spacer minLength={0} />}
+      {first && family === "systemSmall" && asOf ? (
+        <Text modifiers={[...caption, minimumScaleFactor(0.8)]}>{asOf}</Text>
       ) : null}
     </VStack>
   );

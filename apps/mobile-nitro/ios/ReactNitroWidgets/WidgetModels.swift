@@ -76,8 +76,6 @@ struct AgentActivityText: Codable, Hashable, Sendable {
   var workFailed: String?
   var workCompleted: String?
   var statusOutOfDate: String?
-  var approval: String?
-  var input: String?
   var noActiveAgents: String?
   var activeAgents: [String: String]?
   var active: [String: String]?
@@ -106,13 +104,12 @@ enum AgentPhaseStyle {
 
   static func symbol(_ phase: String) -> String {
     switch phase {
-    case "waiting_for_approval": return "exclamationmark.circle.fill"
-    case "waiting_for_input": return "questionmark.circle.fill"
-    case "failed": return "xmark.octagon.fill"
-    case "completed": return "checkmark.circle.fill"
-    case "starting": return "circle.dotted"
-    case "stale": return "clock.arrow.circlepath"
-    default: return "circle.dashed"
+    case "waiting_for_approval": return "exclamationmark.shield"
+    case "waiting_for_input": return "questionmark.circle"
+    case "failed": return "xmark.circle"
+    case "completed": return "checkmark.circle"
+    case "stale": return "clock"
+    default: return "play.circle"
     }
   }
 
@@ -126,12 +123,12 @@ enum AgentPhaseStyle {
     if monochrome { return .primary }
     let light = colorScheme == .light
     switch phase {
-    case "waiting_for_approval": return Color(hex: light ? "#d97706" : "#fcd34d")
-    case "waiting_for_input": return Color(hex: light ? "#4f46e5" : "#a5b4fc")
-    case "failed": return Color(hex: light ? "#dc2626" : "#fca5a5")
-    case "completed": return Color(hex: light ? "#059669" : "#6ee7b7")
+    case "waiting_for_approval", "waiting_for_input":
+      return Color(hex: light ? "#985200" : "#ffb340")
+    case "failed": return Color(hex: light ? "#c4261d" : "#ff7a70")
+    case "completed": return Color(hex: light ? "#1b7534" : "#5fd37a")
     case "stale": return .secondary
-    default: return Color(hex: light ? "#0284c7" : "#7dd3fc")
+    default: return Color(hex: light ? "#0060c0" : "#62b0ff")
     }
   }
 
@@ -169,37 +166,75 @@ struct SubscriptionUsageText: Codable, Hashable, Sendable {
   var refresh: String?
   var noSessionLimit: String?
   var noWeeklyLimit: String?
-  var subscriptionRemaining: String?
   var percentLeft: String?
   var windowPercentLeft: String?
-  var left: String?
   var notApplicable: String?
-  var openApp: String?
   var noLimits: String?
   var asOf: String?
   var tapToConnect: String?
-  var providerAccessibility: String?
-  var windowAccessibility: String?
-  var moreInApp: [String: String]?
+  var session: String?
+  var weekly: String?
 }
 
-struct SubscriptionUsageWindow: Codable, Hashable, Sendable, Identifiable {
-  var kind: String?
-  var label: String
-  var remaining: Int
+enum UsagePacePeriod: String, CaseIterable, Sendable {
+  case session
+  case weekly
+
+  func label(_ text: SubscriptionUsageText?) -> String {
+    switch self {
+    case .session: text?.session ?? "Session"
+    case .weekly: text?.weekly ?? "Weekly"
+    }
+  }
+}
+
+struct UsagePaceWindow: Codable, Hashable, Sendable {
+  var remaining: Double
+  /// What would remain at an even pace.
+  var target: Double?
+  /// `remaining` minus `target`: negative is behind.
+  var margin: Double?
+  var over: Bool
+  /// When the limit resets, already formatted, or empty.
   var reset: String
 
-  var id: String { "\(kind ?? ""):\(label)" }
+  var signedMargin: String? {
+    margin.map {
+      Int($0.rounded()).formatted(.percent.sign(strategy: .always(includingZero: false)))
+    }
+  }
+
+  func percentLeft(_ text: SubscriptionUsageText?) -> String {
+    (text?.percentLeft ?? "{remaining}% left")
+      .replacingOccurrences(of: "{remaining}", with: "\(Int(remaining.rounded()))")
+  }
 }
 
-struct SubscriptionUsageProvider: Codable, Hashable, Sendable, Identifiable {
-  var name: String
-  var detail: String
-  var windows: [SubscriptionUsageWindow]
+struct UsagePace: Codable, Hashable, Sendable {
+  var checkedAt: Double?
+  var driver: String
+  var label: String
+  var session: UsagePaceWindow?
+  var weekly: UsagePaceWindow?
+  /// Epoch milliseconds.
   var expiresAt: Double
-  var totalWindows: Int?
 
-  var id: String { name }
+  var worstReading: UsagePaceReading? {
+    UsagePacePeriod.allCases.compactMap { period in
+      window(period).map { UsagePaceReading(pace: self, period: period, window: $0) }
+    }.min { ($0.window.margin ?? .infinity) < ($1.window.margin ?? .infinity) }
+  }
+
+  func window(_ period: UsagePacePeriod) -> UsagePaceWindow? {
+    period == .session ? session : weekly
+  }
+}
+
+/// One limit window of one account.
+struct UsagePaceReading: Hashable, Sendable {
+  var pace: UsagePace
+  var period: UsagePacePeriod
+  var window: UsagePaceWindow
 }
 
 struct SubscriptionUsagePayload: Codable, Hashable, Sendable {
@@ -207,7 +242,20 @@ struct SubscriptionUsagePayload: Codable, Hashable, Sendable {
   var url: String?
   var text: SubscriptionUsageText?
   var checkedAt: Double
-  var providers: [SubscriptionUsageProvider]
+  /// Worst first. Absent until the app has published once with this widget version.
+  var paces: [UsagePace]?
+
+  func freshPaces(at date: Date) -> [UsagePace] {
+    (paces ?? []).filter { $0.expiresAt > date.timeIntervalSince1970 * 1000 }
+  }
+
+  func asOfText(for rows: [UsagePace]) -> String? {
+    let checkedAt = rows.compactMap(\.checkedAt).min() ?? self.checkedAt
+    guard checkedAt > 0 else { return nil }
+    let time = Date(timeIntervalSince1970: checkedAt / 1000)
+      .formatted(date: .omitted, time: .shortened)
+    return (text?.asOf ?? "As of {time}").replacingOccurrences(of: "{time}", with: time)
+  }
 }
 
 // MARK: - Color Hex Helper
