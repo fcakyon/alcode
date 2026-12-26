@@ -86,6 +86,8 @@ jobs:
 
       - name: Build AgentCore
         working-directory: apps/server/src/agentCore
+        # Git Bash puts its GNU tar first, which reads C:\... as a remote host.
+        shell: pwsh
         run: vp pack
 
       # GNU strip moves the Linux SEA payload out of its ELF note segment.
