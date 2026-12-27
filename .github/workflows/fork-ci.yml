@@ -75,10 +75,12 @@ jobs:
       - name: Check format, lint and types
         run: vpr check
 
-      - name: Check the translations of the AlCode build
+      - name: Check the translations and agent prompts of the AlCode build
         run: |
+          vp test run scripts/apply-alcode-brand.test.ts
           node scripts/apply-alcode-brand.ts
           vp run i18n:check
+          vp run check packages/provider-core/src/server/runtimeInstructions.ts packages/provider-core/src/server/orchestrationInstructions.ts
 
   test_server:
     name: Test Server ${{ matrix.shard }}

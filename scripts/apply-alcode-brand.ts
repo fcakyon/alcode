@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import -- Runs on a bare checkout before dependencies are installed, so it uses Node APIs only.
-// Rebrands a checkout in place as AlCode, right before a release build. The repository keeps
+// Rebrands a fresh checkout once in place as AlCode, right before a release build. The repository keeps
 // upstream's wording, so upstream syncs do not conflict on product names.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import { AGENT_FEEDBACK_INSTRUCTIONS } from "../packages/provider-core/src/server/runtimeInstructions.ts";
 import { stableStringify } from "../packages/shared/src/relaySigning.ts";
 
 const SHIPPED = ["apps", "infra/relay", "native", "packages", "scripts"];
@@ -24,20 +25,19 @@ const SKIPPED = new Set([
   "alcode",
 ]);
 
-// Files that keep upstream's name: agent instructions, which replayed transcripts are matched
-// against, tool text the evals cover, and the profile folders of earlier desktop builds.
+// Files that keep upstream's name: triage prompt text and the profile folders of earlier desktop builds.
 const KEPT_FILES = new Set([
   "apps/desktop/src/app/DesktopLegacyLocalStorage.ts",
   "apps/desktop/src/app/DesktopUserData.ts",
-  "apps/server/src/mcp/McpHttpServer.ts",
-  "apps/server/src/mcp/toolkits",
   "apps/server/src/triage/triagePrompt.ts",
-  "packages/contracts/src/orchestrationV2.ts",
-  "packages/contracts/src/orchestratorMcp.ts",
-  "packages/provider-core/src/server/orchestrationInstructions.ts",
-  "packages/provider-core/src/server/runtimeInstructions.ts",
   "scripts/apply-alcode-brand.ts",
 ]);
+
+const ORCHESTRATION_INSTRUCTIONS_PATH =
+  "packages/provider-core/src/server/orchestrationInstructions.ts";
+const LEGACY_FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter(
+  (line) => line !== "",
+);
 
 // Phrases that keep upstream's name wherever they appear.
 const KEPT_PHRASES = [
@@ -202,15 +202,104 @@ const brandCatalogEntries = (
     ]),
   );
 
+interface BrandContext {
+  readonly webTranslationsDir: string;
+  readonly webEnglish: Catalog | null;
+  readonly webBranding: CatalogBranding | null;
+}
+
+function replaceExact(source: string, target: string, replacement: string, label: string): string {
+  const parts = source.split(target);
+  if (parts.length !== 2) {
+    throw new Error(
+      `Expected exactly one match for ${label} in ${ORCHESTRATION_INSTRUCTIONS_PATH}`,
+    );
+  }
+  return parts.join(replacement);
+}
+
+/** Rebrands orchestration prompts while keeping replay stripping compatible with historical T3 Code transcripts. */
+function brandOrchestrationInstructions(absolute: string) {
+  let text = brandText(NodeFS.readFileSync(absolute, "utf8"));
+  text = replaceExact(
+    text,
+    `const signed = (guidance: string) =>
+  \`\${guidance}\\n\\n[AlCode \${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]\`;`,
+    `const signedWith = (tag: string, guidance: string) =>
+  \`\${guidance}\\n\\n[\${tag} \${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]\`;
+const signed = (guidance: string) => signedWith("AlCode", guidance);`,
+    "signed helper",
+  );
+  const legacyFeedbackBlock =
+    LEGACY_FEEDBACK_LINES.length === 0
+      ? ""
+      : `${LEGACY_FEEDBACK_LINES.map((line) => `  ${JSON.stringify(line)},`).join("\n")}\n`;
+  text = replaceExact(
+    text,
+    `const T3_RUNTIME_START = "<runtime_info>In case you're asked: you are running in AlCode";
+const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");`,
+    `const T3_RUNTIME_PREFIX = "<runtime_info>In case you're asked: you are running in ";
+const T3_RUNTIME_STARTS = [\`\${T3_RUNTIME_PREFIX}AlCode\`, \`\${T3_RUNTIME_PREFIX}T3 Code\`] as const;
+const FEEDBACK_LINES = [
+  ...Object.values(AGENT_FEEDBACK_INSTRUCTIONS),
+${legacyFeedbackBlock}].filter((line) => line !== "");`,
+    "runtime start and feedback lines",
+  );
+  text = replaceExact(
+    text,
+    "if (!text.startsWith(T3_RUNTIME_START)) return false;",
+    "if (!T3_RUNTIME_STARTS.some((prefix) => text.startsWith(prefix))) return false;",
+    "isT3RuntimeBlock start check",
+  );
+  text = replaceExact(
+    text,
+    `  const guidanceEnd = block.lastIndexOf("\\n\\n[AlCode ", blockEnd);
+  if (guidanceEnd === -1 || block.slice(0, blockEnd) !== signed(block.slice(0, guidanceEnd))) {
+    return undefined;
+  }`,
+    `  const validSignature = (["AlCode", "T3 Code"] as const).some((tag) => {
+    const guidanceEnd = block.lastIndexOf(\`\\n\\n[\${tag} \`, blockEnd);
+    return (
+      guidanceEnd !== -1 &&
+      block.slice(0, blockEnd) === signedWith(tag, block.slice(0, guidanceEnd))
+    );
+  });
+  if (!validSignature) {
+    return undefined;
+  }`,
+    "requestFirstRange signature check",
+  );
+  text = replaceExact(
+    text,
+    "return T3_PROMPT_START.test(text) || text.includes(T3_RUNTIME_START);",
+    "return T3_PROMPT_START.test(text) || text.includes(T3_RUNTIME_PREFIX);",
+    "mayContainT3PromptInstructions check",
+  );
+  text = replaceExact(
+    text,
+    "const start = text.lastIndexOf(T3_RUNTIME_START);",
+    "const start = text.lastIndexOf(T3_RUNTIME_PREFIX);",
+    "t3UserTextRange runtime lookup",
+  );
+  if (/\bT3_RUNTIME_START\b/.test(text)) {
+    throw new Error(
+      `Unreplaced T3_RUNTIME_START reference remained in ${ORCHESTRATION_INSTRUCTIONS_PATH}`,
+    );
+  }
+  NodeFS.writeFileSync(absolute, text);
+}
+
 /** Merges a client's own AlCode strings into its upstream catalogs and rebrands them. */
-function brandCatalogs(directory: string) {
+function brandCatalogs(directory: string, context: BrandContext) {
   const own = NodePath.join(directory, "../alcode");
   const english =
-    directory === webTranslationsDir && webEnglish
-      ? webEnglish
+    directory === context.webTranslationsDir && context.webEnglish
+      ? context.webEnglish
       : mergedCatalog(directory, own, "en.json");
   const branding =
-    directory === webTranslationsDir && webBranding ? webBranding : catalogBranding(english);
+    directory === context.webTranslationsDir && context.webBranding
+      ? context.webBranding
+      : catalogBranding(english);
   for (const file of NodeFS.readdirSync(directory)) {
     const brand = file === "en.json" ? brandText : brandTranslation;
     const source = file === "en.json" ? english : mergedCatalog(directory, own, file);
@@ -221,10 +310,11 @@ function brandCatalogs(directory: string) {
 }
 
 /** Rebrands the mobile Wrapped bundle while keeping its translation keys matched to the JS strings. */
-function brandWrappedBundle(absolute: string) {
-  if (!webBranding) {
+function brandWrappedBundle(absolute: string, context: BrandContext) {
+  if (!context.webBranding) {
     throw new Error(`Missing web translation catalog required to brand ${WRAPPED_BUNDLE_PATH}`);
   }
+  const webBranding = context.webBranding;
   const bundle = JSON.parse(NodeFS.readFileSync(absolute, "utf8")) as {
     readonly js: string;
     readonly css: string;
@@ -243,16 +333,19 @@ function brandWrappedBundle(absolute: string) {
   );
 }
 
-function brandPath(rootDir: string, path: string) {
+function brandPath(rootDir: string, path: string, context: BrandContext) {
   if (SKIPPED.has(NodePath.posix.basename(path)) || SKIPPED.has(path) || KEPT_FILES.has(path))
     return;
   const absolute = NodePath.join(rootDir, path);
   const stats = NodeFS.lstatSync(absolute, { throwIfNoEntry: false });
   if (stats?.isDirectory()) {
-    if (path.endsWith("/i18n/translations")) return brandCatalogs(absolute);
-    for (const name of NodeFS.readdirSync(absolute)) brandPath(rootDir, `${path}/${name}`);
+    if (path.endsWith("/i18n/translations")) return brandCatalogs(absolute, context);
+    for (const name of NodeFS.readdirSync(absolute)) brandPath(rootDir, `${path}/${name}`, context);
   } else if (stats?.isFile()) {
-    if (path === WRAPPED_BUNDLE_PATH) return brandWrappedBundle(absolute);
+    if (path === WRAPPED_BUNDLE_PATH) return brandWrappedBundle(absolute, context);
+    if (path === ORCHESTRATION_INSTRUCTIONS_PATH) {
+      return brandOrchestrationInstructions(absolute);
+    }
     const bytes = NodeFS.readFileSync(absolute);
     if (bytes.includes(0)) return;
     const text = bytes.toString("utf8");
@@ -261,10 +354,20 @@ function brandPath(rootDir: string, path: string) {
   }
 }
 
-const root = NodePath.join(import.meta.dirname, "..");
-const webTranslationsDir = NodePath.join(root, "apps/web/src/i18n/translations");
-const webEnglish = NodeFS.existsSync(NodePath.join(webTranslationsDir, "en.json"))
-  ? mergedCatalog(webTranslationsDir, NodePath.join(webTranslationsDir, "../alcode"), "en.json")
-  : null;
-const webBranding = webEnglish ? catalogBranding(webEnglish) : null;
-for (const path of SHIPPED) brandPath(root, path);
+export function brandCheckout(rootDir: string) {
+  const webTranslationsDir = NodePath.join(rootDir, "apps/web/src/i18n/translations");
+  const webEnglish = NodeFS.existsSync(NodePath.join(webTranslationsDir, "en.json"))
+    ? mergedCatalog(webTranslationsDir, NodePath.join(webTranslationsDir, "../alcode"), "en.json")
+    : null;
+  const webBranding = webEnglish ? catalogBranding(webEnglish) : null;
+  const context: BrandContext = {
+    webTranslationsDir,
+    webEnglish,
+    webBranding,
+  };
+  for (const path of SHIPPED) brandPath(rootDir, path, context);
+}
+
+if (import.meta.main) {
+  brandCheckout(NodePath.join(import.meta.dirname, ".."));
+}

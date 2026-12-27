@@ -5,7 +5,7 @@ description: Maintain the fcakyon/alcode fork and contribute upstream to pingdot
 
 # Fork nightly
 
-Fork notes live here so root `AGENTS.md` stays identical to upstream and never conflicts on sync.
+Fork notes live here so root `AGENTS.md` keeps a minimal diff against upstream (aside from omitting upstream's PR model and harness attribution line).
 
 ## Fork rules
 
@@ -28,7 +28,7 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
 2. **Merge & audit (when `git merge-base --is-ancestor upstream/main origin/nightly` fails):**
    - Merge in a detached temporary worktree (never leave extra local branches):
      `git worktree add --detach .worktrees/nightly-sync origin/nightly && git -C .worktrees/nightly-sync merge --no-edit main`
-   - **Conflict resolution:** Keep fork patches: `CLI_RELEASE_REPOSITORY = "fcakyon/alcode"`, shared CLI/Desktop release URLs, the unsigned macOS `.zip` fallback in `apps/desktop/src/electron/ElectronUpdater.ts`, fork workflows, this skill, and Antigravity plugins (plugin preferences and manifests need bounded full-file JSON reads even when upstream skill discovery reads Markdown frontmatter only).
+   - **Conflict resolution:** Keep fork patches: `CLI_RELEASE_REPOSITORY = "fcakyon/alcode"`, shared CLI/Desktop release URLs, the unsigned macOS `.zip` fallback in `apps/desktop/src/electron/ElectronUpdater.ts`, the omitted PR model and harness attribution line in `AGENTS.md` and `.github/pull_request_template.md`, fork workflows, this skill, and Antigravity plugins (plugin preferences and manifests need bounded full-file JSON reads even when upstream skill discovery reads Markdown frontmatter only).
    - **Fork patch housekeeping:** Even with zero text conflicts, audit `git log --oneline <old-merge-base>..upstream/main` against `alcode-changelog.md` and `git diff --stat upstream/main..HEAD` (load full diffs only for overlapping files). Treat linked PRs as leads and inspect upstream's current implementation and tests:
      - Drop superseded workarounds, version gates, and compatibility shims when upstream ships an equivalent or better fix with no regression. Remove or update stale fork tests instead of mocking around removed shims, keeping focused tests only for remaining unique fork behavior.
      - Trim `alcode-changelog.md` to match the remaining fork-only diff.
@@ -87,7 +87,7 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
 
 Follow [CONTRIBUTING.md](../../../CONTRIBUTING.md) and [.github/pull_request_template.md](../../../.github/pull_request_template.md), stripping HTML comments, never asking to be added to `.github/VOUCHED.td`, and adding `Fixes #<n>` when closing an issue. Rules beyond the template:
 
-- **Models:** End PR bodies with an honest `Model: <exact model> (<harness>)` line using the exact accepted model name from `CONTRIBUTING.md#models` when it wrote code.
+- **Models:** For upstream `pingdotgg/t3code` PRs only, end PR bodies with an honest `Model: <exact model> (<harness>)` line using the exact accepted model name from `CONTRIBUTING.md#models` when it wrote code. Omit it on `fcakyon/alcode` PRs.
 - **Diff & commit hygiene:** Branch cleanly from `upstream/main`, prefer 1 squashed commit, and exclude fork patches, `alcode-changelog.md`, and repro scripts. Upstream PR titles take a scope per the template. Local repo commits omit it and add a short "why" body, a blank line, and a lowercase `verification:` trailer.
 - **Verification bar:** Include `vp run check:changed upstream/main` results + focused test counts, failing-before / passing-after proof (with a before/after table against `upstream/main` and live provider/app reproduction such as `agy acp` or an isolated `statev2.sqlite` dev server for runtime/provider changes), explicit **Not checked** bullets, and a collapsible `<details>` block for standalone repro scripts/output.
 - **Issues:** Check open and closed issues/PRs per `CONTRIBUTING.md#the-best-way-to-help` first. When filing a bug, include minimal repro steps, version/OS, expected vs actual behavior, and verbatim logs.
