@@ -492,27 +492,16 @@ export const TimelineCommitRow = memo(function TimelineCommitRow(props: {
         <Avatar actor={commit.authors?.[0] ?? null} size={22} />
         <View layout={COMMIT_HEADER_COL_LAYOUT}>
           <View layout={COMMIT_TITLE_ROW_LAYOUT}>
-            {expanded ? (
-              <Text
-                fontSize={14}
-                fontWeight="medium"
-                color={theme.foreground}
-                numberOfLines={0}
-                layout={FLEX_1}
-              >
-                {headline}
-              </Text>
-            ) : (
-              <Text
-                fontSize={14}
-                color={theme.foreground}
-                numberOfLines={1}
-                iosRenderer="core-text"
-                layout={FLEX_1}
-              >
-                {headline}
-              </Text>
-            )}
+            <Text
+              fontSize={14}
+              fontWeight={expanded ? "medium" : "regular"}
+              color={theme.foreground}
+              numberOfLines={expanded ? 0 : 1}
+              iosRenderer="label"
+              layout={FLEX_1}
+            >
+              {headline}
+            </Text>
             <View layout={COMMIT_CHEVRON_LAYOUT}>
               <Icon
                 name={expanded ? "chevron.up" : "chevron.down"}
