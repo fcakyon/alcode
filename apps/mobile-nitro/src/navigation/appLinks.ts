@@ -10,6 +10,7 @@ import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 export type AppLink =
   | { readonly kind: "chats" }
   | { readonly kind: "usage" }
+  | { readonly kind: "wrapped" }
   | { readonly kind: "workflows" }
   | { readonly kind: "workflow-run"; readonly environmentId: string; readonly runId: string }
   | { readonly kind: "new-chat"; readonly promptSearch?: string }
@@ -259,6 +260,8 @@ export function parseAppLink(href: string): AppLink | null {
       return segments.length === 2 && segments[1] === "install"
         ? { kind: "mcp-install", search: query.toString() }
         : null;
+    case "wrapped":
+      return segments.length === 1 ? { kind: "wrapped" } : null;
     case "workflows": {
       if (segments.length === 1) return { kind: "workflows" };
       const environmentId = decode(segments[1]);
