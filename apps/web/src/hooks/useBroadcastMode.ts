@@ -99,7 +99,9 @@ export function maskBroadcastText(doc: Document) {
             mask.add(range);
             const owner =
               part.node.parentElement ?? (isShadowRootOfAnyWindow(root) ? root.host : null);
-            owner?.toggleAttribute("data-broadcast-highlight", true);
+            // ProseMirror redraws an element whose attributes change, which would mask it again forever.
+            if (!owner?.closest(".ProseMirror"))
+              owner?.toggleAttribute("data-broadcast-highlight", true);
             painted.push({ range, owner });
           }
           if (part.end >= end) break;
