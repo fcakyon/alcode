@@ -5759,6 +5759,38 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("relaunches after a failed policy restart even when the policy is switched back", () =>
+    Effect.gen(function* () {
+      const opened = yield* openAcpHarness({
+        runtimeMode: "full-access",
+        flavor: {
+          requiresRuntimeRestartForPolicy: (launched, next) =>
+            launched.runtimeMode !== next.runtimeMode,
+        },
+        runtime: (index) => {
+          if (index === 1) throw new Error("agent failed to launch");
+          return {};
+        },
+      });
+      const providerThread = opened.thread.currentProviderThread();
+      const failed = yield* opened.harness.session
+        .resumeThread({
+          providerThread,
+          runtimePolicy: { ...opened.runtimePolicy, runtimeMode: "approval-required" },
+        })
+        .pipe(Effect.exit);
+      assert.isTrue(Exit.isFailure(failed));
+      assert.equal(opened.closedRuntimes(), 1);
+
+      // The launch policy matches again, but the process it launched is gone.
+      yield* opened.harness.session.resumeThread({
+        providerThread,
+        runtimePolicy: opened.runtimePolicy,
+      });
+      assert.equal(opened.spawnCount(), 3);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect(
     "defers optional policy upgrades while background work is active and restarts on ensureThread when idle",
     () =>
