@@ -101,7 +101,8 @@ let initialReconcileTimer: ReturnType<typeof setTimeout> | null = null;
 let liveActivityRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let widgetSnapshotReads = 0;
 let liveActivityTokenListenerInstalled = false;
-const registeredActivityPushTokens = new Map<string, number>();
+let liveActivityTokenQueue: Promise<unknown> = Promise.resolve();
+let registeredActivityPushToken: { readonly token: string; readonly at: number } | null = null;
 
 function setState(next: PushRegistrationState): void {
   const current = appAtomRegistry.get(pushRegistrationAtom);
@@ -198,7 +199,10 @@ async function registerOnce(overrideLiveActivities?: boolean): Promise<boolean> 
           ...alertKinds,
         },
       };
-  const signature = JSON.stringify(payload);
+  // Read after the waits above so a rotated token is never sent.
+  const pushToStartToken = isAndroid ? undefined : t3Platform().getLiveActivityPushToStartToken();
+  const request = { ...payload, ...(pushToStartToken ? { pushToStartToken } : {}) };
+  const signature = JSON.stringify(request);
   if (expected !== generation) return true;
   if (signature === acceptedSignature) {
     setState({ status: "registered", withPushToken: Boolean(pushToken) });
@@ -219,7 +223,7 @@ async function registerOnce(overrideLiveActivities?: boolean): Promise<boolean> 
   acceptedSignature = null;
   const result = await runAtomCommand(appAtomRegistry, registerDevice, {
     clerkToken,
-    payload,
+    payload: request,
   }).finally(() => markStartupPhase("Push registration finished"));
   if (expected !== generation) return true;
   if (result._tag === "Success") {
@@ -241,11 +245,18 @@ function registerInOrder(overrideLiveActivities?: boolean): Promise<boolean> {
   return next;
 }
 
-async function registerLiveActivityTokenWithRelay(activityPushToken: string): Promise<boolean> {
+async function sendLiveActivityToken(): Promise<boolean> {
   const current = session;
-  if (current === null || !activityPushToken) return false;
-  const acceptedAt = registeredActivityPushTokens.get(activityPushToken);
-  if (acceptedAt !== undefined && Date.now() - acceptedAt < ACTIVITY_TOKEN_REREGISTER_INTERVAL_MS) {
+  if (current === null) return false;
+  const platform = t3Platform();
+  const [activityId] = platform.getActiveAgentLiveActivityIds();
+  if (activityId === undefined) return true;
+  const activityPushToken = platform.getAgentLiveActivityPushToken(activityId);
+  if (!activityPushToken) return false;
+  if (
+    registeredActivityPushToken?.token === activityPushToken &&
+    Date.now() - registeredActivityPushToken.at < ACTIVITY_TOKEN_REREGISTER_INTERVAL_MS
+  ) {
     return true;
   }
   const expected = generation;
@@ -268,16 +279,32 @@ async function registerLiveActivityTokenWithRelay(activityPushToken: string): Pr
     status = await register();
   }
   if (status !== "registered" || expected !== generation) return false;
-  registeredActivityPushTokens.set(activityPushToken, Date.now());
+  registeredActivityPushToken = { token: activityPushToken, at: Date.now() };
   return true;
+}
+
+/**
+ * Registers the showing card's update token. One at a time, each reading the token as it sends, so
+ * the relay never receives a replaced card's token after the current one.
+ */
+function registerLiveActivityToken(): Promise<void> {
+  const next = liveActivityTokenQueue
+    .then(sendLiveActivityToken)
+    .catch(() => false)
+    .then((registered) => {
+      if (!registered) scheduleLiveActivityRetry();
+    });
+  liveActivityTokenQueue = next;
+  return next;
 }
 
 function ensureLiveActivityTokenListener(): void {
   if (liveActivityTokenListenerInstalled || Platform.OS !== "ios") return;
   liveActivityTokenListenerInstalled = true;
   try {
-    t3Platform().setLiveActivityPushTokenListener((_activityId, pushToken) => {
-      if (pushToken) void registerLiveActivityTokenWithRelay(pushToken).catch(() => undefined);
+    t3Platform().setLiveActivityPushTokenListener(() => void registerLiveActivityToken());
+    t3Platform().setLiveActivityPushToStartTokenListener(() => {
+      if (session !== null) void refreshPushRegistration();
     });
   } catch {
     liveActivityTokenListenerInstalled = false;
@@ -375,17 +402,7 @@ async function reconcileAgentActivityAndLiveActivities(): Promise<void> {
     }
   }
 
-  let needsRetry = false;
-  for (const activityId of activeIds) {
-    const token = platform.getAgentLiveActivityPushToken(activityId);
-    if (!token) {
-      needsRetry = true;
-      continue;
-    }
-    const ok = await registerLiveActivityTokenWithRelay(token).catch(() => false);
-    if (!ok) needsRetry = true;
-  }
-  if (needsRetry && isCurrent()) scheduleLiveActivityRetry();
+  if (activeIds.length > 0) await registerLiveActivityToken();
 
   if (hadActivities && isCurrent()) {
     await refreshWidget();
@@ -434,13 +451,7 @@ export function armLiveActivityForLocalWork(input: {
         JSON.stringify(props),
         Date.now() + AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS,
       );
-      if (!activityId) return;
-      const token = platform.getAgentLiveActivityPushToken(activityId);
-      if (token) {
-        await registerLiveActivityTokenWithRelay(token);
-      } else {
-        scheduleLiveActivityRetry();
-      }
+      if (activityId) await registerLiveActivityToken();
     } catch {
       // Non-fatal if Live Activities are disabled or unsupported.
     }
@@ -510,7 +521,7 @@ export function setPushRegistrationSession(next: PushRegistrationSession | null)
   }
   generation++;
   acceptedSignature = null;
-  registeredActivityPushTokens.clear();
+  registeredActivityPushToken = null;
   if (initialReconcileTimer !== null) {
     clearTimeout(initialReconcileTimer);
     initialReconcileTimer = null;
@@ -536,6 +547,7 @@ export function setPushRegistrationSession(next: PushRegistrationSession | null)
     return;
   }
   ensureLiveActivityTokenListener();
+  if (Platform.OS === "ios") void registerLiveActivityToken();
   publishAgentActivityWidget({ kind: "loading" });
   stopForegroundListener ??= onAppStateChange((state) => {
     if (state === "active") {

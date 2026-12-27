@@ -8,9 +8,16 @@ import * as Option from "effect/Option";
 
 import type { ApnsNotificationPayload } from "./apnsDeliveryJobs.ts";
 
+export function isWorkingActivity(state: Pick<RelayAgentActivityState, "phase">): boolean {
+  return state.phase === "running" || state.phase === "starting";
+}
+
 export function isTerminalPhase(state: RelayAgentActivityState): boolean {
   return state.phase === "completed" || state.phase === "failed";
 }
+
+// A stale card is still visible. Only ActivityKit's lifetime limit guarantees it has ended.
+export const LIVE_ACTIVITY_LIFETIME_MS = 8 * 60 * 60 * 1000;
 
 // Dead environments never publish terminal states; expire their rows so activeCount cannot remain inflated.
 const RUNNING_AGENT_ACTIVITY_ROW_TTL_MS = 2 * 60 * 60 * 1_000;
@@ -30,10 +37,9 @@ export function agentActivityExpiresAt(
   if (Number.isNaN(updatedAtMs)) {
     return Number.NaN;
   }
-  const ttlMs =
-    state.phase === "running" || state.phase === "starting"
-      ? RUNNING_AGENT_ACTIVITY_ROW_TTL_MS
-      : WAITING_AGENT_ACTIVITY_ROW_TTL_MS;
+  const ttlMs = isWorkingActivity(state)
+    ? RUNNING_AGENT_ACTIVITY_ROW_TTL_MS
+    : WAITING_AGENT_ACTIVITY_ROW_TTL_MS;
   return updatedAtMs + ttlMs;
 }
 

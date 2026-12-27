@@ -309,6 +309,39 @@ it.effect("keeps both settings unchanged when the relay refuses the hold change"
   ),
 );
 
+it.effect(
+  "turns publishing on with Live Activities only for a confirmed link without opt-out",
+  () =>
+    Effect.forEach(
+      [
+        { stored: null, relayOk: true, enabled: true, expected: "true" },
+        { stored: "false", relayOk: true, enabled: true, expected: "false" },
+        { stored: null, relayOk: false, enabled: true, expected: null },
+        { stored: null, relayOk: true, enabled: false, expected: null },
+      ],
+      ({ stored, relayOk, enabled, expected }) =>
+        withService(
+          {
+            seed: LINKED_SECRETS.flatMap(
+              ([name, value]): ReadonlyArray<readonly [string, string]> =>
+                name !== PUBLISH_AGENT_ACTIVITY_SECRET
+                  ? [[name, value]]
+                  : stored === null
+                    ? []
+                    : [[name, stored]],
+            ),
+            onHttpRequest: () => Effect.succeed(Response.json({ ok: relayOk })),
+          },
+          ({ link, secrets }) =>
+            Effect.gen(function* () {
+              assert.deepEqual(yield* link.updateLiveActivityPreference(enabled), { ok: relayOk });
+              assert.equal(yield* readSecretText(secrets, PUBLISH_AGENT_ACTIVITY_SECRET), expected);
+            }),
+        ),
+      { discard: true },
+    ),
+);
+
 it.effect("mints a T3 Connect credential under the host's device approval setting", () =>
   withService({}, ({ link, connectCredentialRequests, listSecretNames }) =>
     Effect.gen(function* () {
@@ -454,6 +487,7 @@ it.effect("clears and cancels pending host enrollment on unlink and skips stale 
         ]);
         assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_LINKED_USER_ID)));
         assert.isTrue(Option.isNone(yield* secrets.get(RELAY_ENVIRONMENT_CREDENTIAL_SECRET)));
+        assert.isTrue(Option.isNone(yield* secrets.get(PUBLISH_AGENT_ACTIVITY_SECRET)));
       }),
   );
 });

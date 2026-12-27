@@ -69,6 +69,67 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
         Story.Host.publishActivity(box, "thread-1"),
         Story.ok(),
         Story.drainApns(),
+        Story.Host.publishActivity(box, "thread-2"),
+        Story.ok(),
+        Story.drainApns(),
+        Story.expect("starts one card while awaiting its update token", ({ ctx }) => {
+          const starts = ctx.http.apnsRequests.filter((req) => req.url.endsWith("/apns-pts-1"));
+          expect(starts).toHaveLength(1);
+          expect(decodeJson(starts[0]!.bodyText).aps).toMatchObject({
+            event: "start",
+            "attributes-type": "LiveActivityAttributes",
+            attributes: {},
+            "input-push-token": 1,
+            "content-state": { name: "AgentActivity" },
+          });
+        }),
+        Story.Host.publishActivity(box, "thread-2", { phase: "waiting_for_approval" }),
+        Story.ok(),
+        Story.drainApns(),
+        Story.expect("a pending start preserves approval alerts", ({ ctx }) => {
+          expect(
+            ctx.http.apnsRequests.some(
+              (req) =>
+                req.url.endsWith("/apns-push-1") && req.headers["apns-push-type"] === "alert",
+            ),
+          ).toBe(true);
+        }),
+        Story.advance("11 minutes"),
+        Story.Host.publishActivity(box, "thread-1"),
+        Story.ok(),
+        Story.drainApns(),
+        Story.expect("a stale card does not trigger a second start", ({ ctx }) => {
+          expect(
+            ctx.http.apnsRequests.filter((req) => req.url.endsWith("/apns-pts-1")),
+          ).toHaveLength(1);
+        }),
+        Story.advance("8 hours"),
+        Story.User.exchangeDpop(alice),
+        Story.ok(),
+        Story.External.setApnsResponder(
+          () => new Response('{"reason":"ServiceUnavailable"}', { status: 503 }),
+        ),
+        Story.Host.publishActivity(box, "thread-1"),
+        Story.ok(),
+        Story.drainApns(),
+        Story.expect(
+          "a heartbeat retries a start without an update token after expiry",
+          ({ ctx }) => {
+            expect(
+              ctx.http.apnsRequests.filter((req) => req.url.endsWith("/apns-pts-1")),
+            ).toHaveLength(2);
+          },
+        ),
+        Story.External.setApnsResponder(undefined),
+        Story.advance("5 seconds"),
+        Story.Host.publishActivity(box, "thread-1"),
+        Story.ok(),
+        Story.drainApns(),
+        Story.expect("a rejected start frees the next publish to retry", ({ ctx }) => {
+          expect(
+            ctx.http.apnsRequests.filter((req) => req.url.endsWith("/apns-pts-1")),
+          ).toHaveLength(3);
+        }),
         Story.User.registerLiveActivity(alice, iphone, "la-token-1"),
         Story.ok(),
         Story.drainApns(),

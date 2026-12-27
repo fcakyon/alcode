@@ -270,6 +270,12 @@ export declare class T3Platform extends HybridObject {
     listener: ((activityId: string, pushToken: string) => void) | undefined,
   ): void;
 
+  /** Returns the current hex APNs token that can remote-start a Live Activity (iOS 17.2+). */
+  getLiveActivityPushToStartToken(): string | undefined;
+
+  /** Calls `listener` when the push-to-start token is minted or rotated. */
+  setLiveActivityPushToStartTokenListener(listener: (() => void) | undefined): void;
+
   /** Configures Android native agent-activity FCM push handling and ongoing Live Updates card. */
   configureAndroidAgentNotifications(
     deviceId: string,
