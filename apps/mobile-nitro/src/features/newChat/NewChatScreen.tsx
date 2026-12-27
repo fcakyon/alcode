@@ -1,11 +1,5 @@
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import {
-  isAtomCommandInterrupted,
-  runAtomCommand,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
@@ -14,7 +8,7 @@ import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { truncate } from "@t3tools/shared/String";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, part, select } from "gt-i18n";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
@@ -44,7 +38,6 @@ import {
   updateNewChat,
 } from "../../state/newChat.ts";
 import { projectCloneAtom } from "../../state/projectClones.ts";
-import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
 import { type ComposerSettings, composerSettingsAtom } from "../../state/threads.ts";
@@ -56,12 +49,13 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { useTheme } from "../../ui/theme.ts";
-import { alert, dismissKeyboard } from "../../ui/uikit.ts";
+import { dismissKeyboard } from "../../ui/uikit.ts";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
 import { useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
+import { useStartScratch } from "./useStartScratch.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
@@ -141,7 +135,6 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const bottomInset = useBottomInset();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const [submitting, setSubmitting] = useState(false);
-  const [openingScratch, setOpeningScratch] = useState(false);
   // The Duo's keyboard (folded, or unfolded in landscape) leaves no room for the hero, so its pickers move above the draft
   // like apps/mobile. Taller screens keep the hero; the keyboard's height is not known here.
   const [focused, setFocused] = useState(false);
@@ -149,33 +142,21 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   // A sent draft keeps this layout until the thread replaces it, so the hero never returns.
   const editing =
     (focused || submitting) && (posture === "duo-folded" || posture === "duo-unfolded-landscape");
-  const pendingScratchRef = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const cancel = () => {
-      if (pendingScratchRef.current === null) return;
-      pendingScratchRef.current.abort();
-      pendingScratchRef.current = null;
-      setOpeningScratch(false);
-    };
-    const offBlur = navigation.addListener("blur", cancel);
-    return () => {
-      offBlur();
-      pendingScratchRef.current?.abort();
-      pendingScratchRef.current = null;
-    };
-  }, [navigation]);
   const context = useNewChatContext(draft);
   const {
     target,
     environmentId,
     projects,
-    scratchOffered,
-    scratchReady,
     isScratchDraft,
     fallbackProject,
     project,
     projectLabel,
   } = context;
+  const { openingScratch, startScratch, scratchTarget } = useStartScratch(
+    draft,
+    context,
+    "composer",
+  );
   const { branchesResult, branchList, isGitRepo, currentBranch, workspaceMode, baseBranch } =
     context;
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
@@ -272,48 +253,6 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     dismissKeyboard();
     navigation.push("AddProject", environmentId === null ? undefined : { environmentId });
   };
-  const selectScratch = async () => {
-    if (
-      environmentId === null ||
-      !scratchReady ||
-      !navigation.isFocused() ||
-      pendingScratchRef.current !== null ||
-      appAtomRegistry.get(newChatDraftAtom) !== draft
-    ) {
-      return;
-    }
-    const request = new AbortController();
-    pendingScratchRef.current = request;
-    setOpeningScratch(true);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      projectEnvironment.openScratch,
-      { environmentId, input: {} },
-      { reportFailure: false, signal: request.signal },
-    );
-    if (request.signal.aborted || pendingScratchRef.current !== request) return;
-    pendingScratchRef.current = null;
-    setOpeningScratch(false);
-    if (!navigation.isFocused() || appAtomRegistry.get(newChatDraftAtom) !== draft) return;
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        alert(
-          mNow(msg("Could not start without a project")),
-          errorDisplayMessage(error, mNow) ??
-            mNow(msg("The folder for threads without a project could not be created.")),
-        );
-      }
-      return;
-    }
-    updateNewChat({
-      environmentId: result.value.environmentId,
-      projectId: result.value.id,
-      workspaceMode: "local",
-      baseBranch: null,
-      repositories: null,
-    });
-  };
   const openPicker = (
     screen: "NewChatBranch" | "NewChatEnvironment" | "NewChatProject" | "NewChatRepositories",
   ) => {
@@ -398,7 +337,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const environmentLabel = target?.label ?? m(msg("Environment"));
   const machineIcon = MACHINE_SYMBOLS[resolveEnvironmentMachineKind(context.config)];
   const offlineDot =
-    target?.connected === false ? (
+    target !== null && target.connectionState !== "connected" ? (
       <View
         layout={{ width: 6, height: 6 }}
         style={{ background: theme.danger, cornerRadius: 3 }}
@@ -566,53 +505,30 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
             {m(msg("Connect an environment in Settings to start a thread."))}
           </Text>
         ) : project === null ? (
-          projects.length > 0 ? (
-            <View layout={{ alignItems: "center", gap: 16 }}>
-              <Text fontSize={17} color={theme.secondary} numberOfLines={0}>
-                {m(msg("Choose a project to start a new thread."))}
-              </Text>
-              <View layout={{ flexDirection: "row", gap: 10 }}>
+          <View layout={{ alignItems: "center", gap: 16 }}>
+            <Text fontSize={17} color={theme.secondary} numberOfLines={0}>
+              {projects.length > 0
+                ? m(msg("Choose a project to start a new thread."))
+                : m(msg`${{ environment: target.label }} has no projects yet.`)}
+            </Text>
+            <View layout={{ flexDirection: "row", gap: 10 }}>
+              <Button
+                label={projects.length > 0 ? m(msg("Choose project")) : m(msg("Add project"))}
+                icon={projects.length > 0 ? "folder" : "plus"}
+                tone="primary"
+                onPress={projects.length > 0 ? chooseProject : addProject}
+              />
+              {scratchTarget !== null ? (
                 <Button
-                  label={m(msg("Choose project"))}
-                  icon="folder"
-                  tone="primary"
-                  onPress={chooseProject}
+                  label={openingScratch ? m(msg("Starting…")) : m(msg("No project"))}
+                  icon="text.bubble"
+                  tone="secondary"
+                  disabled={!scratchTarget.ready || openingScratch}
+                  onPress={() => void startScratch()}
                 />
-                {scratchOffered ? (
-                  <Button
-                    label={openingScratch ? m(msg("Starting…")) : m(msg("No project"))}
-                    icon="text.bubble"
-                    tone="secondary"
-                    disabled={!scratchReady || openingScratch}
-                    onPress={() => void selectScratch()}
-                  />
-                ) : null}
-              </View>
+              ) : null}
             </View>
-          ) : (
-            <View layout={{ alignItems: "center", gap: 16 }}>
-              <Text fontSize={17} color={theme.secondary} numberOfLines={0}>
-                {m(msg`${{ environment: target.label }} has no projects yet.`)}
-              </Text>
-              <View layout={{ flexDirection: "row", gap: 10 }}>
-                <Button
-                  label={m(msg("Add project"))}
-                  icon="plus"
-                  tone="primary"
-                  onPress={addProject}
-                />
-                {scratchOffered ? (
-                  <Button
-                    label={openingScratch ? m(msg("Starting…")) : m(msg("No project"))}
-                    icon="text.bubble"
-                    tone="secondary"
-                    disabled={!scratchReady || openingScratch}
-                    onPress={() => void selectScratch()}
-                  />
-                ) : null}
-              </View>
-            </View>
-          )
+          </View>
         ) : editing ? null : isScratchDraft ? (
           <View layout={{ alignItems: "center", gap: 8 }}>
             <Text {...headingText}>{m(msg("What should we work on?"))}</Text>

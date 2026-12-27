@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   buildHomeProjectScopes,
   type HomeProjectScope,
@@ -10,28 +9,19 @@ import {
   isRepositoryRootProject,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import {
-  isAtomCommandInterrupted,
-  runAtomCommand,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { foldLatinDiacritics } from "@t3tools/shared/path";
 import { msg, part, plural } from "gt-i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
-import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/newChat.ts";
 import { readNewThreadProject } from "../../state/newThreadProject.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
-import { projectEnvironment } from "../../state/projects.ts";
-import { appAtomRegistry } from "../../state/registry.ts";
-import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import { environmentThreadShells } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
@@ -42,8 +32,9 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { alert, dismissKeyboard } from "../../ui/uikit.ts";
+import { dismissKeyboard } from "../../ui/uikit.ts";
 import { useNewChatContext } from "./newChatContext.ts";
+import { useStartScratch } from "./useStartScratch.ts";
 
 /**
  * apps/mobile's getProjectScopeSelectionTarget: the group's open copy on a connected environment,
@@ -128,22 +119,9 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
   const context = useNewChatContext(props.draft);
   const { allProjects, environmentId, targets } = context;
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
-  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
   const [query, setQuery] = useState("");
-  // A scratch folder still being created must not land after another choice or after leaving.
-  const pendingScratchRef = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const cancel = () => {
-      pendingScratchRef.current?.abort();
-      pendingScratchRef.current = null;
-    };
-    const offBlur = navigation.addListener("blur", cancel);
-    return () => {
-      offBlur();
-      cancel();
-    };
-  }, [navigation]);
+  const { startScratch, scratchTarget } = useStartScratch(props.draft, context, "picker");
 
   const scopes = useMemo(
     () =>
@@ -162,10 +140,7 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
   );
   // The scratch folder has its own row above the list.
   const listed = scopes.filter(
-    (scope) =>
-      !scope.projects.every((project) =>
-        isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
-      ),
+    (scope) => !scope.projects.every((project) => project.isScratch === true),
   );
   const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
   const needle = fold(query.trim());
@@ -182,7 +157,9 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
             ),
         );
   const connected = new Set(
-    targets.flatMap((target) => (target.connected ? [target.environmentId] : [])),
+    targets.flatMap((target) =>
+      target.connectionState === "connected" ? [target.environmentId] : [],
+    ),
   );
 
   const addProject = () => {
@@ -191,8 +168,6 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
   };
   const choose = (picked: EnvironmentProject) => {
     const project = readNewThreadProject(picked);
-    pendingScratchRef.current?.abort();
-    pendingScratchRef.current = null;
     dismissKeyboard();
     updateNewChat({
       environmentId: project.environmentId,
@@ -202,45 +177,8 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
     });
     navigation.goBack();
   };
-  const startScratch = async () => {
-    if (
-      environmentId === null ||
-      !context.scratchReady ||
-      !navigation.isFocused() ||
-      pendingScratchRef.current !== null ||
-      appAtomRegistry.get(newChatDraftAtom) !== props.draft
-    ) {
-      return;
-    }
-    const request = new AbortController();
-    pendingScratchRef.current = request;
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      projectEnvironment.openScratch,
-      { environmentId, input: {} },
-      { reportFailure: false, signal: request.signal },
-    );
-    if (request.signal.aborted || pendingScratchRef.current !== request) return;
-    pendingScratchRef.current = null;
-    if (!navigation.isFocused() || appAtomRegistry.get(newChatDraftAtom) !== props.draft) return;
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        alert(
-          mNow(msg("Could not start without a project")),
-          errorDisplayMessage(squashAtomCommandFailure(result), mNow) ??
-            mNow(msg("The folder for threads without a project could not be created.")),
-        );
-      }
-      return;
-    }
-    updateNewChat({
-      environmentId: result.value.environmentId,
-      projectId: result.value.id,
-      workspaceMode: "local",
-      baseBranch: null,
-      repositories: null,
-    });
-    navigation.goBack();
+  const chooseScratch = async () => {
+    if (await startScratch()) navigation.goBack();
   };
 
   return (
@@ -258,14 +196,14 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
             })}
       />
       <ScrollPage gap={12} paddingTop={8} paddingBottom={36} paddingHorizontal={20}>
-        {context.scratchOffered && listed.length > 0 ? (
+        {scratchTarget !== null && listed.length > 0 ? (
           <GroupedSection key="scratch">
             <PickerRow
               leading={<Icon name="text.bubble" size={18} color={theme.iconMuted} />}
               title={m(msg("No project"))}
               subtitle={m(msg("Start a task without a project"))}
-              disabled={!context.scratchReady}
-              onPress={() => void startScratch()}
+              disabled={!scratchTarget.ready}
+              onPress={() => void chooseScratch()}
             />
           </GroupedSection>
         ) : null}
@@ -287,11 +225,11 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
             {connected.size === 0 ? null : (
               <Button label={m(msg("Add new project"))} tone="primary" onPress={addProject} />
             )}
-            {context.scratchReady ? (
+            {scratchTarget?.ready ? (
               <Button
                 label={m(msg("Start without a project"))}
                 tone="secondary"
-                onPress={() => void startScratch()}
+                onPress={() => void chooseScratch()}
               />
             ) : null}
           </View>

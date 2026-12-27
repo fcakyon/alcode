@@ -74,7 +74,10 @@ import {
   useRemoteConnectionStatus,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import {
+  availableScratchWorkspaceRoot,
+  cachedScratchProjects,
+} from "@t3tools/client-runtime/operations/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -146,6 +149,7 @@ type NewTaskFlowContextValue = {
   readonly activeNewTask: { readonly pendingKey: string | null } | null;
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly selectedEnvironmentId: EnvironmentId | null;
+  readonly pickedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
   readonly selectedModelKey: string | null;
   readonly workspaceMode: WorkspaceMode;
@@ -611,9 +615,14 @@ export function NewTaskFlowProvider(
     return createNewTaskDraft(target, group);
   };
 
-  const setProject = (project: EnvironmentProject, group?: ThreadGroup) => {
+  const setProject = (
+    project: EnvironmentProject,
+    group?: ThreadGroup,
+    pickedEnvironmentId?: EnvironmentId,
+  ) => {
     updateFlow({
       draftKey: carryDraftContentTo(project, undefined, group),
+      pickedEnvironmentId: pickedEnvironmentId ?? null,
       environmentId: project.environmentId,
       projectKey: scopedProjectKey(project.environmentId, project.id),
     });
@@ -634,6 +643,7 @@ export function NewTaskFlowProvider(
     updateFlow({
       draftKey,
       environmentId,
+      pickedEnvironmentId: environmentId,
       projectKey: match ? scopedProjectKey(match.environmentId, match.id) : null,
     });
     const base =
@@ -662,6 +672,7 @@ export function NewTaskFlowProvider(
     });
   };
 
+  const cachedScratch = isScratchDraft ? cachedScratchProjects(projects, serverConfigs) : null;
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const prepareTriage = usePrepareTriage();
   const [switchingToEnvironmentId, setSwitchingToEnvironmentId] = useState<EnvironmentId | null>(
@@ -672,6 +683,7 @@ export function NewTaskFlowProvider(
     if (routeDraftAwaitsProject || environmentId === selectedEnvironmentId) {
       latestSwitchRef.current = null;
       setSwitchingToEnvironmentId(null);
+      if (!routeDraftAwaitsProject) updateFlow({ pickedEnvironmentId: environmentId });
       return true;
     }
     if (!isScratchDraft) {
@@ -688,6 +700,19 @@ export function NewTaskFlowProvider(
       draftKey !== null && isTriagePrompt(getComposerDraftSnapshot(draftKey).text)
         ? await prepareTriage(environmentId)
         : null;
+    const cached = cachedScratch?.get(environmentId);
+    if (
+      cached &&
+      triage === null &&
+      !connectedEnvironments.some(
+        (entry) => entry.environmentId === environmentId && entry.connectionState === "connected",
+      )
+    ) {
+      latestSwitchRef.current = null;
+      setSwitchingToEnvironmentId(null);
+      setProject(cached, undefined, environmentId);
+      return true;
+    }
     const result =
       triage?._tag === "Failure" ? triage : await openScratch({ environmentId, input: {} });
     if (latestSwitchRef.current !== request) return false;
@@ -702,7 +727,7 @@ export function NewTaskFlowProvider(
         const nextText = replaceTriagePlaybookLink(text, triage.value.prompt);
         if (nextText !== text) setComposerDraftText(draftKey, nextText);
       }
-      setProject(result.value);
+      setProject(result.value, undefined, environmentId);
       return true;
     }
     if (!isAtomCommandInterrupted(result)) {
@@ -895,10 +920,13 @@ export function NewTaskFlowProvider(
 
   const scratchEnvironments = connectedEnvironments.filter(
     (environment) =>
-      availableScratchWorkspaceRoot(
-        environment.connectionState,
-        serverConfigs.get(environment.environmentId),
-      ) !== null,
+      environment.isEnabled &&
+      (environment.environmentId === selectedEnvironmentId ||
+        cachedScratch?.has(environment.environmentId) ||
+        availableScratchWorkspaceRoot(
+          environment.connectionState,
+          serverConfigs.get(environment.environmentId),
+        ) !== null),
   );
 
   const selectedRepositoryKey = selectedProject?.repositoryIdentity
@@ -984,6 +1012,13 @@ export function NewTaskFlowProvider(
     activeNewTask,
     projectScopes,
     selectedEnvironmentId,
+    pickedEnvironmentId:
+      stampedProject &&
+      (routeDraft.group !== undefined ||
+        routeDraft.text.trim() !== "" ||
+        routeDraft.attachments.length > 0)
+        ? stampedProject.environmentId
+        : flowState.pickedEnvironmentId,
     selectedProjectKey,
     selectedModelKey,
     workspaceMode,

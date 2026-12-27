@@ -17,13 +17,13 @@ import {
   groupIconFallbacks,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { resolveScratchTarget } from "@t3tools/client-runtime/operations/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
@@ -45,11 +45,7 @@ import { useWorkspaceState } from "../../state/workspace";
 
 import { useIncomingShare } from "../sharing/IncomingShareProvider";
 import { useNewTaskFlow } from "./new-task-flow-provider";
-import {
-  filterProjectScopes,
-  getProjectScopeSelectionTarget,
-  resolveNewTaskScratchOption,
-} from "./new-task-project-selection";
+import { filterProjectScopes, getProjectScopeSelectionTarget } from "./new-task-project-selection";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
 type NewTaskRouteParams = {
@@ -175,7 +171,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const m = useMessages();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
-  const { projectScopes, selectedEnvironmentId, setProject } = useNewTaskFlow();
+  const { projectScopes, selectedEnvironmentId, pickedEnvironmentId, setProject } =
+    useNewTaskFlow();
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
@@ -214,10 +211,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const projectEmptyState = deriveProjectEmptyState(catalogState, m);
   const serverConfigs = useServerConfigs();
   const listScopes = pickableProjectGroups(projectScopes).filter(
-    (scope) =>
-      !scope.projects.every((project) =>
-        isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
-      ),
+    (scope) => !scope.projects.every((project) => project.isScratch === true),
   );
   const visibleScopes = filterProjectScopes(listScopes, searchText);
   const resumedDestinationKeyRef = useRef<string | null>(null);
@@ -237,14 +231,26 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const openScratch = useAtomCommand(projectEnvironment.openScratch, {
     reportFailure: false,
   });
-  const scratchOption =
-    reservedDestinationProject === null
-      ? resolveNewTaskScratchOption({
-          environments: connectedEnvironments,
-          serverConfigs,
-          selectedEnvironmentId,
-        })
-      : null;
+  const scratchOption = useMemo(
+    () =>
+      reservedDestinationProject === null
+        ? resolveScratchTarget({
+            projects,
+            environments: connectedEnvironments.filter((environment) => environment.isEnabled),
+            serverConfigs,
+            selectedEnvironmentId,
+            pickedEnvironmentId,
+          })
+        : null,
+    [
+      reservedDestinationProject,
+      projects,
+      connectedEnvironments,
+      serverConfigs,
+      selectedEnvironmentId,
+      pickedEnvironmentId,
+    ],
+  );
   const canStartScratch = scratchOption?.ready === true;
   const pendingScratchRef = useRef<AbortController | null>(null);
   const cancelPendingScratch = useCallback(() => {
@@ -318,21 +324,25 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     const environmentId = scratchOption.environmentId;
     const request = new AbortController();
     pendingScratchRef.current = request;
-    const result = await openScratch({ environmentId, input: {} });
-    if (request.signal.aborted) return;
-    if (result._tag === "Failure") {
-      pendingScratchRef.current = null;
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        Dialog.alert(
-          gt`Could not start without a project`,
-          errorDisplayMessage(error, m) ??
-            gt`The folder for threads without a project could not be created.`,
-        );
+    let project = scratchOption.cachedProject;
+    if (!project) {
+      const result = await openScratch({ environmentId, input: {} }, { signal: request.signal });
+      if (request.signal.aborted) return;
+      if (result._tag === "Failure") {
+        pendingScratchRef.current = null;
+        if (!isAtomCommandInterrupted(result)) {
+          const error = squashAtomCommandFailure(result);
+          Dialog.alert(
+            gt`Could not start without a project`,
+            errorDisplayMessage(error, m) ??
+              gt`The folder for threads without a project could not be created.`,
+          );
+        }
+        return;
       }
-      return;
+      project = result.value;
     }
-    await selectProject(result.value, request.signal);
+    await selectProject(project, request.signal);
     if (pendingScratchRef.current === request) pendingScratchRef.current = null;
   }
 
@@ -470,59 +480,28 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               <Text className="text-center text-sm leading-normal text-foreground-muted">
                 {projectEmptyState.detail}
               </Text>
-              {Platform.OS === "android" ? (
-                <>
-                  <View>
-                    <Button
-                      label={
-                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add environment`
-                      }
-                      tone="primary"
-                      onPress={() =>
-                        catalogState.hasReadyEnvironment
-                          ? navigation.dispatch(StackActions.push("AddProject"))
-                          : navigation.navigate("ConnectionsNew")
-                      }
-                    />
-                  </View>
-                  {canStartScratch ? (
-                    <View>
-                      <Button
-                        label={gt`Start without a project`}
-                        tone="secondary"
-                        onPress={() => void startScratch()}
-                      />
-                    </View>
-                  ) : null}
-                </>
-              ) : !catalogState.hasReadyEnvironment ? (
-                <View className="mt-1">
+              <View className={Platform.OS === "android" ? undefined : "mt-1"}>
+                <Button
+                  label={
+                    catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add environment`
+                  }
+                  tone="primary"
+                  onPress={() =>
+                    catalogState.hasReadyEnvironment
+                      ? navigation.dispatch(StackActions.push("AddProject"))
+                      : navigation.navigate("ConnectionsNew")
+                  }
+                />
+              </View>
+              {canStartScratch ? (
+                <View>
                   <Button
-                    label={gt`Add environment`}
-                    tone="primary"
-                    onPress={() => navigation.navigate("ConnectionsNew")}
+                    label={gt`Start without a project`}
+                    tone="secondary"
+                    onPress={() => void startScratch()}
                   />
                 </View>
-              ) : (
-                <>
-                  <View className="mt-1">
-                    <Button
-                      label={gt`Add new project`}
-                      tone="primary"
-                      onPress={() => navigation.dispatch(StackActions.push("AddProject"))}
-                    />
-                  </View>
-                  {canStartScratch ? (
-                    <View>
-                      <Button
-                        label={gt`Start without a project`}
-                        tone="secondary"
-                        onPress={() => void startScratch()}
-                      />
-                    </View>
-                  ) : null}
-                </>
-              )}
+              ) : null}
             </View>
           ) : visibleScopes.length === 0 ? (
             <View className="items-center gap-2 px-6 py-8">

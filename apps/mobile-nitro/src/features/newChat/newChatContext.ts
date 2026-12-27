@@ -37,7 +37,7 @@ export const newChatTargetsAtom = Atom.make((get) =>
           {
             environmentId: environment.environmentId,
             label: environment.environmentLabel,
-            connected: environment.connectionState === "connected",
+            connectionState: environment.connectionState,
             pinned: environment.isPinned,
           },
         ]
@@ -99,7 +99,7 @@ export function useNewChatContext(draft: NewChatDraft) {
   });
   const target =
     (draft.environmentId !== null ? targetById.get(draft.environmentId) : undefined) ??
-    defaultTargets.find((entry) => entry.connected) ??
+    defaultTargets.find((entry) => entry.connectionState === "connected") ??
     defaultTargets[0] ??
     null;
   const environmentId = target?.environmentId ?? null;
@@ -146,8 +146,6 @@ export function useNewChatContext(draft: NewChatDraft) {
             (ref) => ref.environmentId === project.environmentId && ref.projectId === project.id,
           ),
         )?.title ?? project.title);
-  const scratchOffered = (config?.scratchWorkspaceRoot ?? null) !== null;
-  const scratchReady = scratchOffered && target?.connected === true;
 
   const branchesResult = useAtomValue(
     environmentId !== null && project !== null && !isScratchDraft && project.workspaceRoot !== ""
@@ -186,8 +184,7 @@ export function useNewChatContext(draft: NewChatDraft) {
     environmentId,
     config,
     projects,
-    scratchOffered,
-    scratchReady,
+    hasSavedProject,
     isScratchDraft,
     fallbackProject,
     project,
