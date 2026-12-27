@@ -44,7 +44,7 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
      ```bash
      read -r latest_target latest_published < <(
        gh api 'repos/fcakyon/alcode/releases?per_page=50' \
-         --jq '[.[] | select(.tag_name | test("^v.+-nightly\\.[0-9]{8}\\.[0-9]+$"))] as $r | "\($r[0].target_commitish // "-") \([$r[] | select(.draft == false)][0].tag_name // "-")"'
+         --jq '[.[] | select((.tag_name // "") | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-nightly\\.[0-9]{8}\\.[0-9]+$"))] | sort_by(.tag_name | capture("^v(?<M>[0-9]+)\\.(?<m>[0-9]+)\\.(?<p>[0-9]+)-nightly\\.(?<d>[0-9]{8})\\.(?<n>[0-9]+)$") | [.M, .m, .p, .d, .n] | map(tonumber)) | reverse as $r | "\($r[0].target_commitish // "-") \([$r[] | select(.draft == false)][0].tag_name // "-")"'
      )
      ```
    - Skip OpenShip if `origin/nightly` matches `$latest_target`. Otherwise look up the workflow ID for `.openship/workflows/fork-nightly.yml` on `fcakyon/alcode` via `get_actions_workflows` and its latest run via `get_actions_runs` (`query: {workflowId, limit: 1}`).
