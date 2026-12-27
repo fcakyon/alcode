@@ -48,6 +48,7 @@ final class KeyboardInsetHostView: UIView {
   private weak var observedComposer: UIView?
   private var composerBoundsObservation: NSKeyValueObservation?
   private var composerPositionObservation: NSKeyValueObservation?
+  private var composerShrank = false
   /// apps/mobile's scroll-to-end control: a glass chevron above the composer, shown once a chat
   /// list is scrolled away from its newest row. Native, so scrolling never round-trips through JS.
   private let scrollToEnd = KeyboardInsetHostView.makeScrollToEndButton()
@@ -177,6 +178,19 @@ final class KeyboardInsetHostView: UIView {
     if composerChanged {
       disableNestedScrollInsets(in: composer)
     }
+    if composerShrank {
+      composerShrank = false
+      if let field = composer?.t3FirstResponder {
+        var parent = field.superview
+        while let view = parent, view !== composer {
+          if let scroll = view as? UIScrollView {
+            scroll.scrollRectToVisible(field.convert(field.bounds, to: scroll), animated: false)
+            break
+          }
+          parent = view.superview
+        }
+      }
+    }
     let side = KeyboardInsetHostView.scrollToEndSize
     let composerTop = composer?.frame.minY ?? bounds.maxY - safeAreaInsets.bottom
     let safeLeft = safeAreaInsets.left
@@ -222,8 +236,10 @@ final class KeyboardInsetHostView: UIView {
     guard composer !== observedComposer else { return }
     observedComposer = composer
     composerBoundsObservation = composer?.layer.observe(\.bounds, options: [.old, .new]) { [weak self] _, change in
-      guard change.oldValue?.height != change.newValue?.height else { return }
-      self?.setNeedsLayout()
+      guard let self, let old = change.oldValue?.height, let new = change.newValue?.height, old != new
+      else { return }
+      composerShrank = composerShrank || new < old
+      setNeedsLayout()
     }
     composerPositionObservation = composer?.layer.observe(\.position, options: [.old, .new]) { [weak self] _, change in
       guard change.oldValue?.y != change.newValue?.y else { return }

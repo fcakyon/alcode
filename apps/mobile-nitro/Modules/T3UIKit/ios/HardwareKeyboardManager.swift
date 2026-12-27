@@ -108,8 +108,8 @@ public final class T3HardwareKeyboardManager {
   }
 }
 
-private extension UIView {
-  var t3FirstResponder: UIResponder? {
+extension UIView {
+  var t3FirstResponder: UIView? {
     if isFirstResponder { return self }
     for subview in subviews {
       if let responder = subview.t3FirstResponder { return responder }
