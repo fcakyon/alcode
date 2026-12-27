@@ -25,6 +25,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { maskBroadcastText } from "~/hooks/useBroadcastMode";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { act, fakeTimers, render } from "../../test/render";
 
@@ -1374,4 +1375,29 @@ it("focuses the composer while a voice typing edit is still unread", async () =>
   });
 
   await vi.waitFor(() => expect(editor.state.doc.textContent).toBe("hello"));
+});
+
+it("masks a pasted address in Broadcast mode without redrawing it forever", async () => {
+  await using screen = await mountEditor("");
+  const { editor } = screen;
+  const stop = maskBroadcastText(document);
+  let mutations = 0;
+  // Stops a runaway mask, so a regression fails here instead of freezing the page.
+  const watch = new MutationObserver((changes) => {
+    mutations += changes.length;
+    if (mutations > 100) stop?.();
+  });
+  watch.observe(editor.view.dom, { subtree: true, childList: true, attributes: true });
+  using _mask = { [Symbol.dispose]: () => stop?.() };
+  await act(async () => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "Contact demo@example.org");
+    editor.view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData, cancelable: true }));
+  });
+  expect(mutations).toBeLessThan(20);
+  expect(editor.state.doc.textContent).toBe("Contact demo@example.org");
+  const masked = Array.from(CSS.highlights.get("broadcast") ?? [], (range) =>
+    range.startContainer.textContent?.slice(range.startOffset, range.endOffset),
+  );
+  expect(masked).toEqual(["demo@example.org"]);
 });
