@@ -10509,7 +10509,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             if ((yield* Ref.get(activeTurn)) !== null) return;
             if ((yield* Ref.get(activeSessionId)) !== null) return;
             if (threadId !== runtimeThreadId) return;
-            if (yield* sessionHasPendingBackgroundWork) return;
+            if (yield* pendingBackgroundWork({ forNewSession: true })) return;
             const { mcpSignature, terminalEnvSignature, terminalEnv } =
               yield* readPrewarmSignatures(threadId);
             itemIdentityVersion = 2;
@@ -13384,9 +13384,17 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               if (
                 context === null ||
                 context.finalized ||
-                context.interrupted ||
                 context.providerTurnId !== turnInput.providerTurnId
               ) {
+                // Nothing was sent, so the message can run as its own turn. The server can still be
+                // recording this turn's end, and any other error would drop the message.
+                return yield* new ProviderAdapter.ProviderAdapterSteerDeclinedError({
+                  driver,
+                  providerThreadId: turnInput.providerThread.id,
+                  providerTurnId: turnInput.providerTurnId,
+                });
+              }
+              if (context.interrupted) {
                 return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                   driver,
                   detail: `Provider turn ${turnInput.providerTurnId} is not active and cannot be steered.`,
@@ -13732,12 +13740,18 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }),
         );
 
-        const sessionHasPendingBackgroundWork = Effect.gen(function* () {
+        const pendingBackgroundWork = Effect.fnUntraced(function* (options?: {
+          readonly forNewSession?: boolean;
+        }) {
           const active = yield* Ref.get(activeTurn);
           const activeForegroundTurn = active !== null && !active.finalized;
+          const rootSessionId = yield* Ref.get(activeSessionId);
           // An active non-finalized turn's own prompt is foreground work, not background work;
           // prompts that outlive their turn (or belong to another turn) still hold the session.
           for (const owner of pendingWirePrompts.values()) {
+            // A rewind dropped that prompt's session, so a new session replaces nothing of it.
+            // The prompt still holds the process, which its command runs in.
+            if (options?.forNewSession === true && owner.nativeThreadId !== rootSessionId) continue;
             if (owner !== active || owner.finalized) return true;
           }
           if (reportedBackgroundTasks.size > 0) return true;
@@ -13751,7 +13765,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             return true;
           }
           if (!postSettleContinuationEnabled && !followsAgentWorkState) return false;
-          const rootSessionId = yield* Ref.get(activeSessionId);
           // Stop and idle release both read this; a settled goal still waits on this process.
           if (
             !activeForegroundTurn &&
@@ -13787,6 +13800,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
           return false;
         });
+        const sessionHasPendingBackgroundWork = pendingBackgroundWork();
         pendingBackgroundWorkEffect = sessionHasPendingBackgroundWork;
         const sessionRuntime: ProviderAdapter.ProviderAdapterSessionRuntime = {
           instanceId: options.instanceId,
@@ -13831,7 +13845,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 Effect.gen(function* () {
                   yield* withIncomingRuntimePolicy(
                     threadInput.runtimePolicy,
-                    ({ policyRestart, pendingBackgroundWork }) =>
+                    ({ policyRestart, pendingBackgroundWork: policyPendingBackgroundWork }) =>
                       Effect.gen(function* () {
                         const prewarmedId = yield* claimPrewarmedSession(threadInput.threadId);
                         if (
@@ -13841,17 +13855,18 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                             policyRestart)
                         ) {
                           const currentTurn = yield* Ref.get(activeTurn);
+                          const replacesProcess =
+                            policyRestart ||
+                            (yield* Ref.get(runtimeRestartRequired)) ||
+                            threadInput.threadId !== runtimeThreadId;
                           const pendingWork =
-                            threadInput.runtimePolicy !== undefined &&
-                            flavor.requiresRuntimeRestartForPolicy?.(
-                              launchedRuntimePolicy,
-                              threadInput.runtimePolicy,
-                            ) === true
-                              ? pendingBackgroundWork
-                              : yield* (
-                                  sessionRuntime.hasPendingBackgroundWork ?? Effect.succeed(false)
-                                );
-                          if (currentTurn !== null || pendingWork) {
+                            currentTurn !== null ||
+                            (replacesProcess
+                              ? policyRestart
+                                ? policyPendingBackgroundWork
+                                : yield* sessionHasPendingBackgroundWork
+                              : yield* pendingBackgroundWork({ forNewSession: true }));
+                          if (pendingWork) {
                             return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                               driver,
                               detail:
@@ -14058,9 +14073,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 context.finalized ||
                 context.providerTurnId !== turnInput.providerTurnId
               ) {
-                return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                return yield* new ProviderAdapter.ProviderAdapterSteerDeclinedError({
                   driver,
-                  detail: `Provider turn ${turnInput.providerTurnId} is not active and cannot be steered.`,
+                  providerThreadId: turnInput.providerThread.id,
+                  providerTurnId: turnInput.providerTurnId,
                 });
               }
               // An agent that drops an early cancel drops an early steer too.
