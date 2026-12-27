@@ -18,7 +18,14 @@ import { textDirection, withTextDirectionMark } from "@t3tools/shared/textDirect
 import { msg, plural, part as gtPart } from "gt-i18n";
 import { isLiquidGlassSupported } from "nitro-ui-glass";
 import { useState } from "react";
-import { ScrollView, ScrollViewContent, Text, TextInput, View } from "nitro-ui-renderer";
+import {
+  ScrollView,
+  ScrollViewContent,
+  Text,
+  TextInput,
+  useKeyboardInset,
+  View,
+} from "nitro-ui-renderer";
 
 import { useFormattingLocale, useMessages } from "../../i18n/messages.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
@@ -587,15 +594,19 @@ const COMPOSER_RESERVE = 96;
 const MIN_CARD_HEIGHT = 200;
 
 /**
- * A Card that stops below the navigation bar instead of growing under it. Reads the top inset
- * here so the nav bar's per-frame minimize animation re-renders only this wrapper.
+ * A Card that stops below the navigation bar instead of growing under it. Reads the insets
+ * here so each animation frame re-renders only this wrapper.
  */
 function ScreenBoundCard(props: { readonly children: React.ReactNode }) {
   const theme = useTheme();
   const { height } = useScreenSize();
   const insets = useSafeArea("top");
   const bottomInset = useBottomInset();
-  const maxHeight = Math.max(MIN_CARD_HEIGHT, height - insets.top - bottomInset - COMPOSER_RESERVE);
+  const keyboardInset = useKeyboardInset();
+  const maxHeight = Math.max(
+    MIN_CARD_HEIGHT,
+    height - insets.top - bottomInset - keyboardInset - COMPOSER_RESERVE,
+  );
   return (
     <View
       layout={{ gap: 10, padding: 16, borderWidth: 1, maxHeight }}
