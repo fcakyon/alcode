@@ -3164,7 +3164,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             Effect.onError(() =>
               Effect.gen(function* () {
                 latestRuntimePolicy = previousRuntimePolicy;
-                yield* Ref.set(runtimeRestartRequired, previousRestartRequired);
+                // A failed relaunch may already have closed the old process, so the restart stays due.
+                if (runtimeScope === scopeBefore) {
+                  yield* Ref.set(runtimeRestartRequired, previousRestartRequired);
+                }
               }),
             ),
           );
