@@ -307,7 +307,7 @@ export function buildSubscriptionUsageSnapshot(
 ): SubscriptionUsageSnapshot {
   const accounts = collectLimitAccounts(presentations);
   if (platform === "ios")
-    return { ...iosUsageSnapshot(accounts), url, text: subscriptionUsageText(resolve, 0) };
+    return { ...iosUsageSnapshot(accounts, resolve), url, text: subscriptionUsageText(resolve, 0) };
   const configuredDrivers = new Set(
     [...presentations.values()].flatMap((presentation) =>
       (presentation.serverConfig?.providers ?? [])

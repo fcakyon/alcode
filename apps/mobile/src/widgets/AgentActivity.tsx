@@ -84,7 +84,7 @@ export interface AgentActivityWorstPace {
   readonly margin?: number | null;
   readonly expiresAt: number;
   readonly over: boolean;
-  readonly reset: string;
+  readonly resetSpoken: string;
 }
 
 export interface AgentActivityProps {
@@ -320,7 +320,9 @@ function AgentActivity(
         modifiers={[
           accessibilityElement("ignore"),
           accessibilityLabel(
-            [worstPace.label, worstPace.period, margin, worstPace.reset].filter(Boolean).join(", "),
+            [worstPace.label, worstPace.period, margin, worstPace.resetSpoken]
+              .filter(Boolean)
+              .join(", "),
           ),
         ]}
       >

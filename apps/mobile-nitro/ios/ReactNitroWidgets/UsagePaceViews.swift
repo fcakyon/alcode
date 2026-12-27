@@ -54,7 +54,8 @@ struct ProviderLogo: View {
   }
 }
 
-/// The signed margin against an even pace. VoiceOver also hears the period and what remains.
+/// The signed margin against an even pace. VoiceOver also hears the period, what remains and the
+/// time until the reset.
 struct UsagePaceValue: View {
   let window: UsagePaceWindow?
   let period: UsagePacePeriod
@@ -75,9 +76,30 @@ struct UsagePaceValue: View {
     guard let window else {
       return "\(period.label(text)), \(text?.notApplicable ?? "N/A")"
     }
-    return [period.label(text), window.signedMargin, window.percentLeft(text)]
+    return [period.label(text), window.signedMargin, window.percentLeft(text), window.resetSpoken?.nilIfEmpty]
       .compactMap { $0 }
       .joined(separator: ", ")
+  }
+}
+
+/// The time until the limit resets. `UsagePaceValue` speaks it together with its period.
+struct UsagePaceReset: View {
+  let window: UsagePaceWindow?
+  let colors: UsagePaceColors
+  var font: Font = .caption2
+
+  var body: some View {
+    if let reset = window?.reset.nilIfEmpty {
+      HStack(spacing: 2) {
+        Image(systemName: "arrow.clockwise").imageScale(.small)
+        Text(reset).monospacedDigit()
+      }
+      .font(font)
+      .foregroundStyle(colors.secondary)
+      .lineLimit(1)
+      .minimumScaleFactor(0.8)
+      .accessibilityHidden(true)
+    }
   }
 }
 

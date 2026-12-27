@@ -1,3 +1,5 @@
+import { formatDuration, formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
+import type { M } from "gt-i18n";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
   accountInitials,
@@ -106,7 +108,7 @@ export function widgetResetLabel(at: number, from: number): string {
 
 export const WIDGET_MAX_AGE = 15 * 60_000;
 
-export function widgetUsagePaces(accounts: readonly LimitAccount[]) {
+export function widgetUsagePaces(accounts: readonly LimitAccount[], resolve: M) {
   const rows = accountRows(
     accounts.filter((account) => Number.isFinite(Date.parse(account.limits.checkedAt))),
     (account, window) => {
@@ -117,7 +119,8 @@ export function widgetUsagePaces(accounts: readonly LimitAccount[]) {
         ...pace,
         checkedAt,
         ...(margin === null || target === null ? {} : { margin, target }),
-        reset: Number.isFinite(reset) ? widgetResetLabel(reset, checkedAt) : "",
+        reset: Number.isFinite(reset) ? formatDuration(reset - checkedAt, resolve) : "",
+        resetSpoken: formatResetsIn(window, checkedAt, resolve) ?? "",
         expiresAt: Math.min(checkedAt + WIDGET_MAX_AGE, Number.isFinite(reset) ? reset : Infinity),
       };
     },
@@ -139,8 +142,8 @@ export function widgetUsagePaces(accounts: readonly LimitAccount[]) {
     );
 }
 
-export function iosUsageSnapshot(accounts: readonly LimitAccount[]) {
-  const paces = widgetUsagePaces(accounts);
+export function iosUsageSnapshot(accounts: readonly LimitAccount[], resolve: M) {
+  const paces = widgetUsagePaces(accounts, resolve);
   return {
     paces,
     checkedAt: paces.length ? Math.min(...paces.map((row) => row.checkedAt)) : 0,

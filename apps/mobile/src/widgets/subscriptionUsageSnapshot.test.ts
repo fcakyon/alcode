@@ -93,6 +93,8 @@ describe("subscription widget snapshots", () => {
     const timeline = subscriptionUsageTimeline(snapshot, now);
     expect(timeline[0]?.props.paces?.[0]?.session).toMatchObject({
       target: 50,
+      reset: "10m",
+      resetSpoken: "resets in 10m",
       remaining: 20,
       over: true,
     });

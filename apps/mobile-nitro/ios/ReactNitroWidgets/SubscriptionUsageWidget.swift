@@ -96,18 +96,21 @@ extension SubscriptionUsagePayload {
   fileprivate static var sample: SubscriptionUsagePayload {
     let now = Date()
     let expiresAt = now.addingTimeInterval(3600).timeIntervalSince1970 * 1000
-    func window(_ remaining: Double, _ target: Double, over: Bool = false) -> UsagePaceWindow {
+    func window(_ remaining: Double, _ target: Double, _ reset: String, over: Bool = false)
+      -> UsagePaceWindow
+    {
       UsagePaceWindow(
-        remaining: remaining, target: target, margin: remaining - target, over: over, reset: "")
+        remaining: remaining, target: target, margin: remaining - target, over: over, reset: reset)
     }
     return SubscriptionUsagePayload(
       checkedAt: now.timeIntervalSince1970 * 1000,
       paces: [
         UsagePace(
-          driver: "claudeAgent", label: "Claude", session: window(80, 78),
-          weekly: window(72, 80, over: true), expiresAt: expiresAt),
+          driver: "claudeAgent", label: "Claude", session: window(80, 78, "3h 54m"),
+          weekly: window(72, 80, "5d 14h", over: true), expiresAt: expiresAt),
         UsagePace(
-          driver: "codex", label: "Codex", session: window(68, 56), weekly: window(48, 51),
+          driver: "codex", label: "Codex", session: window(68, 56, "2h 48m"),
+          weekly: window(48, 51, "3d 13h", over: true),
           expiresAt: expiresAt),
       ]
     )
@@ -260,16 +263,22 @@ private struct SubscriptionUsageAccessory: View {
       }
       .font(.caption)
       UsagePaceMeter(window: reading.window, colors: colors)
-      Text(
-        (text?.windowPercentLeft ?? "{window} · {remaining}% left")
-          .replacingOccurrences(of: "{window}", with: reading.period.label(text))
-          .replacingOccurrences(
-            of: "{remaining}", with: "\(Int(reading.window.remaining.rounded()))")
-      )
-      .font(.caption2)
-      .foregroundStyle(colors.secondary)
-      .lineLimit(1)
-      .accessibilityHidden(true)
+      HStack(spacing: 4) {
+        Text(
+          (text?.windowPercentLeft ?? "{window} · {remaining}% left")
+            .replacingOccurrences(of: "{window}", with: reading.period.label(text))
+            .replacingOccurrences(
+              of: "{remaining}", with: "\(Int(reading.window.remaining.rounded()))")
+        )
+        .font(.caption2)
+        .foregroundStyle(colors.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityHidden(true)
+        Spacer(minLength: 0)
+        UsagePaceReset(window: reading.window, colors: colors)
+          .layoutPriority(1)
+      }
     }
     .accessibilityElement(children: .combine)
   }
@@ -281,6 +290,9 @@ private struct SubscriptionUsageAccount: View {
   let asOf: String?
   let text: SubscriptionUsageText?
   let colors: UsagePaceColors
+
+  /// Fixed, so both meters end at the same point.
+  @ScaledMetric(relativeTo: .caption2) private var resetWidth: CGFloat = 54
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -307,7 +319,13 @@ private struct SubscriptionUsageAccount: View {
               .layoutPriority(1)
           }
           if let window = pace.window(period) {
-            UsagePaceMeter(window: window, colors: colors)
+            HStack(spacing: 6) {
+              UsagePaceMeter(window: window, colors: colors)
+              if pace.session?.reset.nilIfEmpty != nil || pace.weekly?.reset.nilIfEmpty != nil {
+                UsagePaceReset(window: window, colors: colors)
+                  .frame(width: resetWidth, alignment: .trailing)
+              }
+            }
           }
         }
         Spacer(minLength: 4)
@@ -332,16 +350,17 @@ private struct SubscriptionUsageTable: View {
   let colors: UsagePaceColors
 
   @ScaledMetric(relativeTo: .footnote) private var valueHeight: CGFloat = 27
-  @ScaledMetric(relativeTo: .caption2) private var resetHeight: CGFloat = 13
+  @ScaledMetric(relativeTo: .caption2) private var resetHeight: CGFloat = 14
+  @ScaledMetric(relativeTo: .caption2) private var inlineResetSize: CGFloat = 10
 
   private static let columnSpacing: CGFloat = 28
 
-  private var showsReset: Bool { family != .systemMedium }
-  /// A reset with its weekday and time needs a wider column than a margin alone.
-  private var periodWidth: CGFloat { showsReset ? 82 : 68 }
-  private var cellSpacing: CGFloat { showsReset ? 10 : 14 }
-  private var rowHeight: CGFloat { valueHeight + (showsReset ? resetHeight : 0) }
-  private var rowSpacing: CGFloat { showsReset ? 5 : 2 }
+  /// Three medium rows leave no height for a reset line, so there it sits beside the margin.
+  private var inlineReset: Bool { family == .systemMedium }
+  private var periodWidth: CGFloat { inlineReset ? 88 : 68 }
+  private var cellSpacing: CGFloat { inlineReset ? 8 : 14 }
+  private var rowHeight: CGFloat { valueHeight + (inlineReset ? 0 : resetHeight) }
+  private var rowSpacing: CGFloat { inlineReset ? 2 : 5 }
   private var limit: Int {
     switch family {
     case .systemMedium: 3
@@ -421,19 +440,19 @@ private struct SubscriptionUsageTable: View {
 
   private func cell(_ window: UsagePaceWindow?, period: UsagePacePeriod) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-      UsagePaceValue(window: window, period: period, text: text, colors: colors)
-        .font(.footnote)
+      HStack(alignment: .firstTextBaseline, spacing: 0) {
+        UsagePaceValue(window: window, period: period, text: text, colors: colors)
+          .font(.footnote)
+          .layoutPriority(1)
+        if inlineReset {
+          Spacer(minLength: 3)
+          UsagePaceReset(window: window, colors: colors, font: .system(size: inlineResetSize))
+        }
+      }
       if let window {
         UsagePaceMeter(window: window, colors: colors)
-        if showsReset && !window.reset.isEmpty {
-          HStack(spacing: 3) {
-            Image(systemName: "arrow.clockwise").accessibilityHidden(true)
-            Text(window.reset)
-          }
-          .font(.caption2)
-          .foregroundStyle(colors.secondary)
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
+        if !inlineReset {
+          UsagePaceReset(window: window, colors: colors)
         }
       }
     }

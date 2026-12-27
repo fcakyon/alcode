@@ -120,7 +120,7 @@ function SubscriptionUsage(
           .replace("{provider}", () => account.label)
           .replace("{window}", () => text[kind])
           .replace("{remaining}", String(pace.remaining))
-          .replace("{reset}", () => pace.reset)
+          .replace("{reset}", () => pace.resetSpoken)
           .replace("{detail}", () => marginLabel(pace)),
       )
       .join(" ");
@@ -130,7 +130,7 @@ function SubscriptionUsage(
   const renderBar = (pace: Pace) => {
     const fill = pace.remaining / 100;
     const ink = monochrome || !light ? "#ffffff" : "#000000";
-    const tickWidth = single ? 0.016 : 0.028;
+    const tickWidth = 0.028;
     const tick =
       pace.target == null
         ? null
@@ -227,6 +227,17 @@ function SubscriptionUsage(
     </Text>
   );
   const caption = [font({ size: 11 }), foregroundStyle(secondary), lineLimit(1)];
+  const renderReset = (pace: Pace, size = 11) =>
+    pace.reset ? (
+      <HStack spacing={2} modifiers={[foregroundStyle(secondary)]}>
+        <Image systemName="arrow.clockwise" modifiers={[font({ size: 9 })]} />
+        <Text
+          modifiers={[font({ size }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.8)]}
+        >
+          {pace.reset}
+        </Text>
+      </HStack>
+    ) : null;
 
   const renderSingle = (account: Account) => (
     <VStack
@@ -245,13 +256,22 @@ function SubscriptionUsage(
             <Spacer minLength={4} />
             {renderMargin(pace, 15)}
           </HStack>
-          {renderBar(pace)}
+          <HStack spacing={6}>
+            {renderBar(pace)}
+            {account.cells.some((cell) => cell.pace.reset) ? (
+              <HStack modifiers={[frame({ width: 54, alignment: "trailing" })]}>
+                {renderReset(pace)}
+              </HStack>
+            ) : null}
+          </HStack>
         </VStack>
       ))}
     </VStack>
   );
 
-  const columnWidth = extraLarge ? 84 : 56;
+  // Three medium rows leave no height for a reset line, so there it sits beside the margin.
+  const inlineReset = family === "systemMedium";
+  const columnWidth = inlineReset ? 88 : 68;
   const checkedAt = Math.min(...fresh.map((row) => row.checkedAt));
   const asOf = fresh.length
     ? text.asOf.replace("{time}", () =>
@@ -267,10 +287,10 @@ function SubscriptionUsage(
     <VStack
       key={heading || "continued"}
       alignment="leading"
-      spacing={family === "systemMedium" ? 5 : 10}
+      spacing={5}
       modifiers={[frame({ maxWidth: Infinity, alignment: "leading" })]}
     >
-      <HStack spacing={10}>
+      <HStack spacing={8}>
         <Text
           modifiers={[
             ...caption,
@@ -297,7 +317,7 @@ function SubscriptionUsage(
       {rows.map((account) => (
         <HStack
           key={account.label}
-          spacing={10}
+          spacing={8}
           modifiers={[accessibilityElement("ignore"), accessibilityLabel(accountLabel(account))]}
         >
           {renderAccountName(account)}
@@ -310,16 +330,17 @@ function SubscriptionUsage(
                 spacing={1}
                 modifiers={[frame({ width: columnWidth, alignment: "leading" })]}
               >
-                {pace ? renderMargin(pace, 13) : <Text modifiers={caption}>{"\u2013"}</Text>}
-                {pace ? renderBar(pace) : null}
-                {pace?.reset && extraLarge && !simplified ? (
-                  <HStack spacing={3} modifiers={[font({ size: 9 }), foregroundStyle(secondary)]}>
-                    <Image systemName="arrow.clockwise" />
-                    <Text modifiers={[font({ size: 10 }), lineLimit(1), minimumScaleFactor(0.8)]}>
-                      {pace.reset}
-                    </Text>
+                {pace ? (
+                  <HStack spacing={0}>
+                    {renderMargin(pace, 13)}
+                    <Spacer minLength={3} />
+                    {inlineReset ? renderReset(pace, 10) : null}
                   </HStack>
-                ) : null}
+                ) : (
+                  <Text modifiers={caption}>{"\u2013"}</Text>
+                )}
+                {pace ? renderBar(pace) : null}
+                {pace && !inlineReset ? renderReset(pace) : null}
               </VStack>
             );
           })}

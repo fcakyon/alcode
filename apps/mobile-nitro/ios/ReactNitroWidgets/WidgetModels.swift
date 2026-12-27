@@ -195,8 +195,9 @@ struct UsagePaceWindow: Codable, Hashable, Sendable {
   /// `remaining` minus `target`: negative is behind.
   var margin: Double?
   var over: Bool
-  /// When the limit resets, already formatted, or empty.
+  /// Time until the limit resets, already formatted, or empty.
   var reset: String
+  var resetSpoken: String?
 
   var signedMargin: String? {
     margin.map {

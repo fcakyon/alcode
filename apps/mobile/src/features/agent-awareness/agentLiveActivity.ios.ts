@@ -24,7 +24,7 @@ export function startAgentLiveActivity(
     appAtomRegistry.get(environmentPresentations.presentationsWithProvidersAtom),
   );
   const now = Date.now();
-  const row = widgetUsagePaces(accounts).find(
+  const row = widgetUsagePaces(accounts, resolve).find(
     (row) => row.expiresAt > now && (row.session?.over || row.weekly?.over),
   );
   if (!row) return AgentActivity.start(props, undefined, staleDate);
