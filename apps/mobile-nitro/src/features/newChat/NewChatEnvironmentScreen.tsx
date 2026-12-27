@@ -31,6 +31,7 @@ import {
   environmentStatusText,
   phaseColor,
 } from "../settings/environmentStatus.ts";
+import { useStartScratch } from "./useStartScratch.ts";
 import { useNewChatContext } from "./newChatContext.ts";
 
 function EnvironmentRow(props: {
@@ -38,6 +39,7 @@ function EnvironmentRow(props: {
   readonly title: string;
   readonly pinned: boolean;
   readonly selected: boolean;
+  readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
   const theme = useTheme();
@@ -60,6 +62,7 @@ function EnvironmentRow(props: {
     <View>
       <View layout={{ flexDirection: "row", alignItems: "center" }}>
         <Pressable
+          disabled={props.disabled}
           onPress={props.onPress}
           layout={{
             flex: 1,
@@ -158,10 +161,14 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation();
-  const { targets, allProjects, environmentId, project, workspaceMode } = useNewChatContext(
-    props.draft,
-  );
-  const select = (chosen: EnvironmentId) => {
+  const context = useNewChatContext(props.draft);
+  const { targets, allProjects, environmentId, project, workspaceMode } = context;
+  const { startScratch, openingScratch } = useStartScratch(props.draft, context, "picker");
+  const select = async (chosen: EnvironmentId) => {
+    if (chosen !== environmentId && context.isScratchDraft) {
+      if (await startScratch(chosen)) navigation.goBack();
+      return;
+    }
     if (chosen !== environmentId) {
       // The same project on the other machine, matched by title as apps/mobile falls back to.
       const match = allProjects.find(
@@ -174,6 +181,7 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
           : null;
       updateNewChat({
         environmentId: chosen,
+        pickedEnvironmentId: chosen,
         projectId: match?.id ?? null,
         baseBranch: base,
         repositories: null,
@@ -194,6 +202,8 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
             updateNewChat({ baseBranch: null });
         });
       }
+    } else if (props.draft.pickedEnvironmentId !== chosen) {
+      updateNewChat({ environmentId: chosen, pickedEnvironmentId: chosen });
     }
     navigation.goBack();
   };
@@ -207,7 +217,8 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
         title={target.label}
         pinned={target.pinned}
         selected={target.environmentId === environmentId}
-        onPress={() => select(target.environmentId)}
+        disabled={openingScratch}
+        onPress={() => void select(target.environmentId)}
       />
     ));
   return (

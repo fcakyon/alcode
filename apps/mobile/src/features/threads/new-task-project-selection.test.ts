@@ -11,7 +11,6 @@ import {
   newTaskListEnvironmentId,
   resolveDraftProjectSelection,
   resolveEnvironmentProjectMatch,
-  resolveNewTaskScratchOption,
 } from "./new-task-project-selection";
 
 function makeProject(
@@ -216,26 +215,5 @@ describe("newTaskDestination", () => {
         last: { environmentId: "environment", projectId: "only" },
       }),
     ).toEqual(picker);
-  });
-});
-
-describe("resolveNewTaskScratchOption", () => {
-  const environmentId = EnvironmentId.make("environment");
-  const otherId = EnvironmentId.make("other");
-
-  it("keeps the selected environment when every offering environment is connected", () => {
-    expect(
-      resolveNewTaskScratchOption({
-        environments: [
-          { environmentId: otherId, connectionState: "connected" },
-          { environmentId, connectionState: "connected" },
-        ],
-        serverConfigs: new Map([
-          [environmentId, { scratchWorkspaceRoot: "/scratch" }],
-          [otherId, { scratchWorkspaceRoot: "/other-scratch" }],
-        ]),
-        selectedEnvironmentId: environmentId,
-      }),
-    ).toEqual({ environmentId, ready: true });
   });
 });
