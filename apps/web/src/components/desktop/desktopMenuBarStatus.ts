@@ -1,10 +1,10 @@
+import { menuBarUsagePaces } from "@t3tools/client-runtime/usage-paces";
 import { deadlineStore, minuteTick } from "@t3tools/client-runtime/clock";
 import {
   buildDesktopMenuBarStatus,
   desktopMenuBarStatusEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
   isDesktopTrayEnabled,
-  menuBarUsagePaces,
 } from "@t3tools/client-runtime/menu-bar-status";
 import { projectKey } from "@t3tools/client-runtime/state/entities";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";

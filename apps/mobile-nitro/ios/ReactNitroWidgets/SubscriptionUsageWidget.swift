@@ -31,6 +31,18 @@ struct SubscriptionUsageConfigurationIntent: WidgetConfigurationIntent {
   var claudePeriod: UsagePeriodOption
 }
 
+extension SubscriptionUsageConfigurationIntent {
+  func periods(for pace: UsagePace) -> [UsagePacePeriod] {
+    let option: UsagePeriodOption
+    switch pace.driver {
+    case "codex": option = codexPeriod
+    case "claudeAgent": option = claudePeriod
+    default: option = .auto
+    }
+    return UsagePacePeriod(rawValue: option.rawValue).map { [$0] } ?? UsagePacePeriod.allCases
+  }
+}
+
 struct SubscriptionUsageEntry: TimelineEntry {
   let date: Date
   let configuration: SubscriptionUsageConfigurationIntent
@@ -42,7 +54,7 @@ struct SubscriptionUsageTimelineProvider: AppIntentTimelineProvider {
     SubscriptionUsageEntry(
       date: Date(),
       configuration: SubscriptionUsageConfigurationIntent(),
-      payload: nil
+      payload: .sample
     )
   }
 
@@ -50,8 +62,11 @@ struct SubscriptionUsageTimelineProvider: AppIntentTimelineProvider {
     for configuration: SubscriptionUsageConfigurationIntent,
     in context: Context
   ) async -> SubscriptionUsageEntry {
-    let payload = WidgetAppGroup.readJSON(SubscriptionUsagePayload.self, forKind: "SubscriptionUsage")
-    return SubscriptionUsageEntry(date: Date(), configuration: configuration, payload: payload)
+    SubscriptionUsageEntry(
+      date: Date(),
+      configuration: configuration,
+      payload: storedPayload() ?? (context.isPreview ? .sample : nil)
+    )
   }
 
   func timeline(
@@ -59,43 +74,46 @@ struct SubscriptionUsageTimelineProvider: AppIntentTimelineProvider {
     in context: Context
   ) async -> Timeline<SubscriptionUsageEntry> {
     let now = Date()
-    let nowMs = now.timeIntervalSince1970 * 1000
-    guard let payload = WidgetAppGroup.readJSON(
-      SubscriptionUsagePayload.self,
-      forKind: "SubscriptionUsage"
-    ) else {
-      return Timeline(
-        entries: [SubscriptionUsageEntry(date: now, configuration: configuration, payload: nil)],
-        policy: .never
-      )
+    let payload = storedPayload()
+    let deadlines = Set(payload?.freshPaces(at: now).map(\.expiresAt) ?? []).sorted()
+    // Each deadline drops the accounts that expire then.
+    let dates = [now] + deadlines.map { Date(timeIntervalSince1970: $0 / 1000) }
+    return Timeline(
+      entries: dates.map {
+        SubscriptionUsageEntry(date: $0, configuration: configuration, payload: payload)
+      },
+      policy: .never
+    )
+  }
+
+  private func storedPayload() -> SubscriptionUsagePayload? {
+    WidgetAppGroup.readJSON(SubscriptionUsagePayload.self, forKind: "SubscriptionUsage")
+  }
+}
+
+extension SubscriptionUsagePayload {
+  /// Shown in the widget gallery before the app has published any limits.
+  fileprivate static var sample: SubscriptionUsagePayload {
+    let now = Date()
+    let expiresAt = now.addingTimeInterval(3600).timeIntervalSince1970 * 1000
+    func window(_ remaining: Double, _ target: Double, _ reset: String, over: Bool = false)
+      -> UsagePaceWindow
+    {
+      UsagePaceWindow(
+        remaining: remaining, target: target, margin: remaining - target, over: over, reset: reset)
     }
-
-    let deadlines = Array(
-      Set(payload.providers.map(\.expiresAt).filter { $0 > nowMs })
-    ).sorted()
-
-    let dates = [nowMs] + deadlines
-    let refreshLabel = payload.text?.refresh ?? "Open T3 to refresh"
-    let entries = dates.map { timestampMs -> SubscriptionUsageEntry in
-      var entryPayload = payload
-      entryPayload.providers = payload.providers.map { provider in
-        if !provider.windows.isEmpty && provider.expiresAt > 0 && provider.expiresAt <= timestampMs {
-          var expired = provider
-          expired.detail = refreshLabel
-          expired.windows = []
-          expired.totalWindows = 0
-          return expired
-        }
-        return provider
-      }
-      return SubscriptionUsageEntry(
-        date: Date(timeIntervalSince1970: timestampMs / 1000),
-        configuration: configuration,
-        payload: entryPayload
-      )
-    }
-
-    return Timeline(entries: entries, policy: .never)
+    return SubscriptionUsagePayload(
+      checkedAt: now.timeIntervalSince1970 * 1000,
+      paces: [
+        UsagePace(
+          driver: "claudeAgent", label: "Claude", session: window(80, 78, "3h 54m"),
+          weekly: window(72, 80, "5d 14h", over: true), expiresAt: expiresAt),
+        UsagePace(
+          driver: "codex", label: "Codex", session: window(68, 56, "2h 48m"),
+          weekly: window(48, 51, "3d 13h", over: true),
+          expiresAt: expiresAt),
+      ]
+    )
   }
 }
 
@@ -111,7 +129,7 @@ struct SubscriptionUsageWidget: Widget {
       SubscriptionUsageWidgetView(entry: entry)
     }
     .configurationDisplayName("Subscription Usage")
-    .description("Track remaining Codex and Claude subscription limits.")
+    .description("See which subscription limits are ahead of or behind an even pace.")
     .supportedFamilies([
       .systemSmall,
       .systemMedium,
@@ -131,128 +149,26 @@ private struct SubscriptionUsageWidgetView: View {
   let entry: SubscriptionUsageEntry
 
   var body: some View {
-    let props = entry.payload
-    let nowMs = max(entry.date.timeIntervalSince1970 * 1000, Date().timeIntervalSince1970 * 1000)
-    let accessory = family == .accessoryRectangular
-    let compact = family == .systemSmall || accessory
-    let dense = family == .systemSmall || family == .systemMedium
-    let limit = family == .systemExtraLarge ? 6 : family == .systemLarge ? 4 : 2
-    let monochrome = renderingMode != .fullColor || isLuminanceReduced
-
-    let mode = props?.theme?.mode
+    let theme = entry.payload?.theme
     let appearance: ColorScheme = {
-      if mode == "light" { return .light }
-      if mode == "dark" { return .dark }
+      if theme?.mode == "light" { return .light }
+      if theme?.mode == "dark" { return .dark }
       return colorScheme
     }()
+    let monochrome = renderingMode != .fullColor || isLuminanceReduced
     let palette: WidgetPalette? =
-      !accessory && !monochrome && showsContainerBackground
-      ? (appearance == .dark ? props?.theme?.dark : props?.theme?.light)
+      family != .accessoryRectangular && !monochrome && showsContainerBackground
+      ? (appearance == .dark ? theme?.dark : theme?.light)
       : nil
-    let primaryColor: Color = palette.map { Color(hex: $0.foreground) } ?? .primary
-    let secondaryColor: Color = palette.map { Color(hex: $0.secondary) } ?? .secondary
-    let dangerColor: Color = palette.map { Color(hex: $0.danger) }
-      ?? Color(hex: appearance == .light ? "#dc2626" : "#fca5a5")
-
-    let text = props?.text
-    let refreshText = text?.refresh ?? "Open T3 to refresh"
-    let noSessionText = text?.noSessionLimit ?? "No session limit reported"
-    let noWeeklyText = text?.noWeeklyLimit ?? "No weekly limit reported"
-    let subscriptionRemainingText = text?.subscriptionRemaining ?? "Subscription remaining"
-    let percentLeftTemplate = text?.percentLeft ?? "{remaining}% left"
-    let notApplicableText = text?.notApplicable ?? "N/A"
-    let openAppText = text?.openApp ?? "Open T3"
-    let noLimitsText = text?.noLimits ?? "No subscription limits available."
-    let asOfTemplate = text?.asOf ?? "As of {time}"
-    let tapToConnectText = text?.tapToConnect ?? "Tap to connect in T3"
-    let moreInApp = text?.moreInApp ?? [:]
-
-    let providers = props?.providers ?? [
-      SubscriptionUsageProvider(
-        name: "Codex",
-        detail: "Open T3 to connect",
-        windows: [],
-        expiresAt: 0,
-        totalWindows: 0
-      ),
-      SubscriptionUsageProvider(
-        name: "Claude",
-        detail: "Open T3 to connect",
-        windows: [],
-        expiresAt: 0,
-        totalWindows: 0
-      ),
-    ]
-
-    let deepLinkURL = props?.url.flatMap(URL.init(string:))
-      ?? URL(string: "\(WidgetAppGroup.urlScheme)://settings/usage?tab=limits")
-
-    let content = VStack(alignment: .leading, spacing: accessory || dense ? 2 : 6) {
-      if providers.isEmpty {
-        Text(noLimitsText)
-          .font(.caption)
-          .foregroundStyle(secondaryColor)
-      } else if compact {
-        VStack(alignment: .leading, spacing: accessory || dense ? 4 : 8) {
-          ForEach(providers) { provider in
-            providerColumn(
-              provider: provider,
-              nowMs: nowMs,
-              accessory: accessory,
-              compact: compact,
-              dense: dense,
-              limit: limit,
-              monochrome: monochrome,
-              primaryColor: primaryColor,
-              secondaryColor: secondaryColor,
-              dangerColor: dangerColor,
-              refreshText: refreshText,
-              noSessionText: noSessionText,
-              noWeeklyText: noWeeklyText,
-              subscriptionRemainingText: subscriptionRemainingText,
-              percentLeftTemplate: percentLeftTemplate,
-              notApplicableText: notApplicableText,
-              openAppText: openAppText,
-              moreInApp: moreInApp
-            )
-          }
-        }
-      } else {
-        HStack(alignment: .top, spacing: 16) {
-          ForEach(providers) { provider in
-            providerColumn(
-              provider: provider,
-              nowMs: nowMs,
-              accessory: accessory,
-              compact: compact,
-              dense: dense,
-              limit: limit,
-              monochrome: monochrome,
-              primaryColor: primaryColor,
-              secondaryColor: secondaryColor,
-              dangerColor: dangerColor,
-              refreshText: refreshText,
-              noSessionText: noSessionText,
-              noWeeklyText: noWeeklyText,
-              subscriptionRemainingText: subscriptionRemainingText,
-              percentLeftTemplate: percentLeftTemplate,
-              notApplicableText: notApplicableText,
-              openAppText: openAppText,
-              moreInApp: moreInApp
-            )
-          }
-        }
-      }
-
-      if !accessory {
-        Spacer(minLength: 0)
-        Text(footerText(checkedAt: props?.checkedAt ?? 0, asOfTemplate: asOfTemplate, tapToConnect: tapToConnectText))
-          .font(.caption2)
-          .foregroundStyle(secondaryColor)
-          .lineLimit(1)
-      }
-    }
-    .widgetURL(deepLinkURL)
+    let content = SubscriptionUsageContent(
+      family: family,
+      entry: entry,
+      colors: UsagePaceColors(appearance: appearance, monochrome: monochrome, palette: palette)
+    )
+    .widgetURL(
+      entry.payload?.url.flatMap(URL.init(string:))
+        ?? URL(string: "\(WidgetAppGroup.urlScheme)://settings/usage?tab=limits")
+    )
 
     if let palette {
       content
@@ -263,161 +179,282 @@ private struct SubscriptionUsageWidgetView: View {
         .containerBackground(.clear, for: .widget)
     }
   }
+}
 
-  private func footerText(checkedAt: Double, asOfTemplate: String, tapToConnect: String) -> String {
-    guard checkedAt > 0 else { return tapToConnect }
-    let formatted = Date(timeIntervalSince1970: checkedAt / 1000).formatted(
-      date: .abbreviated,
-      time: .shortened
-    )
-    return asOfTemplate.replacingOccurrences(of: "{time}", with: formatted)
+private struct SubscriptionUsageContent: View {
+  let family: WidgetFamily
+  let entry: SubscriptionUsageEntry
+  let colors: UsagePaceColors
+
+  private var text: SubscriptionUsageText? { entry.payload?.text }
+
+  var body: some View {
+    // The system can draw an entry after its date, past the next deadline.
+    let now = max(entry.date, Date())
+    let fresh = entry.payload?.freshPaces(at: now) ?? []
+    let paces = fresh.map { account in
+      var row = account
+      let periods = entry.configuration.periods(for: account)
+      if !periods.contains(.session) { row.session = nil }
+      if !periods.contains(.weekly) { row.weekly = nil }
+      return row
+    }.filter { $0.session != nil || $0.weekly != nil }.sorted {
+      min($0.session?.margin ?? .infinity, $0.weekly?.margin ?? .infinity) < min($1.session?.margin ?? .infinity, $1.weekly?.margin ?? .infinity)
+    }
+    if let worst = paces.first {
+      switch family {
+      case .accessoryRectangular:
+        if let reading = worst.worstReading {
+          SubscriptionUsageAccessory(reading: reading, text: text, colors: colors)
+        }
+      case .systemSmall:
+        SubscriptionUsageAccount(
+          pace: worst, asOf: entry.payload?.asOfText(for: [worst]), text: text, colors: colors)
+      default:
+        SubscriptionUsageTable(
+          paces: paces, family: family, asOf: entry.payload?.asOfText(for: paces), text: text, colors: colors)
+      }
+    } else if let first = fresh.first {
+      message(entry.configuration.periods(for: first) == [.session]
+        ? text?.noSessionLimit ?? "No session limit reported"
+        : text?.noWeeklyLimit ?? "No weekly limit reported")
+    } else if entry.payload == nil {
+      message(text?.tapToConnect ?? "Tap to connect in T3")
+    } else if entry.payload?.paces?.isEmpty == true {
+      message(text?.noLimits ?? "No subscription limits available.")
+    } else {
+      message(text?.refresh ?? "Open T3 to refresh")
+    }
   }
 
-  @ViewBuilder
-  private func providerColumn(
-    provider: SubscriptionUsageProvider,
-    nowMs: Double,
-    accessory: Bool,
-    compact: Bool,
-    dense: Bool,
-    limit: Int,
-    monochrome: Bool,
-    primaryColor: Color,
-    secondaryColor: Color,
-    dangerColor: Color,
-    refreshText: String,
-    noSessionText: String,
-    noWeeklyText: String,
-    subscriptionRemainingText: String,
-    percentLeftTemplate: String,
-    notApplicableText: String,
-    openAppText: String,
-    moreInApp: [String: String]
-  ) -> some View {
-    let stale = !provider.windows.isEmpty && provider.expiresAt > 0 && nowMs >= provider.expiresAt
-    let period = provider.name == "Claude"
-      ? entry.configuration.claudePeriod
-      : entry.configuration.codexPeriod
-    let filtered = stale
-      ? []
-      : provider.windows.filter { period == .auto || $0.kind == period.rawValue }
-    let tightest = filtered.min(by: { $0.remaining < $1.remaining })
-    let compactWindows = [
-      filtered.first(where: { $0.kind == "session" }),
-      filtered.first(where: { $0.kind == "weekly" }),
-    ].compactMap { $0 }
-
-    let shown: [SubscriptionUsageWindow] = {
-      if accessory {
-        return tightest.map { [$0] } ?? []
+  private func message(_ message: String) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      if family != .accessoryRectangular {
+        AlCodeMark(height: 18, monochrome: colors.monochrome)
+        Spacer(minLength: 0)
       }
-      if family == .systemSmall && !compactWindows.isEmpty {
-        return compactWindows
-      }
-      if period == .auto && !compactWindows.isEmpty {
-        let rest = filtered.filter { candidate in !compactWindows.contains(candidate) }
-        return Array((compactWindows + rest).prefix(limit))
-      }
-      return Array(filtered.prefix(limit))
-    }()
+      Text(message)
+        .font(.footnote)
+        .foregroundStyle(colors.secondary)
+        .lineLimit(3)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+}
 
-    let detail: String = {
-      if stale { return refreshText }
-      if period != .auto && filtered.isEmpty && !provider.windows.isEmpty {
-        return period == .session ? noSessionText : noWeeklyText
-      }
-      return provider.detail
-    }()
+/// Lock Screen: one account and the period chosen for its provider.
+private struct SubscriptionUsageAccessory: View {
+  let reading: UsagePaceReading
+  let text: SubscriptionUsageText?
+  let colors: UsagePaceColors
 
-    let total = period == .auto ? (provider.totalWindows ?? filtered.count) : filtered.count
-    let hiddenCount = total - limit
-    let barTint: Color = provider.name == "Claude" ? Color(hex: "#d97757") : Color(hex: "#8e8e93")
-
-    if accessory {
-      VStack(alignment: .leading, spacing: 2) {
-        HStack(spacing: 4) {
-          Text(tightest != nil ? "\(provider.name) · \(tightest!.label)" : provider.name)
-            .font(.caption.weight(.semibold))
-            .lineLimit(1)
-            .foregroundStyle(primaryColor)
-          Spacer(minLength: 2)
-          Text(
-            tightest != nil
-              ? percentLeftTemplate.replacingOccurrences(of: "{remaining}", with: "\(tightest!.remaining)")
-              : (period != .auto && !stale && !provider.windows.isEmpty ? notApplicableText : openAppText)
-          )
-          .font(.caption.weight(.semibold))
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 5) {
+        ProviderLogo(driver: reading.pace.driver, size: 13, colors: colors)
+        Text(reading.pace.label)
+          .fontWeight(.semibold)
           .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .privacySensitive()
+        Spacer(minLength: 0)
+        UsagePaceValue(window: reading.window, period: reading.period, text: text, colors: colors)
           .layoutPriority(1)
-          .foregroundStyle(primaryColor)
-        }
-        if let tightest {
-          ProgressView(value: Double(max(0, min(100, tightest.remaining))) / 100.0)
-            .progressViewStyle(.linear)
-            .frame(height: 4)
-        }
       }
-    } else {
-      VStack(alignment: .leading, spacing: dense ? 1 : compact ? 2 : 4) {
-        Text(provider.name)
-          .font(compact ? .caption.bold() : .headline.bold())
+      .font(.caption)
+      UsagePaceMeter(window: reading.window, colors: colors)
+      HStack(spacing: 4) {
+        Text(
+          (text?.windowPercentLeft ?? "{window} · {remaining}% left")
+            .replacingOccurrences(of: "{window}", with: reading.period.label(text))
+            .replacingOccurrences(
+              of: "{remaining}", with: "\(Int(reading.window.remaining.rounded()))")
+        )
+        .font(.caption2)
+        .foregroundStyle(colors.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityHidden(true)
+        Spacer(minLength: 0)
+        UsagePaceReset(window: reading.window, colors: colors)
+          .layoutPriority(1)
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// Small: the account furthest behind, with both periods.
+private struct SubscriptionUsageAccount: View {
+  let pace: UsagePace
+  let asOf: String?
+  let text: SubscriptionUsageText?
+  let colors: UsagePaceColors
+
+  /// Fixed, so both meters end at the same point.
+  @ScaledMetric(relativeTo: .caption2) private var resetWidth: CGFloat = 54
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 6) {
+        ProviderLogo(driver: pace.driver, size: 15, colors: colors)
+        Text(pace.label)
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(colors.primary)
           .lineLimit(1)
-          .foregroundStyle(primaryColor)
-
-        if !compact || shown.isEmpty {
-          Text(detail == subscriptionRemainingText ? " " : detail)
-            .font(.caption2)
-            .foregroundStyle(secondaryColor)
-            .lineLimit(1)
-        }
-
-        ForEach(shown) { window in
-          VStack(alignment: .leading, spacing: dense ? 1 : 2) {
-            HStack(spacing: 4) {
-              Text(window.label)
-                .font(compact || dense ? .caption2 : .caption)
-                .foregroundStyle(secondaryColor)
-                .lineLimit(1)
-              Spacer(minLength: 2)
-              Text(
-                percentLeftTemplate.replacingOccurrences(
-                  of: "{remaining}",
-                  with: "\(window.remaining)"
-                )
-              )
-              .font((compact || dense ? Font.caption2 : Font.caption).weight(.semibold))
+          .minimumScaleFactor(0.8)
+      }
+      Spacer(minLength: 4)
+      ForEach(UsagePacePeriod.allCases, id: \.self) { period in
+        VStack(alignment: .leading, spacing: 1) {
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(period.label(text))
+              .font(.caption)
+              .foregroundStyle(colors.secondary)
               .lineLimit(1)
+              .accessibilityHidden(true)
+            Spacer(minLength: 2)
+            UsagePaceValue(window: pace.window(period), period: period, text: text, colors: colors)
+              .font(.subheadline)
               .layoutPriority(1)
-              .foregroundStyle(window.remaining <= 10 && !monochrome ? dangerColor : primaryColor)
-            }
-            if monochrome {
-              ProgressView(value: Double(max(0, min(100, window.remaining))) / 100.0)
-                .progressViewStyle(.linear)
-                .frame(height: 4)
-            } else {
-              ProgressView(value: Double(max(0, min(100, window.remaining))) / 100.0)
-                .progressViewStyle(.linear)
-                .frame(height: 4)
-                .tint(barTint)
-            }
-            if !compact {
-              Text(window.reset)
-                .font(.system(size: 10))
-                .foregroundStyle(secondaryColor)
-                .lineLimit(1)
+          }
+          if let window = pace.window(period) {
+            HStack(spacing: 6) {
+              UsagePaceMeter(window: window, colors: colors)
+              if pace.session?.reset.nilIfEmpty != nil || pace.weekly?.reset.nilIfEmpty != nil {
+                UsagePaceReset(window: window, colors: colors)
+                  .frame(width: resetWidth, alignment: .trailing)
+              }
             }
           }
         }
+        Spacer(minLength: 4)
+      }
+      if let asOf {
+        Text(asOf)
+          .font(.caption2)
+          .foregroundStyle(colors.secondary)
+          .lineLimit(1)
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+}
 
-        if !compact && !stale && hiddenCount > 0 {
-          Text(moreInApp[String(hiddenCount)] ?? "\(hiddenCount) more in T3")
-            .font(.caption2)
-            .foregroundStyle(secondaryColor)
-            .lineLimit(1)
+/// Medium and larger: one row per account, worst first, as many as fit whole.
+private struct SubscriptionUsageTable: View {
+  let paces: [UsagePace]
+  let family: WidgetFamily
+  let asOf: String?
+  let text: SubscriptionUsageText?
+  let colors: UsagePaceColors
+
+  @ScaledMetric(relativeTo: .footnote) private var valueHeight: CGFloat = 27
+  @ScaledMetric(relativeTo: .caption2) private var resetHeight: CGFloat = 14
+  @ScaledMetric(relativeTo: .caption2) private var inlineResetSize: CGFloat = 10
+
+  private static let columnSpacing: CGFloat = 28
+
+  /// Three medium rows leave no height for a reset line, so there it sits beside the margin.
+  private var inlineReset: Bool { family == .systemMedium }
+  private var periodWidth: CGFloat { inlineReset ? 88 : 68 }
+  private var cellSpacing: CGFloat { inlineReset ? 8 : 14 }
+  private var rowHeight: CGFloat { valueHeight + (inlineReset ? 0 : resetHeight) }
+  private var rowSpacing: CGFloat { inlineReset ? 2 : 5 }
+  private var limit: Int {
+    switch family {
+    case .systemMedium: 3
+    case .systemLarge: 6
+    default: .max
+    }
+  }
+
+  var body: some View {
+    let columnCount = family == .systemExtraLarge && paces.count > 1 ? 2 : 1
+    VStack(alignment: .leading, spacing: rowSpacing) {
+      HStack(spacing: Self.columnSpacing) {
+        ForEach(0..<columnCount, id: \.self) { header(first: $0 == 0) }
+      }
+      GeometryReader { proxy in
+        let fitting = max(1, Int((proxy.size.height + rowSpacing) / (rowHeight + rowSpacing)))
+        let shown = Array(paces.prefix(min(limit, fitting * columnCount)))
+        let perColumn = (shown.count + columnCount - 1) / columnCount
+        HStack(alignment: .top, spacing: Self.columnSpacing) {
+          ForEach(0..<columnCount, id: \.self) { column in
+            VStack(spacing: rowSpacing) {
+              ForEach(
+                Array(shown.dropFirst(column * perColumn).prefix(perColumn).enumerated()),
+                id: \.offset
+              ) { _, pace in
+                row(pace)
+              }
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+          }
+        }
+      }
+    }
+  }
+
+  private func header(first: Bool) -> some View {
+    HStack(spacing: cellSpacing) {
+      HStack(spacing: 6) {
+        if first {
+          AlCodeMark(height: 14, monochrome: colors.monochrome)
+          if let asOf { Text(asOf).minimumScaleFactor(0.8) }
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .fixedSize(horizontal: false, vertical: true)
+      ForEach(UsagePacePeriod.allCases, id: \.self) { period in
+        Text(period.label(text))
+          .fontWeight(.semibold)
+          .minimumScaleFactor(0.8)
+          .frame(width: periodWidth, alignment: .leading)
+          .accessibilityHidden(true)
+      }
+    }
+    .font(.caption2)
+    .foregroundStyle(colors.secondary)
+    .lineLimit(1)
+  }
+
+  private func row(_ pace: UsagePace) -> some View {
+    HStack(spacing: cellSpacing) {
+      HStack(spacing: 7) {
+        ProviderLogo(driver: pace.driver, size: 15, colors: colors)
+        Text(pace.label)
+          .font(.footnote)
+          .foregroundStyle(colors.primary)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      ForEach(UsagePacePeriod.allCases, id: \.self) { period in
+        cell(pace.window(period), period: period)
+          .frame(width: periodWidth, alignment: .leading)
+      }
+    }
+    .frame(height: rowHeight)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func cell(_ window: UsagePaceWindow?, period: UsagePacePeriod) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(alignment: .firstTextBaseline, spacing: 0) {
+        UsagePaceValue(window: window, period: period, text: text, colors: colors)
+          .font(.footnote)
+          .layoutPriority(1)
+        if inlineReset {
+          Spacer(minLength: 3)
+          UsagePaceReset(window: window, colors: colors, font: .system(size: inlineResetSize))
+        }
+      }
+      if let window {
+        UsagePaceMeter(window: window, colors: colors)
+        if !inlineReset {
+          UsagePaceReset(window: window, colors: colors)
+        }
+      }
     }
   }
 }

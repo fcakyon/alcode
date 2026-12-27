@@ -1,5 +1,12 @@
+import {
+  widgetResetLabel,
+  type widgetUsagePaces,
+  iosUsageSnapshot,
+  WIDGET_MAX_AGE,
+} from "@t3tools/client-runtime/usage-paces";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  accountInitials,
   collectLimitAccounts,
   collectLimitPools,
   remainingPercent,
@@ -13,6 +20,8 @@ import { m, type MessageResolver } from "../i18n/messages.ts";
 import type { WidgetTheme } from "./widgetTheme.ts";
 
 export interface SubscriptionUsageText {
+  readonly session: string;
+  readonly weekly: string;
   readonly refresh: string;
   readonly noSessionLimit: string;
   readonly noWeeklyLimit: string;
@@ -41,6 +50,7 @@ export interface WidgetLimitAccount {
 }
 
 export interface SubscriptionUsageSnapshot {
+  readonly paces?: ReturnType<typeof widgetUsagePaces>;
   readonly theme?: WidgetTheme;
   readonly url?: string;
   readonly text?: SubscriptionUsageText;
@@ -61,7 +71,6 @@ export interface SubscriptionUsageSnapshot {
   }>;
 }
 
-const SNAPSHOT_MAX_AGE = 15 * 60_000;
 export const WIDGET_REFRESH_INTERVAL = 5 * 60_000;
 
 const PROVIDER_WIDGET_COLORS = {
@@ -101,38 +110,10 @@ function accountName(account: LimitAccount, resolve: MessageResolver): string {
   if (!email?.includes("@")) {
     return resolve(msg({ context: "an unnamed provider account" })`Account`);
   }
-  const [local = "", domain = ""] = email.split("@");
-  return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
+  return accountInitials(email);
 }
 
-// toLocaleString builds a new ICU NSDateFormatter per call, which costs milliseconds on Hermes.
-let timeFormatter: Intl.DateTimeFormat | undefined;
-let weekdayTimeFormatter: Intl.DateTimeFormat | undefined;
-let monthDayFormatter: Intl.DateTimeFormat | undefined;
 let resetTimeFormatter: Intl.DateTimeFormat | undefined;
-
-function clockLabel(at: number, from: number): string {
-  const atDate = new Date(at);
-  const fromDate = new Date(from);
-  if (
-    atDate.getFullYear() === fromDate.getFullYear() &&
-    atDate.getMonth() === fromDate.getMonth() &&
-    atDate.getDate() === fromDate.getDate()
-  ) {
-    timeFormatter ??= new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-    return timeFormatter.format(atDate);
-  }
-  if (at - from < 6 * 86_400_000) {
-    weekdayTimeFormatter ??= new Intl.DateTimeFormat(undefined, {
-      weekday: "short",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-    return weekdayTimeFormatter.format(atDate);
-  }
-  monthDayFormatter ??= new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-  return monthDayFormatter.format(atDate);
-}
 
 function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): WidgetLimitAccount[] {
   const bases = window.columns.map((column) => accountName(column.account, resolve));
@@ -161,7 +142,7 @@ function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): Widg
       ...(reset
         ? {
             resetsAt,
-            reset: clockLabel(resetsAt, checkedAt),
+            reset: widgetResetLabel(resetsAt, checkedAt),
           }
         : {}),
       ...(column.window.windowDurationMins
@@ -189,6 +170,8 @@ function subscriptionUsageText(
   maxHiddenWindows: number,
 ): SubscriptionUsageText {
   return {
+    session: resolve(msg({ context: "usage limit window" })`Session`),
+    weekly: resolve(msg({ context: "usage limit window" })`Weekly`),
     refresh: resolve(msg`Open ${{ app: "T3" }} to refresh`),
     noSessionLimit: resolve(msg("No session limit reported")),
     noWeeklyLimit: resolve(msg("No weekly limit reported")),
@@ -232,7 +215,6 @@ function subscriptionUsageProps(
   accounts: ReadonlyArray<LimitAccount>,
   now: number,
   configuredDrivers: ReadonlySet<string>,
-  maxWindowsPerProvider: number,
   resolve: MessageResolver,
 ): SubscriptionUsageSnapshot {
   const pools = collectLimitPools(accounts, now);
@@ -263,7 +245,7 @@ function subscriptionUsageProps(
         }
         const checkedAt = Math.min(...pool.accounts.map((a) => Date.parse(a.limits.checkedAt)));
         const expiresAt = Math.min(
-          checkedAt + SNAPSHOT_MAX_AGE,
+          checkedAt + WIDGET_MAX_AGE,
           ...pool.windows.flatMap((window) =>
             window.resets.filter(isUpcoming).map((reset) => reset.at),
           ),
@@ -280,7 +262,6 @@ function subscriptionUsageProps(
           ]),
         ]
           .filter((window) => window !== undefined)
-          .slice(0, maxWindowsPerProvider)
           .sort((a, b) => a.remainingPercent - b.remainingPercent);
         return {
           name,
@@ -321,9 +302,12 @@ function subscriptionUsageProps(
 export function buildSubscriptionUsageSnapshot(
   presentations: LimitPresentations,
   url: string,
-  maxWindowsPerProvider = 6,
+  platform: "ios" | "android" = "ios",
   resolve: MessageResolver = m,
 ): SubscriptionUsageSnapshot {
+  const accounts = collectLimitAccounts(presentations);
+  if (platform === "ios")
+    return { ...iosUsageSnapshot(accounts, resolve), url, text: subscriptionUsageText(resolve, 0) };
   const configuredDrivers = new Set(
     [...presentations.values()].flatMap((presentation) =>
       (presentation.serverConfig?.providers ?? [])
@@ -336,13 +320,7 @@ export function buildSubscriptionUsageSnapshot(
         .map((provider) => provider.driver),
     ),
   );
-  const props = subscriptionUsageProps(
-    collectLimitAccounts(presentations),
-    0,
-    configuredDrivers,
-    maxWindowsPerProvider,
-    resolve,
-  );
+  const props = subscriptionUsageProps(accounts, 0, configuredDrivers, resolve);
   return {
     ...props,
     url,
@@ -358,7 +336,9 @@ export function subscriptionUsageDeadlines(
   snapshot: SubscriptionUsageSnapshot,
   now: number,
 ): number[] {
-  return [...new Set(snapshot.providers.map((provider) => provider.expiresAt))]
+  return [
+    ...new Set([...snapshot.providers, ...(snapshot.paces ?? [])].map((row) => row.expiresAt)),
+  ]
     .filter((deadline) => deadline > now)
     .sort((a, b) => a - b);
 }

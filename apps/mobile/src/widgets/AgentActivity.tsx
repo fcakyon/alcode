@@ -1,4 +1,14 @@
-import { HStack, Image, Link, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
+import {
+  Capsule,
+  HStack,
+  Image,
+  Link,
+  Rectangle,
+  Spacer,
+  Text,
+  VStack,
+  ZStack,
+} from "@expo/ui/swift-ui";
 import type { ComponentProps } from "react";
 import {
   accessibilityElement,
@@ -11,6 +21,7 @@ import {
   layoutPriority,
   lineLimit,
   minimumScaleFactor,
+  monospacedDigit,
   padding,
   resizable,
   widgetURL,
@@ -64,7 +75,20 @@ export interface AgentActivityText {
   readonly needYou: Readonly<Record<string, string>>;
 }
 
+/** The account furthest behind its even pace. Omit unknown fields: widget storage rejects null. */
+export interface AgentActivityWorstPace {
+  readonly label: string;
+  readonly period: string;
+  readonly remaining: number;
+  readonly target?: number | null;
+  readonly margin?: number | null;
+  readonly expiresAt: number;
+  readonly over: boolean;
+  readonly resetSpoken: string;
+}
+
 export interface AgentActivityProps {
+  readonly worstPace?: AgentActivityWorstPace;
   readonly text?: AgentActivityText;
   readonly title: string;
   readonly subtitle: string;
@@ -162,7 +186,7 @@ function AgentActivity(
       ? (text?.statusOutOfDate ?? "Agent status out of date")
       : (text?.activeAgents[String(props.activeCount)] ??
         `${props.activeCount} active ${agentWord}`);
-  const attentionSuffix =
+  const attentionLabel =
     attentionRows.length > 0
       ? (text?.needAttention[String(attentionRows.length)] ??
         `${attentionRows.length} need${attentionRows.length === 1 ? "s" : ""} attention`)
@@ -172,9 +196,6 @@ function AgentActivity(
     : environment.isStale
       ? (text?.outOfDate ?? "Out of date")
       : (text?.active[String(props.activeCount)] ?? `${props.activeCount} active`);
-  const showCompactGlyph = !attentionRow && !failedRow && !allDone && !environment.isStale;
-  const summary = attentionSuffix || activeLabel;
-
   // Widget taps target the containing app, so its production scheme is safe in every build.
   const rowDeepLink = (row: AgentActivityRowProps | undefined): string | null =>
     row && row.deepLink.startsWith("/") && !row.deepLink.startsWith("//")
@@ -222,6 +243,7 @@ function AgentActivity(
 
   const renderCompactRowContent = (row: AgentActivityRowProps) => (
     <HStack spacing={7} alignment="center">
+      {renderGlyph(phaseSymbol(row.phase), 12, phaseTint(row.phase))}
       <Text
         modifiers={[
           font({ weight: "semibold", size: 13 }),
@@ -272,6 +294,89 @@ function AgentActivity(
     </HStack>
   );
 
+  // Agents lead every presentation; a pace appears only once an account is clearly behind.
+  const worstPace =
+    !environment.isStale &&
+    props.worstPace &&
+    props.worstPace.expiresAt > Date.now() &&
+    (props.worstPace.margin ?? 0) < -5
+      ? props.worstPace
+      : undefined;
+  const renderWorstPace = () => {
+    if (!worstPace) return null;
+    const plain = monochrome || environment.isLuminanceReduced;
+    const ink = plain || !isLightScheme ? "#ffffff" : "#000000";
+    const paceTint = plain ? primaryForeground : isLightScheme ? "#985200" : "#ffb340";
+    const margin = new Intl.NumberFormat(undefined, {
+      style: "percent",
+      signDisplay: "exceptZero",
+    }).format((worstPace.margin ?? 0) / 100);
+    const fill = worstPace.remaining / 100;
+    const tick =
+      worstPace.target == null ? null : Math.min(0.97, Math.max(0, worstPace.target / 100 - 0.015));
+    return (
+      <HStack
+        spacing={7}
+        modifiers={[
+          accessibilityElement("ignore"),
+          accessibilityLabel(
+            [worstPace.label, worstPace.period, margin, worstPace.resetSpoken]
+              .filter(Boolean)
+              .join(", "),
+          ),
+        ]}
+      >
+        <Text
+          modifiers={[
+            font({ size: 11 }),
+            foregroundStyle(secondaryForeground),
+            lineLimit(1),
+            minimumScaleFactor(0.8),
+          ]}
+        >
+          {`${worstPace.label} · ${worstPace.period}`}
+        </Text>
+        <Spacer minLength={8} />
+        {/* Gradient stops that nearly touch draw hard edges, placing the fill and target tick. */}
+        <ZStack modifiers={[frame({ width: 64, height: 9 })]}>
+          <Capsule
+            modifiers={[
+              frame({ height: 3 }),
+              foregroundStyle({
+                type: "linearGradient",
+                colors: [plain ? ink : isLightScheme ? "#985200" : "#ffb340", `${ink}40`],
+                startPoint: { x: fill, y: 0 },
+                endPoint: { x: fill + 0.001, y: 0 },
+              }),
+            ]}
+          />
+          {tick === null ? null : (
+            <Rectangle
+              modifiers={[
+                foregroundStyle({
+                  type: "linearGradient",
+                  colors: [`${ink}00`, ...Array.from({ length: 10 }, () => ink), `${ink}00`],
+                  startPoint: { x: tick, y: 0 },
+                  endPoint: { x: tick + 0.03, y: 0 },
+                }),
+              ]}
+            />
+          )}
+        </ZStack>
+        <Text
+          modifiers={[
+            font({ weight: "semibold", size: 11 }),
+            monospacedDigit(),
+            foregroundStyle(paceTint),
+            layoutPriority(1),
+          ]}
+        >
+          {margin}
+        </Text>
+      </HStack>
+    );
+  };
+
   return {
     banner: (
       <VStack
@@ -284,44 +389,37 @@ function AgentActivity(
           ...(deepLink ? [widgetURL(deepLink)] : []),
         ]}
       >
-        <ZStack>
-          <HStack spacing={0} alignment="center">
-            {renderLogo(13, primaryForeground)}
-            <Spacer minLength={0} />
-          </HStack>
-          <HStack spacing={6} alignment="center">
-            <Spacer minLength={0} />
+        <HStack spacing={7} alignment="center">
+          {renderLogo(13, primaryForeground)}
+          <Text
+            modifiers={[
+              font({ weight: "semibold", size: 13 }),
+              foregroundStyle(allDone ? headerTint : primaryForeground),
+              lineLimit(1),
+            ]}
+          >
+            {agentsLabel}
+          </Text>
+          <Spacer minLength={8} />
+          {attentionLabel ? (
             <Text
               modifiers={[
                 font({ weight: "semibold", size: 13 }),
-                foregroundStyle(allDone ? headerTint : primaryForeground),
+                foregroundStyle(headerTint),
                 lineLimit(1),
               ]}
             >
-              {agentsLabel}
+              {attentionLabel}
             </Text>
-            {attentionSuffix ? (
-              <Text modifiers={[font({ size: 13 }), foregroundStyle(secondaryForeground)]}>·</Text>
-            ) : null}
-            {attentionSuffix ? (
-              <Text
-                modifiers={[
-                  font({ weight: "semibold", size: 13 }),
-                  foregroundStyle(headerTint),
-                  lineLimit(1),
-                ]}
-              >
-                {attentionSuffix}
-              </Text>
-            ) : null}
-            <Spacer minLength={0} />
-          </HStack>
-        </ZStack>
+          ) : null}
+        </HStack>
         {row0 ? renderCompactRow(row0) : null}
         {row1 ? renderCompactRow(row1) : null}
         {row2 ? renderCompactRow(row2) : null}
         {row3 ? renderCompactRow(row3) : null}
-        {row4 ? renderCompactRow(row4) : null}
+        {/* The Lock Screen clips a card above 160 points, so the pace takes the last row's place. */}
+        {row4 && !worstPace ? renderCompactRow(row4) : null}
+        {renderWorstPace()}
       </VStack>
     ),
     bannerSmall: (
@@ -335,7 +433,7 @@ function AgentActivity(
               lineLimit(1),
             ]}
           >
-            {attentionRows.length > 0 ? summary : activeLabel}
+            {attentionLabel || activeLabel}
           </Text>
           <Spacer minLength={6} />
         </HStack>
@@ -359,40 +457,30 @@ function AgentActivity(
       </VStack>
     ),
     compactLeading: renderLogo(14, tint, linkModifiers),
-    // While agents are only working, stay quiet: the thread list's Working
-    // glyph marks the activity without a count. Labels appear only for
-    // attention or outcomes.
-    compactTrailing: showCompactGlyph ? (
+    compactTrailing: (
       <HStack
+        spacing={3}
         modifiers={[
           accessibilityElement("ignore"),
-          accessibilityLabel(agentsLabel),
+          accessibilityLabel(attentionLabel || agentsLabel),
           ...linkModifiers,
         ]}
       >
-        {renderGlyph(phaseSymbol(heroRow?.phase ?? "running"), 14, tint)}
+        {attentionRow || failedRow || allDone || environment.isStale
+          ? renderGlyph(phaseSymbol(heroRow?.phase ?? "completed"), 13, tint)
+          : null}
+        {attentionRow || (!failedRow && !allDone && !environment.isStale) ? (
+          <Text
+            modifiers={[
+              font({ weight: "semibold", size: 13 }),
+              monospacedDigit(),
+              foregroundStyle(tint),
+            ]}
+          >
+            {String(attentionRow ? attentionRows.length : props.activeCount)}
+          </Text>
+        ) : null}
       </HStack>
-    ) : (
-      <Text
-        modifiers={[
-          font({ weight: "semibold", size: 11 }),
-          foregroundStyle(tint),
-          lineLimit(1),
-          minimumScaleFactor(0.5),
-          ...linkModifiers,
-        ]}
-      >
-        {attentionRow
-          ? attentionRow.phase === "waiting_for_approval"
-            ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fallback for a Live Activity without translated text
-              (text?.approval ?? "Approval")
-            : // oxlint-disable-next-line t3code/no-untranslated-copy -- fallback for a Live Activity without translated text
-              (text?.input ?? "Input")
-          : failedRow
-            ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fallback for a Live Activity without translated text
-              (text?.failed ?? "Failed")
-            : activeLabel}
-      </Text>
     ),
     minimal: heroRow
       ? renderGlyph(phaseSymbol(heroRow.phase), 13, phaseTint(heroRow.phase), linkModifiers)
@@ -406,7 +494,19 @@ function AgentActivity(
       </HStack>
     ),
     expandedCenter: null,
-    expandedTrailing: null,
+    expandedTrailing: attentionLabel ? (
+      <Text
+        modifiers={[
+          font({ weight: "semibold", size: 13 }),
+          foregroundStyle(headerTint),
+          lineLimit(1),
+          minimumScaleFactor(0.7),
+          padding({ trailing: 4, vertical: 4 }),
+        ]}
+      >
+        {attentionLabel}
+      </Text>
+    ) : null,
     expandedBottom: (
       <VStack
         alignment="leading"
@@ -420,6 +520,7 @@ function AgentActivity(
         {row0 ? renderCompactRow(row0) : null}
         {row1 ? renderCompactRow(row1) : null}
         {row2 ? renderCompactRow(row2) : null}
+        {renderWorstPace()}
       </VStack>
     ),
   };

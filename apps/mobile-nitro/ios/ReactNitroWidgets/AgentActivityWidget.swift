@@ -105,7 +105,6 @@ private struct AgentActivityWidgetView: View {
     let rows = (props?.activities ?? []).sorted {
       AgentPhaseStyle.priority($0.phase) < AgentPhaseStyle.priority($1.phase)
     }
-    let shown = Array(rows.prefix(accessory || small ? 2 : 4))
     let attentionCount = rows.filter {
       $0.phase == "waiting_for_approval" || $0.phase == "waiting_for_input"
     }.count
@@ -146,75 +145,71 @@ private struct AgentActivityWidgetView: View {
       ? .clear
       : Color(hex: colorScheme == .light ? "#ffffff" : "#1c1c1e")
 
-    VStack(alignment: .leading, spacing: accessory ? 2 : 8) {
-      HStack(spacing: 6) {
+    VStack(alignment: .leading, spacing: accessory ? 2 : 9) {
+      HStack(spacing: 7) {
         if !accessory {
-          T3MarkLogo(height: 13, color: .primary)
+          AlCodeMark(height: 16, monochrome: monochrome)
         }
         Text(summary.isEmpty && accessory ? "T3 Code" : summary)
           .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(accessory ? .primary : summaryTint)
           .lineLimit(1)
-        Spacer(minLength: 0)
       }
-      if !shown.isEmpty {
-        VStack(alignment: .leading, spacing: accessory ? 1 : small ? 6 : 5) {
-          ForEach(Array(shown.enumerated()), id: \.offset) { _, row in
-            if small || accessory {
-              VStack(alignment: .leading, spacing: 1) {
-                Text(row.threadTitle)
-                  .font(.system(size: accessory ? 13 : 12, weight: .semibold))
-                  .foregroundStyle(.primary)
-                  .lineLimit(1)
-                Text(row.status)
-                  .font(.system(size: 11, weight: .medium))
-                  .foregroundStyle(
-                    AgentPhaseStyle.color(
-                      row.phase,
-                      colorScheme: colorScheme,
-                      monochrome: monochrome
-                    )
-                  )
-                  .lineLimit(1)
-              }
-            } else {
-              AgentActivityRowLink(row: row) {
-                HStack(spacing: 7) {
-                  Text(row.threadTitle)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                  Text(row.projectTitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                  Spacer(minLength: 8)
-                  Text(row.status)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(
-                      AgentPhaseStyle.color(
-                        row.phase,
-                        colorScheme: colorScheme,
-                        monochrome: monochrome
-                      )
-                    )
-                    .layoutPriority(1)
-                }
-              }
-            }
-          }
-        }
-      } else {
+      if rows.isEmpty {
         Text(emptyMessage)
           .font(.system(size: 12))
           .foregroundStyle(.secondary)
           .lineLimit(2)
-      }
-      if !accessory {
-        Spacer(minLength: 0)
+      } else if small || accessory {
+        VStack(alignment: .leading, spacing: accessory ? 2 : 7) {
+          ForEach(Array(rows.prefix(2).enumerated()), id: \.offset) { _, row in
+            compactRow(row, showsStatus: small, monochrome: monochrome)
+          }
+        }
+      } else {
+        AgentActivityThreads(
+          rows: Array(rows.prefix(4)),
+          detailed: rows.count <= 2,
+          colorScheme: colorScheme,
+          monochrome: monochrome,
+          isLuminanceReduced: false
+        )
       }
     }
+    .frame(
+      maxWidth: .infinity,
+      maxHeight: .infinity,
+      alignment: accessory ? .leading : .topLeading
+    )
     .widgetURL(deepLinkURL)
     .containerBackground(background, for: .widget)
+  }
+
+  private func compactRow(
+    _ row: AgentActivityRow,
+    showsStatus: Bool,
+    monochrome: Bool
+  ) -> some View {
+    let tint = AgentPhaseStyle.color(
+      row.phase, colorScheme: colorScheme, monochrome: monochrome)
+    return HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Image(systemName: AgentPhaseStyle.symbol(row.phase))
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(tint)
+        .widgetAccentable()
+        .accessibilityLabel(row.status)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(row.threadTitle)
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(.primary)
+        if showsStatus {
+          Text(row.status)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+        }
+      }
+      .lineLimit(1)
+    }
   }
 }

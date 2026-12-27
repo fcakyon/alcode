@@ -1,3 +1,4 @@
+import { menuBarUsagePaces } from "./usagePaces.ts";
 import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
@@ -7,7 +8,6 @@ import {
   desktopMenuBarStatusEqual,
   desktopMenuBarThreadsEqual,
   EMPTY_DESKTOP_MENU_BAR_STATUS,
-  menuBarUsagePaces,
 } from "./menuBarStatus.ts";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 

@@ -52,7 +52,7 @@ function makeSnapshotAtom(resolve: MessageResolver) {
     buildSubscriptionUsageSnapshot(
       get(settledPresentationsAtom),
       "t3nitro://settings/usage?tab=limits",
-      Platform.OS === "android" ? Infinity : 6,
+      Platform.OS === "android" ? "android" : "ios",
       resolve,
     ),
   ).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));

@@ -10,7 +10,10 @@ import {
 } from "@t3tools/contracts/server";
 import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { describe, expect, it } from "vite-plus/test";
-import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import {
+  buildSubscriptionUsageSnapshot,
+  subscriptionUsageTimeline,
+} from "./subscriptionUsageSnapshot";
 
 const checkedAt = "2026-09-05T12:00:00.000Z";
 const now = Date.parse(checkedAt);
@@ -54,6 +57,7 @@ describe("subscription widget snapshots", () => {
     const snapshot = buildSubscriptionUsageSnapshot(
       presentations([provider({ displayName: "private@example.com" })]),
       deepLink,
+      "android",
     );
     expect(snapshot.checkedAt).toBe(now);
     expect(snapshot.providers[0]).toMatchObject({
@@ -63,6 +67,38 @@ describe("subscription widget snapshots", () => {
     });
     expect(snapshot.url).toBe(deepLink);
     expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
+  });
+  it("orders accounts by observed pace and drops expired readings from the iOS timeline", () => {
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations(
+        [20, 80].map((usedPercent, index) =>
+          provider({
+            instanceId: ProviderInstanceId.make("codex-" + index),
+            auth: { status: "authenticated", email: "user" + index + "@example.com" },
+            displayName: index ? "Work" : "Personal",
+            usageLimits: {
+              checkedAt,
+              windows: [{ ...window, label: "Session", usedPercent, windowDurationMins: 20 }],
+            },
+          }),
+        ),
+      ),
+      deepLink,
+      "ios",
+    );
+    expect(snapshot.paces?.map((row) => [row.label, row.session?.margin])).toEqual([
+      ["Codex · Work", -30],
+      ["Codex · Personal", 30],
+    ]);
+    const timeline = subscriptionUsageTimeline(snapshot, now);
+    expect(timeline[0]?.props.paces?.[0]?.session).toMatchObject({
+      target: 50,
+      reset: "10m",
+      resetSpoken: "resets in 10m",
+      remaining: 20,
+      over: true,
+    });
+    expect(timeline[1]?.props.paces).toEqual([]);
   });
   it("uses the freshest copy of an account across environments before pooling", () => {
     const input = presentations();
@@ -79,7 +115,7 @@ describe("subscription widget snapshots", () => {
         ],
       },
     });
-    const snapshot = buildSubscriptionUsageSnapshot(input, deepLink);
+    const snapshot = buildSubscriptionUsageSnapshot(input, deepLink, "android");
     expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
     expect(snapshot.providers[0]?.windows[0]?.remaining).toBe(20);
   });
@@ -128,6 +164,7 @@ describe("subscription widget snapshots", () => {
     const before = buildSubscriptionUsageSnapshot(
       makePresentations([initialProvider], [initialHub]),
       deepLink,
+      "android",
     );
     expect(before.checkedAt).toBe(now);
     expect(before.providers.map((entry) => entry.expiresAt)).toEqual([
@@ -171,6 +208,7 @@ describe("subscription widget snapshots", () => {
     const after = buildSubscriptionUsageSnapshot(
       makePresentations(updatedProviders, updatedSources),
       deepLink,
+      "android",
     );
     expect(after.checkedAt).toBe(tenMinutesLaterMs);
     expect(after.providers.map((entry) => entry.expiresAt)).toEqual([
