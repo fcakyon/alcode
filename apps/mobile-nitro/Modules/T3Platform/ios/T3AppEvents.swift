@@ -30,6 +30,7 @@ public final class T3AppEvents: NSObject, UNUserNotificationCenterDelegate, @unc
   /// only delivered to a delegate set before launch finishes.
   public func install() {
     UNUserNotificationCenter.current().delegate = self
+    T3LiveActivityManager.shared.observe()
   }
 
   public func open(_ url: URL) {

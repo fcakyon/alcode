@@ -573,6 +573,10 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     listener: Callback<(activityId: String, pushToken: String) -> Unit>?,
   ) {}
 
+  override fun getLiveActivityPushToStartToken(): String? = null
+
+  override fun setLiveActivityPushToStartTokenListener(listener: Callback<() -> Unit>?) {}
+
   override fun configureAndroidAgentNotifications(
     deviceId: String,
     userId: String,

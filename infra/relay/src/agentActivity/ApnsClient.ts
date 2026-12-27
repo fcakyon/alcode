@@ -10,7 +10,11 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { ApnsEnvironment, type ApnsCredentials } from "../Config.ts";
 import { aggregateExpiresAt } from "./agentActivityAggregate.ts";
-import { MAX_SUMMARY_TEXT_LENGTH, truncateText } from "./agentActivityPayloads.ts";
+import {
+  isWorkingActivity,
+  MAX_SUMMARY_TEXT_LENGTH,
+  truncateText,
+} from "./agentActivityPayloads.ts";
 import type { ApnsLiveActivityAlert, ApnsNotificationPayload } from "./apnsDeliveryJobs.ts";
 import type { ApnsJwtEncodingError, ApnsJwtSigningError } from "./apnsJwt.ts";
 import * as ApnsProviderTokens from "./ApnsProviderTokens.ts";
@@ -20,7 +24,6 @@ export { ApnsJwtEncodingError, ApnsJwtSigningError } from "./apnsJwt.ts";
 const LIVE_ACTIVITY_NAME = "AgentActivity";
 // Bound sending and reading separately so neither stage can hold a batch open.
 const APNS_HTTP_STAGE_TIMEOUT = "10 seconds";
-// Hosts re-publish working threads every few minutes, so a card that stops hearing from one is stale.
 const STALE_AFTER_SECONDS = 10 * 60;
 const DISMISS_AFTER_SECONDS = 5 * 60;
 // Without final content, the card freezes at stale state; dismiss it promptly.
@@ -28,7 +31,7 @@ const CONTENTLESS_DISMISS_AFTER_SECONDS = 15;
 const MAX_LIVE_ACTIVITY_PAYLOAD_BYTES = 4096;
 const MIN_FITTED_TEXT_LENGTH = 8;
 
-const ApnsLiveActivityEventSchema = Schema.Literals(["update", "end"]);
+const ApnsLiveActivityEventSchema = Schema.Literals(["start", "update", "end"]);
 export type ApnsLiveActivityEvent = typeof ApnsLiveActivityEventSchema.Type;
 
 const ApnsRequestKindSchema = Schema.Literals(["live-activity", "push-notification"]);
@@ -100,7 +103,7 @@ type MakeLiveActivityRequestInput =
       readonly alert?: ApnsLiveActivityAlert | null;
     })
   | (LiveActivityRequestBase & {
-      readonly event: "update";
+      readonly event: "start" | "update";
       readonly state: RelayAgentActivityAggregateState;
       readonly alert?: ApnsLiveActivityAlert | null;
     });
@@ -198,6 +201,14 @@ function buildLiveActivityRequest(input: MakeLiveActivityRequestInput): ApnsLive
       aps: {
         timestamp,
         event: input.event,
+        ...(input.event === "start"
+          ? {
+              "attributes-type": "LiveActivityAttributes",
+              attributes: {},
+              "input-push-token": 1,
+              alert: { title: state.title, body: state.subtitle },
+            }
+          : {}),
         ...(input.event === "update" && input.alert ? liveActivityAlertPayload(input.alert) : {}),
         "content-state": contentState(state),
         "stale-date": staleDateSeconds(state, timestamp),
@@ -210,7 +221,7 @@ function buildLiveActivityRequest(input: MakeLiveActivityRequestInput): ApnsLive
 // nothing working gets no further push, so it stays current for as long as the relay shows its rows.
 function staleDateSeconds(state: RelayAgentActivityAggregateState, nowSeconds: number): number {
   const staleAt = nowSeconds + STALE_AFTER_SECONDS;
-  if (state.activities.some((row) => row.phase === "running" || row.phase === "starting")) {
+  if (state.activities.some(isWorkingActivity)) {
     return staleAt;
   }
   const expiresAtSeconds = Math.floor(aggregateExpiresAt(state) / 1_000);

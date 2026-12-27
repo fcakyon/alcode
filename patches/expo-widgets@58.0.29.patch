@@ -237,7 +237,29 @@ diff --git a/ios/WidgetsModule.swift b/ios/WidgetsModule.swift
 index 285136b3774e531b35c1a3e832506f93f61654be..d36eac46f435a78afda1724d92d685f3fb19406b 100644
 --- a/ios/WidgetsModule.swift
 +++ b/ios/WidgetsModule.swift
-@@ -97,6 +97,10 @@ public final class WidgetsModule: Module {
+@@ -12,2 +12,3 @@
+ public final class WidgetsModule: Module {
+   var pushToStartTokenObserverTask: Task<Void, Never>?
++  var activityObserverTask: Task<Void, Never>?
+@@ -18,1 +19,16 @@
+-    Events(onPushToStartTokenReceived, onTokenReceived, onUserInteraction)
++    Events(onPushToStartTokenReceived, onTokenReceived, onUserInteraction, "onExpoWidgetsActivityStarted")
++
++    OnStartObserving("onExpoWidgetsActivityStarted") {
++      if #available(iOS 16.2, *) {
++        activityObserverTask = Task { [weak self] in
++          for await activity in Activity<LiveActivityAttributes>.activityUpdates {
++            self?.sendEvent("onExpoWidgetsActivityStarted", ["id": activity.id])
++          }
++        }
++      }
++    }
++
++    OnStopObserving("onExpoWidgetsActivityStarted") {
++      activityObserverTask?.cancel()
++      activityObserverTask = nil
++    }
+@@ -97,6 +113,10 @@ public final class WidgetsModule: Module {
        Function("getInstances") { (liveActivity: LiveActivityFactory) in
          try liveActivity.getInstances()
        }
