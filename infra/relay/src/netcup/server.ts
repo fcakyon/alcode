@@ -20,6 +20,7 @@ import * as Relay from "../runtime.ts";
 import * as Settings from "../Config.ts";
 import { RelayDb } from "../db.ts";
 import * as Activity from "../agentActivity/AgentActivityPublisher.ts";
+import * as Connector from "../environments/EnvironmentConnector.ts";
 import * as Hosts from "../environments/HostRequests.ts";
 import * as Hooks from "../hooks/HookForwarder.ts";
 import { MobileTelemetry } from "../mobileTelemetry/MobileTelemetry.ts";
@@ -29,6 +30,7 @@ import { makeClient } from "../environments/ManagedTunnelBinding.ts";
 import { pocketBase } from "./identity.ts";
 import * as Jobs from "./jobs.ts";
 import * as Inbox from "./inbox.ts";
+import { SharedCache } from "../SharedCache.ts";
 
 function limiter(rule: { limit: number; periodSeconds: number }) {
   const counts = new Map<string, number>();
@@ -48,6 +50,9 @@ const limits = Layer.mergeAll(
   Layer.succeed(Hosts.HostRequestRateLimiter, {
     allowCreate: limiter(Hosts.HOST_REQUEST_CREATE_RATE_LIMIT),
   }),
+  Layer.succeed(Connector.ConnectProofRateLimiter, {
+    allow: limiter(Connector.CONNECT_PROOF_RATE_LIMIT),
+  }),
   Layer.succeed(Activity.AgentActivityPublishRateLimiter, {
     allow: limiter(Activity.AGENT_ACTIVITY_PUBLISH_RATE_LIMIT),
   }),
@@ -61,6 +66,12 @@ const limits = Layer.mergeAll(
     ),
   }),
 );
+
+// Postgres runs beside this server, so every read misses and falls through to it.
+const sharedCache = Layer.succeed(SharedCache, {
+  get: Effect.fn("SharedCache.get")(() => Effect.undefined),
+  put: Effect.fn("SharedCache.put")(() => Effect.void),
+});
 
 const start = Effect.gen(function* () {
   const issuer = yield* Config.NonEmptyString("PUBLIC_URL");
@@ -116,7 +127,7 @@ const start = Effect.gen(function* () {
     },
   ).pipe(Layer.provide(CloudflareApiPause.layer), Layer.provide(Relay.layerWebcrypto));
   const services = Relay.layerRelayRuntime.pipe(
-    Layer.provideMerge(Layer.mergeAll(provider, Jobs.layer, Inbox.layer, auth.layer)),
+    Layer.provideMerge(Layer.mergeAll(provider, Jobs.layer, Inbox.layer, auth.layer, sharedCache)),
     Layer.provideMerge(Layer.succeed(RelayDb, db)),
     Layer.provideMerge(config),
     Layer.provideMerge(NodeHttpClient.layerUndiciOptions({ allowH2: true })),

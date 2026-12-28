@@ -65,7 +65,7 @@ const FCM_QUEUE: QueueConfig = {
 const TUNNEL_RELEASE_QUEUE: QueueConfig = {
   queue: "tunnel_release",
   batchSize: 20,
-  maxRetries: 5,
+  maxRetries: ManagedEndpointReleaseQueue.RELEASE_MAX_RETRIES,
   retryDelayMs: 60_000,
   leaseMs: 300_000,
   scrubPayloadOnDeadLetter: false,

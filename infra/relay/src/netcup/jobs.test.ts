@@ -238,6 +238,8 @@ describe("Netcup PostgreSQL relay queues", () => {
                   },
                 ],
               }),
+              // Updates without an alert skip the claim this test holds.
+              alert: { title: secretTitle, body: "Approval required" },
               createdAt: nowIso,
               expiresAt: expiresAtForJob(START_TIME),
             }),
