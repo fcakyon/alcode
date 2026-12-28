@@ -142,7 +142,11 @@ import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { getNativeVoice } from "../../state/voice.ts";
-import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
+import {
+  serverEnvironment,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+} from "../../state/server.ts";
 import { declineForSend } from "../../state/threadRequests.ts";
 import {
   armLiveActivityForThread,
@@ -940,7 +944,7 @@ export const Composer = memo(function Composer(props: {
     (presentation) => presentation?.connection.phase === "connected",
   );
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const operateDenied = connected && !canOperate;
+  const operateDenied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const modelUnavailable =
     connected && isModelSelectionUnavailable(picks.config, picks.selection, picks.projectId);
   const attachments = useDraftAttachments(draftKey);

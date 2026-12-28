@@ -23,7 +23,8 @@ import { ConnectionTransientError } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { IndirectUploadRoute } from "../connection/routes.ts";
 import { translatableDetail } from "../errors/translatable.ts";
-import { isLostTransportCause } from "../rpc/client.ts";
+import { awaitSession } from "../operations/commands.ts";
+import { isLostTransportCause, request } from "../rpc/client.ts";
 import { createCheckHttpOriginCommand } from "./connections.ts";
 import {
   createEnvironmentRpcCommand,
@@ -39,6 +40,11 @@ export function createAttachmentEnvironmentAtoms<R, E>(
     createUploadUrl: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:attachments:create-upload-url",
       tag: WS_METHODS.attachmentsCreateUploadUrl,
+      // A message sent while reconnecting waits for the session, so its uploads wait too.
+      execute: (input) =>
+        Effect.interruptible(awaitSession()).pipe(
+          Effect.andThen(request(WS_METHODS.attachmentsCreateUploadUrl, input)),
+        ),
     }),
     remove: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:attachments:delete",
