@@ -35,20 +35,6 @@ jobs:
           echo "$HOME/.local/share/vite-plus/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/share/vite-plus/fallback-bin" >> "$GITHUB_PATH"
 
-      - name: Checkout package metadata
-        env:
-          GIT_TERMINAL_PROMPT: "0"
-        run: |
-          set -euo pipefail
-          sha="${GITHUB_SHA:-$SHA_REF}"
-          repo="${GITHUB_REPOSITORY:-fcakyon/alcode}"
-          server_url="${GITHUB_SERVER_URL:-https://github.com}"
-          git init .
-          git remote add origin "${server_url}/${repo}.git"
-          git fetch --no-tags --depth=1 origin "$sha"
-          git sparse-checkout set --no-cone /apps/desktop/package.json
-          git checkout --detach FETCH_HEAD
-
       - id: release_meta
         name: Resolve version, create draft release, and dispatch Linux + Windows build
         env:
@@ -63,7 +49,6 @@ jobs:
           vars_file="$(mktemp)"
           trap 'rm -f "$vars_file"' EXIT
           node -e '
-            const fs = require("node:fs")
             const { execFileSync } = require("node:child_process")
             const repo = process.env.RELEASE_REPO
             const sha = process.env.RELEASE_SHA
@@ -98,7 +83,18 @@ jobs:
                 existingDraft.name || `AlCode Nightly ${version} (${shortSha})`,
               )
             } else {
-              const rawPkg = JSON.parse(fs.readFileSync("apps/desktop/package.json", "utf8"))
+              const rawPkg = JSON.parse(
+                execFileSync(
+                  "gh",
+                  [
+                    "api",
+                    "-H",
+                    "Accept: application/vnd.github.raw",
+                    `repos/${repo}/contents/apps/desktop/package.json?ref=${sha}`,
+                  ],
+                  { encoding: "utf8" },
+                ),
+              )
               const stable = String(rawPkg.version).replace(/[-+].*$/, "")
               const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(stable)
               if (!m) throw new Error("Invalid desktop package version: " + rawPkg.version)
@@ -209,7 +205,7 @@ jobs:
           server_url="${GITHUB_SERVER_URL:-https://github.com}"
           git init .
           git remote add origin "${server_url}/${repo}.git"
-          git fetch --no-tags --depth=1 origin "$sha"
+          git fetch --no-tags --depth=1 --filter=blob:none origin "$sha"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
           git -c checkout.workers=0 checkout --detach FETCH_HEAD
 

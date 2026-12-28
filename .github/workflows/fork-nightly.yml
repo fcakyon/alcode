@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           git init .
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git fetch --no-tags --depth=1 origin "$TARGET_SHA"
+          git fetch --no-tags --depth=1 --filter=blob:none origin "$TARGET_SHA"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
           git -c checkout.workers=0 checkout --detach FETCH_HEAD
           echo "TARGET_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
