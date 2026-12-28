@@ -16,8 +16,8 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("./session", () => ({
-  readEnvironmentScope: (environmentId: string, scope: string) =>
-    scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId),
+  readEnvironmentScopeDenied: (environmentId: string, scope: string) =>
+    scope !== AuthOrchestrationOperateScope || !state.grantedEnvironments.has(environmentId),
 }));
 vi.mock("@t3tools/client-runtime/state/attachments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@t3tools/client-runtime/state/attachments")>()),

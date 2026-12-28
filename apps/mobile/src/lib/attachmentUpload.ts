@@ -22,7 +22,7 @@ import * as Option from "effect/Option";
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";
 import { attachmentEnvironment } from "../state/attachments";
-import { environmentSession, readEnvironmentScope } from "../state/session";
+import { environmentSession, readEnvironmentScopeDenied } from "../state/session";
 import { resolveOwnedComposerAttachmentFileUri } from "./composerAttachmentFiles";
 import { retainComposerAttachmentFileForPreview } from "./composerAttachmentPreviewRetention";
 import {
@@ -74,7 +74,7 @@ export async function releasePendingAttachmentUploads(
   attachmentIds: ReadonlyArray<string>,
 ): Promise<void> {
   const deleteOnce = async (attachmentId: string): Promise<boolean> => {
-    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+    if (readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope)) {
       throw new Error("This connection cannot delete pending attachments.");
     }
     const result = await runAtomCommand(
@@ -209,7 +209,6 @@ const UPLOAD_STALL_CHECK_MS = 10_000;
 const RETRYABLE_UPLOAD_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 async function uploadFileBytes(
-  environmentId: EnvironmentId,
   attachment: DraftComposerAttachment,
   url: string,
   signal: AbortSignal,
@@ -218,9 +217,6 @@ async function uploadFileBytes(
 ): Promise<void> {
   const { File, FileMode, Paths, UploadType } = await import("expo-file-system");
   if (signal.aborted) throw new Error("Upload cancelled.");
-  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
-    throw translatableError(msg("This connection cannot upload attachments."));
-  }
   const fileUri = attachment.fileUri;
   const inlineDataUrl = attachment.type === "image" ? attachment.dataUrl : undefined;
   if (fileUri === undefined && inlineDataUrl === undefined) {
@@ -295,7 +291,7 @@ async function uploadFileBytes(
 }
 
 function requireUploadAccess(environmentId: EnvironmentId): void {
-  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+  if (readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope)) {
     throw translatableError(msg("This connection cannot upload attachments."));
   }
 }
@@ -333,15 +329,6 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
     try: () => requireUploadAccess(environmentId),
     catch: attachmentUploadError,
   });
-  if (
-    Option.isNone(
-      appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
-    )
-  ) {
-    return yield* attachmentUploadError(
-      translatableError(msg("The environment is not connected.")),
-    );
-  }
   const checkHttpOrigin = () => {
     void runAtomCommand(appAtomRegistry, attachmentEnvironment.checkHttpOrigin, environmentId, {
       reportFailure: false,
@@ -356,7 +343,7 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
     upload: attachmentUploadInput(attachment),
     // Resolve at transfer time; reconnects may change the base URL.
     resolveUploadUrl: (relativeUrl) => {
-      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return null;
+      if (readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope)) return null;
       const connection = appAtomRegistry.get(
         environmentSession.preparedConnectionValueAtom(environmentId),
       );
@@ -366,8 +353,7 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
     },
     transport: (url) =>
       Effect.tryPromise({
-        try: (signal) =>
-          uploadFileBytes(environmentId, attachment, url, signal, onProgress, checkHttpOrigin),
+        try: (signal) => uploadFileBytes(attachment, url, signal, onProgress, checkHttpOrigin),
         catch: attachmentUploadError,
       }),
   });
@@ -379,7 +365,7 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
   }
   return yield* attachmentUploadError(
     result.step === "resolve-url" &&
-      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+      readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope)
       ? translatableError(msg("This connection cannot upload attachments."))
       : result.error instanceof Error
         ? result.error

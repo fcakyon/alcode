@@ -62,12 +62,7 @@ import { readComposerDraft, setNewChatTarget } from "./composerDrafts.ts";
 import { environmentPresentations } from "./environments.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
-import {
-  environmentSession,
-  readEnvironmentScope,
-  serverEnvironment,
-  sessionHasScope,
-} from "./server.ts";
+import { environmentSession, serverEnvironment, sessionHasScope } from "./server.ts";
 
 /** A picked photo, video or file waiting in a composer, copied into the app's cache. */
 export type DraftAttachment = PickedAttachment & {
@@ -326,9 +321,6 @@ const uploadAttachment = Effect.fn("ComposerAttachments.upload")(function* (
   onProgress: (progress: number) => void,
 ) {
   const { environmentId, attachment } = request;
-  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
-    return yield* attachmentUploadError(new Error("This connection cannot upload attachments."));
-  }
   const upload = yield* Effect.try({
     try: () => uploadInput(attachment),
     catch: attachmentUploadError,

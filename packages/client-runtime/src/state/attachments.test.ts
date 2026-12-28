@@ -5,14 +5,31 @@ import type {
   AttachmentDeleteInput,
 } from "@t3tools/contracts/assets";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as TestClock from "effect/testing/TestClock";
+import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
+import {
+  AVAILABLE_CONNECTION_STATE,
+  type PreparedConnection,
+  PrimaryConnectionTarget,
+  type SupervisorConnectionState,
+} from "../connection/model.ts";
+import * as EnvironmentRegistry from "../connection/registry.ts";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import type { RpcSession } from "../rpc/session.ts";
 import type { AtomCommand } from "./runtime.ts";
 import {
   addedOrderIndex,
   beginAttachmentAddition,
+  createAttachmentEnvironmentAtoms,
   endAttachmentAddition,
   insertInAddedOrder,
   previewFileMimeType,
@@ -115,6 +132,77 @@ describe("runAttachmentUploadCycle", () => {
     }),
   );
 });
+
+it.effect("an upload started while reconnecting waits for the session, and cancels at once", () =>
+  Effect.gen(function* () {
+    const minted: string[] = [];
+    const session = yield* SubscriptionRef.make(Option.none<RpcSession>());
+    const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
+      target: new PrimaryConnectionTarget({
+        environmentId,
+        label: "Host",
+        httpBaseUrl: "https://host.example.test",
+        wsBaseUrl: "wss://host.example.test",
+      }),
+      state: yield* SubscriptionRef.make<SupervisorConnectionState>({
+        ...AVAILABLE_CONNECTION_STATE,
+        phase: "connecting",
+      }),
+      session,
+      prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
+      connect: Effect.void,
+      disconnect: Effect.void,
+      retryNow: Effect.void,
+    });
+    const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (_id, effect) =>
+      Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+    const commands = createAttachmentEnvironmentAtoms(
+      Atom.runtime(
+        Layer.mergeAll(
+          Layer.succeed(
+            EnvironmentRegistry.EnvironmentRegistry,
+            EnvironmentRegistry.EnvironmentRegistry.of({
+              run,
+            } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]),
+          ),
+          Layer.succeed(Clock.Clock, yield* Clock.Clock),
+        ),
+      ),
+    );
+    const atoms = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (made) =>
+      Effect.sync(() => made.dispose()),
+    );
+    const upload = (name: string) =>
+      runAttachmentUploadCycle({
+        registry: atoms,
+        createUploadUrl: commands.createUploadUrl,
+        remove,
+        environmentId,
+        upload: { ...uploadInput, name },
+        resolveUploadUrl: (relativeUrl) => relativeUrl,
+        transport: () => Effect.void,
+      }).pipe(Effect.forkChild({ startImmediately: true }));
+
+    const cancelled = yield* upload("cancelled");
+    const kept = yield* upload("kept");
+    yield* TestClock.adjust("10 seconds");
+    yield* Fiber.interrupt(cancelled);
+    yield* SubscriptionRef.set(
+      session,
+      Option.some({
+        client: {
+          [WS_METHODS.attachmentsCreateUploadUrl]: ({ name }: AttachmentCreateUploadUrlInput) =>
+            Effect.sync(() => {
+              minted.push(name);
+              return { attachmentId: name, relativeUrl: `/${name}`, expiresAt: 1 };
+            }),
+        },
+      } as unknown as RpcSession),
+    );
+    expect(yield* Fiber.join(kept)).toEqual({ status: "uploaded", attachmentId: "kept" });
+    expect(minted).toEqual(["kept"]);
+  }),
+);
 
 describe("previewFileMimeType", () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);

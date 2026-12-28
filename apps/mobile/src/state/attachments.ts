@@ -10,7 +10,7 @@ import { msg } from "gt-react-native";
 import { withI18nMessage } from "@t3tools/client-runtime/errors";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { readEnvironmentScope } from "./session";
+import { readEnvironmentScopeDenied } from "./session";
 
 const denial = msg("This connection cannot change attachments.");
 
@@ -21,9 +21,8 @@ function requireAttachmentWriteAccess<W extends { readonly environmentId: Enviro
     ...command,
     run: (registry, input) =>
       Effect.suspend((): Effect.Effect<A, E | EnvironmentAuthorizationError> =>
-        readEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope)
-          ? command.run(registry, input)
-          : Effect.fail(
+        readEnvironmentScopeDenied(input.environmentId, AuthOrchestrationOperateScope)
+          ? Effect.fail(
               withI18nMessage(
                 new EnvironmentAuthorizationError({
                   message: denial,
@@ -31,7 +30,8 @@ function requireAttachmentWriteAccess<W extends { readonly environmentId: Enviro
                 }),
                 denial,
               ),
-            ),
+            )
+          : command.run(registry, input),
       ),
   };
 }

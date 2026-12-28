@@ -126,6 +126,7 @@ vi.mock("./session", async () => {
   const Option = await import("effect/Option");
   return {
     readEnvironmentScope: () => native.canOperate,
+    readEnvironmentScopeDenied: () => !native.canOperate,
     useEnvironmentsWithScope: () => new Set(["environment-1"]),
     environmentSession: {
       preparedConnectionValueAtom: Atom.family(() =>

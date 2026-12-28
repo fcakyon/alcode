@@ -407,7 +407,7 @@ const nextSession = (
     (supervisor.closed ?? Effect.never).pipe(Effect.as(Option.none())),
   ]);
 
-const awaitSession = Effect.fn("EnvironmentCommands.awaitSession")(function* () {
+export const awaitSession = Effect.fn("EnvironmentCommands.awaitSession")(function* () {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   if (Option.isNone(yield* SubscriptionRef.get(supervisor.session)))
     yield* nextSession(supervisor, Option.none()).pipe(Effect.timeoutOption(UNSENT_MESSAGE_WAIT));
