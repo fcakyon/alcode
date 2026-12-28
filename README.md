@@ -7,7 +7,7 @@
 <h1 align="center">AkyonLabs Code</h1>
 
 > [!NOTE]
-> AlCode is an unofficial fork of T3 Code. It is independent of T3 Tools, Inc.
+> AlCode is a fork of T3 Code. It is independent of T3 Tools, Inc.
 > See the [AlCode changelog](./alcode-changelog.md) for features, refactors, fixes and deployment changes relative to upstream.
 
 <p align="center">The open-source control plane for coding agents.</p>
