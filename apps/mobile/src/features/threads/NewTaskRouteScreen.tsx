@@ -17,7 +17,7 @@ import {
   groupIconFallbacks,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { resolveScratchTarget } from "@t3tools/client-runtime/operations/projects";
+import { resolveScratchTarget } from "@t3tools/client-runtime/operations/scratch-target";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

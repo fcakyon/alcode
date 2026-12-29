@@ -54,7 +54,7 @@ export function LabsSettingsPanel() {
         <BroadcastModeRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         <FoldBackgroundUpdatesRow />
-        {/* The sign-in provider is only mounted when this build has T3 Connect. */}
+        {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
@@ -305,7 +305,7 @@ function GuestLinksRowWithSignIn() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const { isSignedIn, openSignIn } = useCloudAuth();
-  // `isSignedIn` is undefined until the sign-in provider loads.
+  // `isSignedIn` is undefined until Clerk loads.
   if (isSignedIn !== false) return <GuestLinksRow />;
   return (
     <SettingsRow

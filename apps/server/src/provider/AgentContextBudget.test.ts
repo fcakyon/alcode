@@ -109,6 +109,7 @@ import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
+import alcodeBudget from "./agentContextBudget.alcode.json" with { type: "json" };
 import budget from "./agentContextBudget.json" with { type: "json" };
 
 const layerOfflineHttpClient = Layer.succeed(
@@ -392,8 +393,15 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
 
       expect(
         measured,
-        "Set agentContextBudget.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",
-      ).toEqual(budget);
+        "Set agentContextBudget.alcode.json to the measured values minus agentContextBudget.json. Before you cut text to fit, run the evals that cover it (evals/README.md).",
+      ).toEqual({
+        // AlCode's own additions, kept apart so upstream's file merges untouched.
+        claudeSystemAppendBytes:
+          budget.claudeSystemAppendBytes + alcodeBudget.claudeSystemAppendBytes,
+        codexAdditionalContextBytes:
+          budget.codexAdditionalContextBytes + alcodeBudget.codexAdditionalContextBytes,
+        mcpToolListJsonBytes: budget.mcpToolListJsonBytes + alcodeBudget.mcpToolListJsonBytes,
+      });
     }),
   );
 });
