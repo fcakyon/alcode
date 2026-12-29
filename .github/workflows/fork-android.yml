@@ -49,11 +49,10 @@ jobs:
           echo "code=$(( $(date -ud "$date" +%s) / 86400 * 10000 + build ))" >> "$GITHUB_OUTPUT"
           echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Build the release app
+      - name: Build and open the release app
         id: build
         uses: ./.github/actions/fork-build-android
         with:
-          abi: arm64-v8a
           version-code: ${{ steps.version.outputs.code }}
           version-name: ${{ steps.version.outputs.name }}
 
