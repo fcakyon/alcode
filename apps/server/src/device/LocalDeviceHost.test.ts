@@ -214,6 +214,66 @@ describe("AgentDevice startup", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("strips group and other write bits from baseDir before starting agent-device", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      let observedMode = -1;
+      const { host, baseDir } = yield* agentFixture((stateDir) => {
+        const root = path.dirname(path.dirname(path.dirname(stateDir)));
+        return fs.stat(root).pipe(
+          Effect.orDie,
+          Effect.tap((info) =>
+            Effect.sync(() => {
+              observedMode = info.mode & 0o777;
+            }),
+          ),
+          Effect.andThen(
+            fs.writeFileString(
+              `${stateDir}/daemon.json`,
+              JSON.stringify({ httpPort: 12345, token: "test-token" }),
+            ),
+          ),
+          Effect.orDie,
+          Effect.as(processOutput(0)),
+        );
+      });
+      yield* fs.chmod(baseDir, 0o775);
+      yield* host.ensureAgentReady(() => Effect.void);
+      expect(observedMode & 0o022).toBe(0);
+      expect((yield* fs.stat(baseDir)).mode & 0o777).toBe(0o755);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reports daemon_state_root_unsafe with the offending path and chmod hint", () =>
+    Effect.gen(function* () {
+      const stdout = JSON.stringify({
+        success: false,
+        error: {
+          code: "COMMAND_FAILED",
+          message: "Refusing to use the daemon state directory",
+          details: {
+            reason: "daemon_state_root_unsafe",
+            component: "/home/test",
+            problem: "group-or-other-writable-ancestor",
+          },
+        },
+      });
+      const { host } = yield* agentFixture(() => Effect.succeed(processOutput(1, stdout)));
+      const error = yield* host.ensureAgentReady(() => Effect.void).pipe(Effect.flip);
+      expect(error).toMatchObject({
+        _tag: "AgentDeviceStartError",
+        reason: "daemon_state_root_unsafe",
+        unsafeComponent: "/home/test",
+        unsafeProblem: "group-or-other-writable-ancestor",
+        exitCode: 1,
+      });
+      expect(error.message).toContain("/home/test");
+      expect(error.message).toContain("chmod go-w");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   // regression: #51442 a registration without a start time left the client waiting forever
   it.effect("reports an unproven daemon registration when startup times out on it", () =>
     Effect.gen(function* () {
