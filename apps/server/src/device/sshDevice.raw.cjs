@@ -249,26 +249,19 @@ async function install(name, version, entry) {
     console.log(JSON.stringify({ nodePath: process.execPath, platforms, tools: versions() }));
     return;
   }
-  const ensurePrivateDirs = () => {
-    fs.mkdirSync(state, { recursive: true, mode: 0o700 });
-    if (process.platform === "win32") return;
-    const uid = process.getuid?.();
+  fs.mkdirSync(state, { recursive: true, mode: 0o700 });
+  try {
     const baseDir = path.dirname(root);
-    if (uid !== undefined && baseDir !== root) {
-      try {
-        const info = fs.lstatSync(baseDir);
-        if (info.isDirectory() && info.uid === uid && (info.mode & 0o022) !== 0)
-          fs.chmodSync(baseDir, info.mode & 0o777 & ~0o022);
-      } catch {}
-    }
-    for (const dir of [root, path.dirname(state), state]) {
-      try {
-        const info = fs.lstatSync(dir);
-        if (info.isDirectory() && (info.mode & 0o777) !== 0o700) fs.chmodSync(dir, 0o700);
-      } catch {}
-    }
-  };
-  ensurePrivateDirs();
+    const info = fs.lstatSync(baseDir);
+    if (info.isDirectory() && info.uid === process.getuid?.() && (info.mode & 0o022) !== 0)
+      fs.chmodSync(baseDir, info.mode & 0o755);
+  } catch {}
+  for (const dir of [root, path.dirname(state), state]) {
+    try {
+      const info = fs.lstatSync(dir);
+      if (info.isDirectory() && (info.mode & 0o777) !== 0o700) fs.chmodSync(dir, 0o700);
+    } catch {}
+  }
   // Serialize starts and stops for this environment/host owner, including agent startup.
   const hostLock = path.join(state, "runtime.lock");
   const releaseHost = await acquireLock(hostLock);
@@ -462,24 +455,8 @@ async function install(name, version, entry) {
         delete env.AGENT_DEVICE_DAEMON_BASE_URL;
         delete env.AGENT_DEVICE_DAEMON_AUTH_TOKEN;
         delete env.AGENT_DEVICE_CONFIG;
-        const started = run(process.execPath, [agentEntry, "devices", "--json"], { env });
+        run(process.execPath, [agentEntry, "devices", "--json"], { env });
         daemon = read(daemonFile);
-        if (!daemon && started.status !== 0) {
-          let details;
-          try {
-            details = JSON.parse(started.stdout)?.error?.details;
-          } catch {}
-          if (details?.reason === "daemon_state_root_unsafe") {
-            const target = details.component || state;
-            const message =
-              details.problem === "group-or-other-writable-ancestor"
-                ? `${target} is writable by group or others. Run chmod go-w ${target} and retry.`
-                : details.problem === "not-private"
-                  ? `${target} is readable by group or others. Run chmod 700 ${target} and retry.`
-                  : `${target} failed daemon state directory checks (${details.problem || "unsafe"}).`;
-            throw Error(message);
-          }
-        }
       }
       if (!daemon || !(await healthy(daemon.httpPort, "/health")))
         throw Error("agent-device daemon did not become ready in " + state);

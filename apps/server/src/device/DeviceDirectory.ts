@@ -5,23 +5,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 
-export const stripGroupAndOtherWrite = Effect.fn("DeviceDirectory.stripGroupAndOtherWrite")(
-  function* (fs: FileSystem.FileSystem, directory: string) {
-    if ((yield* HostProcess.Platform) === "win32") return;
-    const uid = yield* HostProcess.UserId;
-    if (uid === undefined) return;
-    const info = yield* fs.lstat(directory).pipe(Effect.option);
-    if (
-      Option.isSome(info) &&
-      info.value.type === "Directory" &&
-      Option.contains(info.value.uid, uid) &&
-      (info.value.mode & 0o022) !== 0
-    ) {
-      yield* fs.chmod(directory, info.value.mode & 0o777 & ~0o022);
-    }
-  },
-);
-
 // The daemon checks every ancestor. mkdir mode leaves existing directories unchanged.
 export const ensureDeviceDirectory = Effect.fn("DeviceDirectory.ensure")(function* (
   stateDir: string,
@@ -35,7 +18,7 @@ export const ensureDeviceDirectory = Effect.fn("DeviceDirectory.ensure")(functio
       method: "ensure",
       description: "Invalid device state path",
     });
-  const isWindows = (yield* HostProcess.Platform) === "win32";
+  const isWindows = yield* HostProcess.isWindows;
   let current = stateDir;
   for (const part of path.relative(stateDir, directory).split(path.sep)) {
     current = path.join(current, part);
@@ -49,5 +32,15 @@ export const ensureDeviceDirectory = Effect.fn("DeviceDirectory.ensure")(functio
         description: "Expected a device state directory",
       });
     if ((info.mode & 0o777) !== 0o700) yield* fs.chmod(current, 0o700);
+  }
+  const baseDir = path.dirname(stateDir);
+  if (!isWindows && baseDir !== stateDir) {
+    yield* Effect.gen(function* () {
+      const uid = yield* HostProcess.UserId;
+      if (uid === undefined) return;
+      const info = yield* fs.lstat(baseDir);
+      if (info.type === "Directory" && Option.contains(info.uid, uid) && (info.mode & 0o022) !== 0)
+        yield* fs.chmod(baseDir, info.mode & 0o755);
+    }).pipe(Effect.ignore);
   }
 });

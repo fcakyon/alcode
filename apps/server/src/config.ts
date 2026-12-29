@@ -10,7 +10,6 @@ import * as Schema from "effect/Schema";
 
 import type { OtlpEndpointSource } from "@t3tools/contracts/server";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
-import { stripGroupAndOtherWrite } from "./device/DeviceDirectory.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 import {
   DEFAULT_SIGNAL_EXPORT,
@@ -215,23 +214,13 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
     { concurrency: "unbounded" },
   );
   // Logs, traces and the database are written with the process umask; keep them owner-only.
-  yield* Effect.all(
-    [
-      fs
-        .chmod(derivedPaths.stateDir, 0o700)
-        .pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("Could not restrict state directory permissions.", { cause }),
-          ),
-        ),
-      stripGroupAndOtherWrite(fs, path.dirname(derivedPaths.stateDir)).pipe(
-        Effect.catch((cause) =>
-          Effect.logWarning("Could not restrict base directory permissions.", { cause }),
-        ),
+  yield* fs
+    .chmod(derivedPaths.stateDir, 0o700)
+    .pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not restrict state directory permissions.", { cause }),
       ),
-    ],
-    { concurrency: "unbounded", discard: true },
-  );
+    );
 
   const swept = sweepStalePendingAttachments({
     attachmentsDir: derivedPaths.attachmentsDir,
