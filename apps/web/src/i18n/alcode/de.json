@@ -16,8 +16,7 @@
   "1d489e6296d9c42a": "Warte auf Bestätigung…",
   "342e404b4715a9c0": "Akyon-Konto verwalten",
   "f0685156fe638c7d": "Mit AlCode Connect anmelden",
-  "25259ec3261d8223": "AlCode-App für iPhone und iPad",
-  "03f8f38d09d7b2d5": "Scanne mit deinem iPhone oder iPad, um die App zu holen.",
+  "6d5fd51690f401f5": "Wähle dein Gerät, um die App zu holen.",
   "f52544c5b53b4382": "Es wird nichts hinzugefügt, bis du auf „Server hinzufügen“ klickst.",
   "9a7b6bdf5f89bb65": "Commit-Nachricht ausblenden",
   "cc5144263ad232eb": "Commit-Nachricht anzeigen",
@@ -27,7 +26,6 @@
   "22acad23fdecb00f": "Aktive Agenten und Threads mit ausstehender Genehmigung oder Eingabe in der macOS-Menüleiste anzeigen.",
   "5386ebf8dbd74a47": "Der Thread-Schlüssel muss einen gültigen Anfrage-Platzhalter enthalten.",
   "2aa9f55e77965c2a": "macos menüleiste tray statusleiste laufende agenten genehmigung eingabe warten barbee",
-  "d920b992a7993d04": "telefon tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " von ", ["granted"], " übrig"],
   "22a7180c3c34b389": [
     {

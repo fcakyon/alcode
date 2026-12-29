@@ -16,8 +16,7 @@
   "1d489e6296d9c42a": "Aguardando aprovação…",
   "342e404b4715a9c0": "Gerenciar conta Akyon",
   "f0685156fe638c7d": "Entrar com o AlCode Connect",
-  "25259ec3261d8223": "App do AlCode para iPhone e iPad",
-  "03f8f38d09d7b2d5": "Escaneie com o iPhone ou iPad para baixar o app.",
+  "6d5fd51690f401f5": "Escolha seu dispositivo para baixar o app.",
   "f52544c5b53b4382": "Nada é adicionado até você clicar em Adicionar servidor.",
   "9a7b6bdf5f89bb65": "Ocultar mensagem do commit",
   "cc5144263ad232eb": "Mostrar mensagem do commit",
@@ -27,7 +26,6 @@
   "22acad23fdecb00f": "Mostrar agentes ativos e conversas aguardando aprovação ou entrada na barra de menus do macOS.",
   "5386ebf8dbd74a47": "A chave de thread deve conter um espaço reservado de solicitação válido.",
   "2aa9f55e77965c2a": "macos barra de menus tray status agentes em execução aprovação entrada aguardando barbee",
-  "d920b992a7993d04": "celular tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " de ", ["granted"], " restantes"],
   "22a7180c3c34b389": [
     {

@@ -5,6 +5,8 @@ import { compareSemverVersions } from "./semver.ts";
 
 export const CLI_RELEASE_REPOSITORY = "fcakyon/alcode";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+export const IOS_APP_URL = "https://testflight.apple.com/join/RPrt86Cp";
+export const ANDROID_APP_URL = `${CLI_RELEASES_PAGE_URL}/download/android-nightly/AlCode-android.apk`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 

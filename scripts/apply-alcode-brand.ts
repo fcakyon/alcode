@@ -49,9 +49,8 @@ const KEPT_PHRASES = [
   /Written by T3 Code: runs the desktop app's bundled t3 CLI\./,
   // OpenAI picks the Codex model catalog by client name.
   /CODEX_CLIENT_NAME = "T3 Code"/,
-  // Upstream's GitHub App and store listing, which these labels link to.
+  // Upstream's GitHub App, which this label links to.
   /T3 Code for GitHub/,
-  /Rate T3 Code/,
   // Credits a library fork that upstream maintains.
   /T3 fork/,
   // A message's context is part of its catalog key and never shown.

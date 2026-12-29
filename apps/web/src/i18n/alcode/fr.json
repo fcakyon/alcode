@@ -16,8 +16,7 @@
   "1d489e6296d9c42a": "En attente d’approbation…",
   "342e404b4715a9c0": "Gérer le compte Akyon",
   "f0685156fe638c7d": "Se connecter avec AlCode Connect",
-  "25259ec3261d8223": "App AlCode pour iPhone et iPad",
-  "03f8f38d09d7b2d5": "Scannez avec votre iPhone ou iPad pour obtenir l’app.",
+  "6d5fd51690f401f5": "Choisissez votre appareil pour obtenir l’app.",
   "f52544c5b53b4382": "Rien n’est ajouté tant que vous n’avez pas cliqué sur Ajouter un serveur.",
   "9a7b6bdf5f89bb65": "Masquer le message du commit",
   "cc5144263ad232eb": "Afficher le message du commit",
@@ -27,7 +26,6 @@
   "22acad23fdecb00f": "Afficher les agents actifs et les fils en attente d’approbation ou de saisie dans la barre des menus macOS.",
   "5386ebf8dbd74a47": "La clé de fil doit contenir un espace réservé de requête valide.",
   "2aa9f55e77965c2a": "macos barre des menus tray état agents actifs approbation saisie attente barbee",
-  "d920b992a7993d04": "téléphone tablette iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " sur ", ["granted"], " restants"],
   "22a7180c3c34b389": [
     {

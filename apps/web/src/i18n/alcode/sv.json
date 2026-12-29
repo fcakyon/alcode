@@ -16,8 +16,7 @@
   "1d489e6296d9c42a": "Väntar på godkännande…",
   "342e404b4715a9c0": "Hantera Akyon-konto",
   "f0685156fe638c7d": "Logga in med AlCode Connect",
-  "25259ec3261d8223": "AlCode-appen för iPhone och iPad",
-  "03f8f38d09d7b2d5": "Skanna med din iPhone eller iPad för att skaffa appen.",
+  "6d5fd51690f401f5": "Välj din enhet för att skaffa appen.",
   "f52544c5b53b4382": "Inget läggs till förrän du trycker på Lägg till server.",
   "9a7b6bdf5f89bb65": "Dölj commit-meddelande",
   "cc5144263ad232eb": "Visa commit-meddelande",
@@ -27,7 +26,6 @@
   "22acad23fdecb00f": "Visa aktiva agenter och trådar som behöver godkännande eller inmatning i macOS-menyraden.",
   "5386ebf8dbd74a47": "Trådnyckeln måste innehålla en giltig förfrågningsplatshållare.",
   "2aa9f55e77965c2a": "macos menyrad tray status körande agenter godkännande inmatning väntar barbee",
-  "d920b992a7993d04": "telefon surfplatta iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " av ", ["granted"], " kvar"],
   "22a7180c3c34b389": [
     {

@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://github.com/fcakyon/alcode/releases"><strong>Download for macOS and Windows</strong></a> ·
   <a href="https://testflight.apple.com/join/RPrt86Cp">iOS TestFlight</a> ·
+  <a href="https://github.com/fcakyon/alcode/releases/download/android-nightly/AlCode-android.apk">Android APK</a> ·
   <a href="https://alcode.akyonlabs.com/">Web</a> ·
   <a href="./docs/README.md">Docs</a>
 </p>
@@ -49,7 +50,7 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 - **Your subscriptions.** AlCode does not resell tokens. It drives the agents you are already signed in to.
 - **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. Join the iOS beta on TestFlight.
+- **Desktop, web, and phone.** One server, and every client shows the same threads. Join the iOS beta on TestFlight or install the Android APK.
 - **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [AlCode Connect](./docs/user/remote-access.md).
 - **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
 - **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
@@ -67,6 +68,10 @@ Open the [latest AlCode nightly](https://github.com/fcakyon/alcode/releases) and
 ### iPhone and iPad
 
 [Join the AlCode beta on TestFlight](https://testflight.apple.com/join/RPrt86Cp), then [connect to your computer](./docs/user/remote-access.md). You can also use [AlCode on the web](https://alcode.akyonlabs.com/).
+
+### Android
+
+[Download the APK](https://github.com/fcakyon/alcode/releases/download/android-nightly/AlCode-android.apk), open it, and allow your browser to install apps if Android asks. Then [connect to your computer](./docs/user/remote-access.md). Install the newest APK over the old one to update.
 
 ### Command line
 

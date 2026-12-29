@@ -75,9 +75,9 @@ Select a WSL distro in **Settings → Sharing & access** to run agents and proje
 
 ## Mobile app
 
-Install from [TestFlight](https://testflight.apple.com/join/RPrt86Cp) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code) (QR codes are also in **Settings → About → Mobile app**). The mobile app connects to a server on another machine via [remote access](./remote-access.md).
+Install from [TestFlight](https://testflight.apple.com/join/RPrt86Cp) on iPhone and iPad, or download the [Android APK](https://github.com/fcakyon/alcode/releases/download/android-nightly/AlCode-android.apk) (QR codes are also in **Settings → About → Mobile app**). The mobile app connects to a server on another machine via [remote access](./remote-access.md).
 
-- Store builds work with both Stable and Nightly servers. Optional Android beta APKs are under [Android beta releases](https://github.com/pingdotgg/t3code/releases?q=android-beta-).
+- On Android, open the downloaded APK. If Android asks, allow your browser to install unknown apps, then go back and tap **Install**. It needs Android 8 or later on a 64-bit ARM device.
 - If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
 
 ## Providers
