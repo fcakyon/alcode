@@ -216,65 +216,70 @@ describe("AgentDevice startup", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("strips group and other write bits from the default ~/.t3 only", () =>
+  it.effect("names the folder agent-device refused in its start error", () =>
+    Effect.gen(function* () {
+      const { host } = yield* agentFixture(() =>
+        Effect.succeed(
+          processOutput(
+            1,
+            JSON.stringify({
+              success: false,
+              error: {
+                message: "raw command output",
+                details: { reason: "daemon_state_root_unsafe", component: "/srv/team" },
+              },
+            }),
+          ),
+        ),
+      );
+      const error = yield* host.ensureAgentReady(() => Effect.void).pipe(Effect.flip);
+      expect(error).toMatchObject({ _tag: "AgentDeviceStartError", reason: "state_dir_unsafe" });
+      expect(error.message).toContain("under /srv/team:");
+      expect(error.message).toContain("chmod go-w");
+      expect(error.message).not.toContain("raw command output");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  // agent-device 0.22 exits 1 when a folder above its state directory is group-writable
+  it.effect("closes the device folder, and the base only when it is the real default ~/.t3", () =>
     Effect.gen(function* () {
       if ((yield* HostProcess.Platform) === "win32") return;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const modeAtStart = Effect.fnUntraced(function* (isDefault: boolean) {
-        let mode = -1;
-        const { host, baseDir } = yield* agentFixture((stateDir) =>
-          Effect.gen(function* () {
-            const root = path.dirname(path.dirname(path.dirname(stateDir)));
-            mode = (yield* fs.stat(root)).mode & 0o7777;
-            yield* fs.writeFileString(
-              `${stateDir}/daemon.json`,
-              JSON.stringify({ httpPort: 12345, token: "test-token" }),
-            );
-            return processOutput(0);
-          }).pipe(Effect.orDie),
-        );
-        yield* fs.chmod(baseDir, 0o2775);
-        yield* host
-          .ensureAgentReady(() => Effect.void)
-          .pipe(
-            Effect.provideService(
-              HostProcess.HomeDirectory,
-              isDefault ? path.dirname(baseDir) : "/elsewhere",
-            ),
+      const writableAtStart = (base: "default" | "custom" | "linked") =>
+        Effect.gen(function* () {
+          const modes: Array<number> = [];
+          let folders: ReadonlyArray<string> = [];
+          const { host, baseDir, stateDir } = yield* agentFixture((stateDir) =>
+            Effect.gen(function* () {
+              for (const dir of folders) modes.push((yield* fs.stat(dir)).mode & 0o022);
+              yield* fs.writeFileString(
+                `${stateDir}/daemon.json`,
+                JSON.stringify({ httpPort: 12345, token: "test-token" }),
+              );
+              return processOutput(0);
+            }).pipe(Effect.orDie),
           );
-        return mode;
-      });
-      expect(yield* modeAtStart(true)).toBe(0o2755);
-      expect(yield* modeAtStart(false)).toBe(0o2775);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("reports daemon_state_root_unsafe with the offending path and chmod hint", () =>
-    Effect.gen(function* () {
-      const stdout = JSON.stringify({
-        success: false,
-        error: {
-          code: "COMMAND_FAILED",
-          message: "Refusing to use the daemon state directory",
-          details: {
-            reason: "daemon_state_root_unsafe",
-            component: "/home/test",
-            problem: "group-or-other-writable-ancestor",
-          },
-        },
-      });
-      const { host } = yield* agentFixture(() => Effect.succeed(processOutput(1, stdout)));
-      const error = yield* host.ensureAgentReady(() => Effect.void).pipe(Effect.flip);
-      expect(error).toMatchObject({
-        _tag: "AgentDeviceStartError",
-        reason: "daemon_state_root_unsafe",
-        unsafeComponent: "/home/test",
-        unsafeProblem: "group-or-other-writable-ancestor",
-        exitCode: 1,
-      });
-      expect(error.message).toContain("/home/test");
-      expect(error.message).toContain("chmod go-w");
+          if (base === "linked") {
+            const shared = path.join(path.dirname(baseDir), "shared");
+            yield* fs.rename(baseDir, shared);
+            yield* fs.symlink(shared, baseDir);
+          }
+          folders = [baseDir, path.dirname(stateDir)];
+          yield* Effect.forEach(folders, (dir) => fs.chmod(dir, 0o775));
+          yield* host
+            .ensureAgentReady(() => Effect.void)
+            .pipe(
+              Effect.provideService(
+                HostProcess.HomeDirectory,
+                base === "custom" ? "/elsewhere" : path.dirname(baseDir),
+              ),
+            );
+          return modes;
+        });
+      expect(yield* writableAtStart("default")).toEqual([0, 0]);
+      expect(yield* writableAtStart("custom")).toEqual([0o020, 0]);
+      expect(yield* writableAtStart("linked")).toEqual([0o020, 0]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

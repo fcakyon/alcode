@@ -43,26 +43,16 @@ export class AgentDeviceStartError extends Schema.TaggedError<AgentDeviceStartEr
       "daemon_lock_not_directory",
       "daemon_registration_unproven",
       "daemon_retirement_unconfirmed",
-      "daemon_state_root_unsafe",
+      "state_dir_unsafe",
       "command_failed",
     ]),
-    unsafeComponent: Schema.optional(Schema.String),
-    unsafeProblem: Schema.optional(Schema.String),
+    /** The folder above the state directory that agent-device refused. */
+    refusedFolder: Schema.optional(Schema.String),
     cause: Schema.Defect(),
   },
 ) {
   override get message(): string {
     const exit = this.exitCode === null ? "" : ` (exit code ${this.exitCode})`;
-    if (this.reason === "daemon_state_root_unsafe") {
-      const target = this.unsafeComponent ?? this.stateDir;
-      const detail =
-        this.unsafeProblem === "group-or-other-writable-ancestor"
-          ? `${target} is writable by group or others. Run chmod go-w ${target} and retry.`
-          : this.unsafeProblem === "not-private"
-            ? `${target} is readable by group or others. Run chmod 700 ${target} and retry.`
-            : `${target} failed daemon state directory checks (${this.unsafeProblem ?? "unsafe"}).`;
-      return `Agent tools failed to start${exit}. ${detail}`;
-    }
     const detail =
       this.reason === "daemon_lock_not_directory"
         ? "Daemon registration ownership could not be verified: daemon.lock is not a directory."
@@ -70,11 +60,15 @@ export class AgentDeviceStartError extends Schema.TaggedError<AgentDeviceStartEr
           ? "Daemon registration ownership could not be verified."
           : this.reason === "daemon_retirement_unconfirmed"
             ? "Daemon replacement could not be confirmed."
-            : "The AgentDevice startup command failed.";
+            : this.reason === "state_dir_unsafe"
+              ? `AgentDevice will not keep its state under ${this.refusedFolder ?? this.stateDir}: every folder above ${this.stateDir} must be a real directory you own that only you can write.`
+              : "The AgentDevice startup command failed.";
     const recovery =
       this.reason === "command_failed"
         ? `Inspect daemon diagnostics in ${this.stateDir}.`
-        : `Inspect daemon.lock and daemon diagnostics in ${this.stateDir}. Stop older clients and daemons with their original CLI before manually repairing retained state.`;
+        : this.reason === "state_dir_unsafe"
+          ? "Make that folder writable only by you (for example `chmod go-w <folder>`), or start T3 Code with a base directory only you can write."
+          : `Inspect daemon.lock and daemon diagnostics in ${this.stateDir}. Stop older clients and daemons with their original CLI before manually repairing retained state.`;
     return `Agent tools failed to start${exit}. ${detail} ${recovery}`;
   }
 }
