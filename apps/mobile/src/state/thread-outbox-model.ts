@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   IsoDateTime,
   MessageId,
+  NonNegativeInt,
   ProjectId,
   ThreadId,
   type ProjectId as ProjectIdType,
@@ -78,6 +79,7 @@ export const QueuedThreadMessageSchema = Schema.Struct({
   compactBeforeSend: Schema.optional(Schema.Boolean),
   freshContext: Schema.optional(Schema.Boolean),
   runtimeMode: Schema.optional(RuntimeMode),
+  runtimeModeVersion: Schema.optional(NonNegativeInt),
   interactionMode: Schema.optional(ProviderInteractionMode),
   creation: Schema.optional(QueuedThreadCreationSchema),
   sourceDraftKey: Schema.optional(Schema.String),
@@ -115,6 +117,7 @@ export interface QueuedThreadMessage {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly modelSelection?: ModelSelectionType;
   readonly runtimeMode?: RuntimeModeType;
+  readonly runtimeModeVersion?: number;
   readonly interactionMode?: ProviderInteractionModeType;
   /** Captured at enqueue because draining may occur long after the tap. */
   readonly dispatchMode?: ComposerDispatchMode;

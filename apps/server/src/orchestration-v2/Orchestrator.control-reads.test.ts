@@ -5580,3 +5580,75 @@ it.effect(
     ).pipe(Effect.provide(makeTestLayer(undefined, restartAdapter)));
   },
 );
+
+it.effect(
+  "increments runtimeModeVersion only on changes, rejects stale and ABA widenings, and allows stale tightenings",
+  () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const threadId = ThreadId.make("thread-runtime-mode-cas");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("runtime-mode-cas-create"),
+        threadId,
+        projectId: ProjectId.make("project-runtime-mode-cas"),
+        title: "Runtime mode CAS",
+        modelSelection,
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      // No-op does not bump version, and shell omits version at 0.
+      yield* orchestrator.dispatch({
+        type: "thread.runtime-mode.set",
+        commandId: CommandId.make("runtime-mode-cas-noop"),
+        threadId,
+        runtimeMode: "approval-required",
+        expectedRuntimeModeVersion: 0,
+      });
+      const initialShell = yield* projections.getThreadShell(threadId);
+      assert.isUndefined(initialShell?.runtimeModeVersion);
+
+      // ABA: approval-required (v0) -> full-access (v1) -> approval-required (v2).
+      yield* orchestrator.dispatch({
+        type: "thread.runtime-mode.set",
+        commandId: CommandId.make("runtime-mode-cas-widen-1"),
+        threadId,
+        runtimeMode: "full-access",
+        expectedRuntimeModeVersion: 0,
+      });
+      assert.equal((yield* projections.getThreadShell(threadId))?.runtimeModeVersion, 1);
+
+      // Tightening succeeds even with a stale expectedRuntimeModeVersion.
+      yield* orchestrator.dispatch({
+        type: "thread.runtime-mode.set",
+        commandId: CommandId.make("runtime-mode-cas-tighten-stale"),
+        threadId,
+        runtimeMode: "approval-required",
+        expectedRuntimeModeVersion: 0,
+      });
+      const tightenedShell = yield* projections.getThreadShell(threadId);
+      assert.equal(tightenedShell?.runtimeMode, "approval-required");
+      assert.equal(tightenedShell?.runtimeModeVersion, 2);
+
+      // Delayed widening from v0 is rejected even though runtimeMode returned to approval-required.
+      const rejected = yield* orchestrator
+        .dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("runtime-mode-cas-aba-reject"),
+          threadId,
+          runtimeMode: "full-access",
+          expectedRuntimeModeVersion: 0,
+        })
+        .pipe(Effect.flip);
+      assert.include(String(rejected.cause), "Permissions changed on another device");
+      const finalShell = yield* projections.getThreadShell(threadId);
+      assert.equal(finalShell?.runtimeMode, "approval-required");
+      assert.equal(finalShell?.runtimeModeVersion, 2);
+    }).pipe(Effect.provide(layerTest)),
+);

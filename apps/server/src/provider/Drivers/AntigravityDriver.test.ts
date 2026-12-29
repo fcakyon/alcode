@@ -774,23 +774,14 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       const extraWorktree = h.path.join(worktreeRoot, "extra-checkout");
       const commonDir = h.path.join(worktreeRoot, "repo", ".git");
       const extraCommonDir = h.path.join(worktreeRoot, "extra-repo", ".git");
-      for (const [checkout, sharedGit] of [
-        [worktree, commonDir],
-        [extraWorktree, extraCommonDir],
-      ] as const) {
-        const gitDir = h.path.join(sharedGit, "worktrees", "linked");
-        const dotGit = h.path.join(checkout, ".git");
-        yield* h.fs.makeDirectory(checkout);
-        yield* h.fs.makeDirectory(gitDir, { recursive: true });
-        yield* h.fs.writeFileString(dotGit, `gitdir: ${gitDir}\n`);
-        yield* h.fs.writeFileString(h.path.join(gitDir, "commondir"), "../..\n");
-        yield* h.fs.writeFileString(h.path.join(gitDir, "gitdir"), `${dotGit}\n`);
-      }
+      yield* h.fs.makeDirectory(worktree);
+      yield* h.fs.makeDirectory(extraWorktree);
       const wtThreadId = ThreadId.make("thread-antigravity-worktree-add-dir");
       const wtPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "auto",
         interactionMode: "default",
         cwd: worktree,
+        gitCommonDirs: [commonDir, extraCommonDir],
         workspace: {
           folders: [{ name: "extra", path: extraWorktree, isGitRepository: true }],
           extraRoots: [extraWorktree],

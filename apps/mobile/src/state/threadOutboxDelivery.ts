@@ -941,6 +941,7 @@ export function createThreadOutboxDelivery(): {
           commandId: settingsCommandId(queuedMessage, "runtime-mode"),
           threadId: queuedMessage.threadId,
           runtimeMode: settings.runtimeMode,
+          expectedRuntimeModeVersion: queuedMessage.runtimeModeVersion,
           createdAt: queuedMessage.createdAt,
         },
       });

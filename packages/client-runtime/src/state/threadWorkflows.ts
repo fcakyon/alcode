@@ -358,32 +358,102 @@ export function canDetachThreadProviderSession(projection: ProviderSessionSource
   return session !== null && session.status !== "stopped" && session.status !== "error";
 }
 
+const RUNTIME_MODE_COMMIT_HISTORY_LIMIT = 128;
+
+export interface ThreadRuntimeModePickInput {
+  readonly key: string;
+  readonly runtimeMode: RuntimeMode;
+  readonly currentMode?: RuntimeMode | undefined;
+  readonly expectedVersion: number;
+  readonly canPersist: boolean;
+  readonly setDraft: (runtimeMode: RuntimeMode) => void;
+  readonly releaseDraft: (runtimeMode: RuntimeMode) => void;
+  readonly persist: (
+    runtimeMode: RuntimeMode,
+    expectedRuntimeModeVersion: number,
+  ) => Promise<AtomCommandResult<unknown, unknown>>;
+  readonly onFailure: (error: unknown) => void;
+}
+
 /**
  * Coordinates immediate runtime-mode persistence across clients: refuses to mutate the draft when
- * `canPersist` is false, suppresses stale out-of-order replies, releases the draft on settlement,
- * and reports non-interrupted failures.
+ * `canPersist` is false, coalesces rapid picks to one in-flight request per thread, advances the
+ * expected version across back-to-back local commits, releases the draft on settlement, and reports
+ * non-interrupted failures.
  */
 export function createThreadRuntimeModePicker() {
-  const latestSeqByKey = new Map<string, number>();
-  return async (input: {
-    readonly key: string;
-    readonly runtimeMode: RuntimeMode;
-    readonly canPersist: boolean;
-    readonly setDraft: (runtimeMode: RuntimeMode) => void;
-    readonly releaseDraft: (runtimeMode: RuntimeMode) => void;
-    readonly persist: (runtimeMode: RuntimeMode) => Promise<AtomCommandResult<unknown, unknown>>;
-    readonly onFailure: (error: unknown) => void;
-  }): Promise<void> => {
+  interface PickerState {
+    pending: ThreadRuntimeModePickInput | undefined;
+  }
+  const stateByKey = new Map<string, PickerState>();
+  const lastCommitByKey = new Map<
+    string,
+    { readonly mode: RuntimeMode; readonly fromVersion: number; readonly toVersion: number }
+  >();
+  return async (input: ThreadRuntimeModePickInput): Promise<void> => {
     if (!input.canPersist) return;
     input.setDraft(input.runtimeMode);
-    const seq = (latestSeqByKey.get(input.key) ?? 0) + 1;
-    latestSeqByKey.set(input.key, seq);
-    const result = await input.persist(input.runtimeMode);
-    if (latestSeqByKey.get(input.key) !== seq) return;
-    latestSeqByKey.delete(input.key);
-    input.releaseDraft(input.runtimeMode);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      input.onFailure(squashAtomCommandFailure(result));
+    const existing = stateByKey.get(input.key);
+    if (existing !== undefined) {
+      existing.pending = input;
+      return;
+    }
+    const state: PickerState = { pending: input };
+    stateByKey.set(input.key, state);
+    let last:
+      | {
+          readonly input: ThreadRuntimeModePickInput;
+          readonly result: AtomCommandResult<unknown, unknown>;
+        }
+      | undefined;
+    try {
+      while (state.pending !== undefined) {
+        const current = state.pending;
+        state.pending = undefined;
+        let lastCommit = lastCommitByKey.get(input.key);
+        let version = current.expectedVersion;
+        let baselineMode = current.currentMode;
+        if (lastCommit !== undefined) {
+          if (version === lastCommit.fromVersion) {
+            version = lastCommit.toVersion;
+            baselineMode = lastCommit.mode;
+          } else {
+            lastCommit = undefined;
+            lastCommitByKey.delete(input.key);
+          }
+        }
+        const result = await current.persist(current.runtimeMode, version);
+        if (result._tag === "Success") {
+          const fromVersion = lastCommit?.fromVersion ?? current.expectedVersion;
+          const nextVersion =
+            baselineMode !== undefined && current.runtimeMode !== baselineMode
+              ? version + 1
+              : version;
+          lastCommitByKey.delete(input.key);
+          lastCommitByKey.set(input.key, {
+            mode: current.runtimeMode,
+            fromVersion,
+            toVersion: nextVersion,
+          });
+          if (lastCommitByKey.size > RUNTIME_MODE_COMMIT_HISTORY_LIMIT) {
+            const oldestKey = lastCommitByKey.keys().next().value;
+            if (oldestKey !== undefined) lastCommitByKey.delete(oldestKey);
+          }
+        } else if (result._tag === "Failure") {
+          lastCommitByKey.delete(input.key);
+        }
+        last = { input: current, result };
+      }
+    } finally {
+      if (stateByKey.get(input.key) === state) {
+        stateByKey.delete(input.key);
+      }
+    }
+    if (last !== undefined) {
+      last.input.releaseDraft(last.input.runtimeMode);
+      if (last.result._tag === "Failure" && !isAtomCommandInterrupted(last.result)) {
+        last.input.onFailure(squashAtomCommandFailure(last.result));
+      }
     }
   };
 }

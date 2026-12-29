@@ -2568,6 +2568,7 @@ export default function ChatView(props: ChatViewProps) {
           input: {
             threadId: input.threadId,
             runtimeMode: input.runtimeMode,
+            expectedRuntimeModeVersion: serverThread.runtimeModeVersion ?? 0,
             createdAt: input.createdAt,
           },
         }),

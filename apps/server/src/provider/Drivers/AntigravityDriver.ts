@@ -77,7 +77,6 @@ import {
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
 import type { AntigravityAcpRuntimeInput } from "../acp/AntigravityAcpSupport.ts";
-import { resolveGitWorktreeCommonDirectory } from "../acp/AntigravityClientFiles.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import {
@@ -630,7 +629,7 @@ export const AntigravityDriver: ProviderDriver<
     const prepareSpawn = Effect.fn("AntigravityDriver.prepareSpawn")(function* (
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
-      extraRoots?: ReadonlyArray<string>,
+      addDirs?: ReadonlyArray<string>,
       profileMcpLogFile?: string,
       skipPermissions?: boolean,
     ): Effect.fn.Return<
@@ -649,11 +648,8 @@ export const AntigravityDriver: ProviderDriver<
           detail: authConfigIssue,
         });
       }
-      const candidateRoots = [
-        ...new Set([cwd, ...(extraRoots ?? [])].filter((dir) => dir.trim().length > 0)),
-      ];
       // Thread variables affect the child environment, while health and startup select the same provider executable.
-      const [executable, profile, resolvedCommonDirs] = yield* Effect.all(
+      const [executable, profile] = yield* Effect.all(
         [
           installation.acquire(settings.binaryPath, processEnvironment).pipe(
             Effect.mapError(
@@ -694,15 +690,9 @@ export const AntigravityDriver: ProviderDriver<
                   : cause,
             ),
           ),
-          Effect.forEach(
-            candidateRoots,
-            (candidate) => resolveGitWorktreeCommonDirectory({ fileSystem, path, cwd: candidate }),
-            { concurrency: "unbounded" },
-          ),
         ],
         { concurrency: "unbounded" },
       );
-      const addDirs = resolvedCommonDirs.filter((dir): dir is string => dir !== undefined);
       // Read after the profile is prepared: on Windows that copies the user's current mcp_config.json.
       const { readAntigravityProfileMcpNames } = yield* loadAcpSupport;
       const profileMcpNames = yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
@@ -726,7 +716,7 @@ export const AntigravityDriver: ProviderDriver<
           installation: executable,
           profile,
           cwd,
-          addDirs,
+          addDirs: addDirs ?? [],
           baseEnv,
           auth,
           logFile,
@@ -806,7 +796,7 @@ export const AntigravityDriver: ProviderDriver<
         threadEnvironment === undefined
           ? processEnvironment
           : { ...processEnvironment, ...threadEnvironment },
-        runtimeInput.extraRoots,
+        runtimePolicy?.gitCommonDirs,
         profileMcpLogFile,
         antigravitySkipsPermissions(runtimePolicy),
       );

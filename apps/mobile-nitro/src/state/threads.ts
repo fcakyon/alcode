@@ -389,12 +389,14 @@ const pickRuntimeMode = createThreadRuntimeModePicker();
 
 /** Sets an existing thread's permissions on the server immediately, matching model selection. */
 export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode) {
+  const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   const canPersist =
-    appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)) !== null &&
-    readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
+    shell !== null && readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
   void pickRuntimeMode({
     key: scopedThreadKey(ref),
     runtimeMode,
+    currentMode: shell?.runtimeMode,
+    expectedVersion: shell?.runtimeModeVersion ?? 0,
     canPersist,
     setDraft: (next) =>
       updateComposerSettings(ref, (current) => ({ ...current, runtimeMode: next })),
@@ -404,11 +406,18 @@ export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode)
         const { runtimeMode: _runtimeMode, ...rest } = current;
         return rest;
       }),
-    persist: (next) =>
+    persist: (next, expectedRuntimeModeVersion) =>
       runAtomCommand(
         appAtomRegistry,
         threadEnvironment.setRuntimeMode,
-        { environmentId: ref.environmentId, input: { threadId: ref.threadId, runtimeMode: next } },
+        {
+          environmentId: ref.environmentId,
+          input: {
+            threadId: ref.threadId,
+            runtimeMode: next,
+            expectedRuntimeModeVersion,
+          },
+        },
         { label: "change permissions", reportFailure: false },
       ),
     onFailure: (error) => {

@@ -35,6 +35,7 @@ import { parseGitfileTarget } from "../project/worktreeContainer.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
+import { resolveTrustedWorktreeGitCommonDirs } from "./trustedWorktreeGitDirs.ts";
 
 /** A tracked folder a thread works in, besides its own cwd. */
 export interface ThreadFolder {
@@ -49,6 +50,8 @@ export interface ThreadWorkspace {
   readonly folders: ReadonlyArray<ThreadFolder>;
   /** Paths of the folders outside the thread's cwd, which an agent needs granted to reach. */
   readonly extraRoots: ReadonlyArray<string>;
+  /** Verified shared `.git` dirs for linked worktrees besides `cwd` (never untrusted pointers). */
+  readonly gitCommonDirs?: ReadonlyArray<string>;
 }
 
 const EMPTY_WORKSPACE: ThreadWorkspace = { folders: [], extraRoots: [] };
@@ -65,6 +68,7 @@ export class WorkspaceFolders extends Context.Service<
     readonly forThread: (input: {
       readonly projectId: ProjectId;
       readonly worktreePath: string | null;
+      readonly includeGitCommonDirs?: boolean;
     }) => Effect.Effect<ThreadWorkspace, WorkspaceFoldersError>;
     /**
      * Submodules checked out inside the thread's cwd or its folders. Their repository owns how
@@ -712,7 +716,11 @@ const make = Effect.gen(function* () {
 
   // A task folder's worktrees stand in for the tracked folders: the thread is told about, granted
   // and checkpoints only those, never the checkouts they were made from.
-  const forTaskFolder = Effect.fnUntraced(function* (worktreePath: string, taskFolder: TaskFolder) {
+  const forTaskFolder = Effect.fnUntraced(function* (
+    worktreePath: string,
+    taskFolder: TaskFolder,
+    includeGitCommonDirs: boolean,
+  ) {
     const cwd = yield* realPath(worktreePath);
     const recorded = taskFolder.repositories.map((repository) => ({
       name: repository.name,
@@ -721,15 +729,34 @@ const make = Effect.gen(function* () {
       repositoryPath: repository.repositoryPath,
     }));
     const folders = [...recorded, ...(yield* checkedOutSince(cwd, taskFolder))];
-    const outside = yield* Effect.forEach(
+    const [outside, gitCommonDirs] = yield* Effect.all([
+      Effect.forEach(
+        folders,
+        (folder) =>
+          realPath(folder.path).pipe(
+            Effect.map((real) => (isWithinRoot(path, real, cwd) ? [] : [folder.path, real])),
+          ),
+        { concurrency: DETECTION_CONCURRENCY },
+      ),
+      includeGitCommonDirs
+        ? resolveTrustedWorktreeGitCommonDirs({
+            fileSystem,
+            path,
+            git,
+            probe,
+            pairs: folders.flatMap((folder) =>
+              folder.repositoryPath === undefined
+                ? []
+                : [{ repositoryPath: folder.repositoryPath, worktreePath: folder.path }],
+            ),
+          })
+        : Effect.succeed<ReadonlyArray<string>>([]),
+    ]);
+    return {
       folders,
-      (folder) =>
-        realPath(folder.path).pipe(
-          Effect.map((real) => (isWithinRoot(path, real, cwd) ? [] : [folder.path, real])),
-        ),
-      { concurrency: DETECTION_CONCURRENCY },
-    );
-    return { folders, extraRoots: [...new Set(outside.flat())] };
+      extraRoots: [...new Set(outside.flat())],
+      ...(gitCommonDirs.length > 0 ? { gitCommonDirs } : {}),
+    };
   });
 
   const forThread: WorkspaceFolders["Service"]["forThread"] = Effect.fn(
@@ -743,9 +770,23 @@ const make = Effect.gen(function* () {
             (cause) => new WorkspaceFoldersError({ operation: "list", detail: cause.detail }),
           ),
         );
-      return taskFolder === null
-        ? EMPTY_WORKSPACE
-        : yield* forTaskFolder(input.worktreePath, taskFolder);
+      const includeGitCommonDirs = input.includeGitCommonDirs === true;
+      if (taskFolder !== null) {
+        return yield* forTaskFolder(input.worktreePath, taskFolder, includeGitCommonDirs);
+      }
+      if (!includeGitCommonDirs) return EMPTY_WORKSPACE;
+      const project = yield* readProject(input.projectId).pipe(Effect.option);
+      if (Option.isNone(project)) return EMPTY_WORKSPACE;
+      const gitCommonDirs = yield* resolveTrustedWorktreeGitCommonDirs({
+        fileSystem,
+        path,
+        git,
+        probe,
+        pairs: [{ repositoryPath: project.value.workspaceRoot, worktreePath: input.worktreePath }],
+      });
+      return gitCommonDirs.length > 0
+        ? { folders: [], extraRoots: [], gitCommonDirs }
+        : EMPTY_WORKSPACE;
     }
     const project = yield* readProject(input.projectId);
     const tracked = yield* foldersOf(project);

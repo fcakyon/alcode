@@ -97,20 +97,29 @@ export function selectThreadRuntimeMode(
     updateComposerDraftSettings(draftKey, { runtimeMode });
     return;
   }
+  const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   const canPersist =
-    appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)) !== null &&
-    readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
+    thread !== null && readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
   void pickRuntimeMode({
     key: threadKey,
     runtimeMode,
+    currentMode: thread?.runtimeMode,
+    expectedVersion: thread?.runtimeModeVersion ?? 0,
     canPersist,
     setDraft: (next) => updateComposerDraftSettings(threadKey, { runtimeMode: next }),
     releaseDraft: (saved) => releaseComposerDraftRuntimeMode(threadKey, saved),
-    persist: (next) =>
+    persist: (next, expectedRuntimeModeVersion) =>
       runAtomCommand(
         appAtomRegistry,
         threadEnvironment.setRuntimeMode,
-        { environmentId: ref.environmentId, input: { threadId: ref.threadId, runtimeMode: next } },
+        {
+          environmentId: ref.environmentId,
+          input: {
+            threadId: ref.threadId,
+            runtimeMode: next,
+            expectedRuntimeModeVersion,
+          },
+        },
         { label: "change permissions", reportFailure: false, reportDefect: true },
       ),
     onFailure: (error) => {

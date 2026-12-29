@@ -49,11 +49,7 @@ import {
   readAntigravityPromptBackgroundActivity,
   readAntigravitySubagentTranscript,
 } from "../../provider/acp/AntigravityChildWork.ts";
-import {
-  type ClientFileRoot,
-  readAntigravityClientTextFile,
-  resolveGitWorktreeDirectory,
-} from "../../provider/acp/AntigravityClientFiles.ts";
+import { readAntigravityClientTextFile } from "../../provider/acp/AntigravityClientFiles.ts";
 import { antigravitySessionBelongsToOtherWorkspace } from "../../provider/acp/AntigravitySessionFiles.ts";
 import {
   antigravitySteerWasRead,
@@ -207,18 +203,11 @@ export function makeAntigravityAcpAdapterFlavor(
 ): AcpAdapterFlavor {
   const { fileSystem, path, profileDirectory } = options;
   const commandTasks = makeAntigravityCommandTaskTracker(profileDirectory);
-  const antigravityClientFileRoots = Effect.fn("AntigravityAdapter.antigravityClientFileRoots")(
-    function* (
-      cwd: string | null,
-      extraRoots: ReadonlyArray<string>,
-    ): Effect.fn.Return<ReadonlyArray<ClientFileRoot>> {
-      const { attachmentsDir } = options.host.paths;
-      if (cwd === null) return [...extraRoots, attachmentsDir];
-      const worktreeGitDir = yield* resolveGitWorktreeDirectory({ fileSystem, path, cwd });
-      const roots = [cwd, ...extraRoots, attachmentsDir];
-      return worktreeGitDir === undefined ? roots : [...roots, worktreeGitDir];
-    },
-  );
+  const antigravityClientFileRoots = (cwd: string | null, extraRoots: ReadonlyArray<string>) => [
+    ...(cwd === null ? [] : [cwd]),
+    ...extraRoots,
+    options.host.paths.attachmentsDir,
+  ];
   const makeRuntime = Effect.fn("AntigravityAdapter.makeRuntime")(
     function* (input: AcpAdapterRuntimeInput) {
       const scope = yield* Scope.fork(yield* Effect.scope);
@@ -553,18 +542,14 @@ export function makeAntigravityAcpAdapterFlavor(
     requiresSessionDetachForRuntimeMode: (launchedPolicy, nextRuntimeMode) =>
       antigravitySkipsPermissions(launchedPolicy) && nextRuntimeMode !== "full-access",
     clientFileSystem: {
-      readTextFile: Effect.fn("AntigravityAdapter.readTextFile")(
-        function* (request, cwd, extraRoots) {
-          const allowedRoots = yield* antigravityClientFileRoots(cwd, extraRoots);
-          return yield* readAntigravityClientTextFile({
-            fileSystem,
-            path,
-            cwd,
-            allowedRoots,
-            request,
-          });
-        },
-      ),
+      readTextFile: (request, cwd, extraRoots) =>
+        readAntigravityClientTextFile({
+          fileSystem,
+          path,
+          cwd,
+          allowedRoots: antigravityClientFileRoots(cwd, extraRoots),
+          request,
+        }),
     },
     permissionDisposition: antigravityPermissionDisposition,
     approvalOptions: antigravityApprovalOptions,

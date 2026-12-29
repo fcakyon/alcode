@@ -6022,6 +6022,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (sameThreadGroup(command.group, thread.group)) return;
     }
     if (
+      command.type === "thread.runtime-mode.set" &&
+      command.expectedRuntimeModeVersion !== undefined &&
+      isRuntimeModeAbove(command.runtimeMode, thread.runtimeMode) &&
+      command.expectedRuntimeModeVersion !== (thread.runtimeModeVersion ?? 0)
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause:
+          "Permissions changed on another device before this update arrived. Review the current mode and try again.",
+      });
+    }
+    if (
       command.type === "thread.metadata.update" &&
       command.expectedWorktreePath !== undefined &&
       command.expectedWorktreePath !== thread.worktreePath
@@ -7252,7 +7265,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               }
             : thread;
         case "thread.runtime-mode.set":
-          return { ...thread, runtimeMode: command.runtimeMode, updatedAt: now };
+          return {
+            ...thread,
+            runtimeMode: command.runtimeMode,
+            ...(command.runtimeMode !== thread.runtimeMode
+              ? { runtimeModeVersion: (thread.runtimeModeVersion ?? 0) + 1 }
+              : {}),
+            updatedAt: now,
+          };
         case "thread.interaction-mode.set":
           return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
         case "thread.model-selection.set":

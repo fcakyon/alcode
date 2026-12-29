@@ -201,6 +201,7 @@ export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelec
       environmentId: ref.environmentId,
       id: ref.threadId,
       runtimeMode: projection.thread.runtimeMode,
+      runtimeModeVersion: projection.thread.runtimeModeVersion ?? 0,
       interactionMode: projection.thread.interactionMode,
     },
     resumableRunId: deriveResumableRunId(projection, runtime),
