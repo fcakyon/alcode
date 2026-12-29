@@ -43,13 +43,26 @@ export class AgentDeviceStartError extends Schema.TaggedError<AgentDeviceStartEr
       "daemon_lock_not_directory",
       "daemon_registration_unproven",
       "daemon_retirement_unconfirmed",
+      "daemon_state_root_unsafe",
       "command_failed",
     ]),
+    unsafeComponent: Schema.optional(Schema.String),
+    unsafeProblem: Schema.optional(Schema.String),
     cause: Schema.Defect(),
   },
 ) {
   override get message(): string {
     const exit = this.exitCode === null ? "" : ` (exit code ${this.exitCode})`;
+    if (this.reason === "daemon_state_root_unsafe") {
+      const target = this.unsafeComponent ?? this.stateDir;
+      const detail =
+        this.unsafeProblem === "group-or-other-writable-ancestor"
+          ? `${target} is writable by group or others. Run chmod go-w ${target} and retry.`
+          : this.unsafeProblem === "not-private"
+            ? `${target} is readable by group or others. Run chmod 700 ${target} and retry.`
+            : `${target} failed daemon state directory checks (${this.unsafeProblem ?? "unsafe"}).`;
+      return `Agent tools failed to start${exit}. ${detail}`;
+    }
     const detail =
       this.reason === "daemon_lock_not_directory"
         ? "Daemon registration ownership could not be verified: daemon.lock is not a directory."

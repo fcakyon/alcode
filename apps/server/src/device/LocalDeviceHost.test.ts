@@ -45,7 +45,9 @@ const agentFixture = Effect.fn("agentFixture")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-device-agent-start-" });
+  const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-device-agent-start-" });
+  const baseDir = path.join(home, ".t3");
+  yield* fs.makeDirectory(baseDir);
   const hub = {
     cleanup: Effect.void,
     spawnedEnvironments: [] as Array<ChildProcess.CommandOptions["env"]>,
@@ -211,6 +213,68 @@ describe("AgentDevice startup", () => {
       expect(error.message).toContain("exit code 2");
       expect(error.message).toContain(stateDir);
       expect(error.message).not.toContain("private credentials");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("strips group and other write bits from the default ~/.t3 only", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const modeAtStart = Effect.fnUntraced(function* (isDefault: boolean) {
+        let mode = -1;
+        const { host, baseDir } = yield* agentFixture((stateDir) =>
+          Effect.gen(function* () {
+            const root = path.dirname(path.dirname(path.dirname(stateDir)));
+            mode = (yield* fs.stat(root)).mode & 0o7777;
+            yield* fs.writeFileString(
+              `${stateDir}/daemon.json`,
+              JSON.stringify({ httpPort: 12345, token: "test-token" }),
+            );
+            return processOutput(0);
+          }).pipe(Effect.orDie),
+        );
+        yield* fs.chmod(baseDir, 0o2775);
+        yield* host
+          .ensureAgentReady(() => Effect.void)
+          .pipe(
+            Effect.provideService(
+              HostProcess.HomeDirectory,
+              isDefault ? path.dirname(baseDir) : "/elsewhere",
+            ),
+          );
+        return mode;
+      });
+      expect(yield* modeAtStart(true)).toBe(0o2755);
+      expect(yield* modeAtStart(false)).toBe(0o2775);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reports daemon_state_root_unsafe with the offending path and chmod hint", () =>
+    Effect.gen(function* () {
+      const stdout = JSON.stringify({
+        success: false,
+        error: {
+          code: "COMMAND_FAILED",
+          message: "Refusing to use the daemon state directory",
+          details: {
+            reason: "daemon_state_root_unsafe",
+            component: "/home/test",
+            problem: "group-or-other-writable-ancestor",
+          },
+        },
+      });
+      const { host } = yield* agentFixture(() => Effect.succeed(processOutput(1, stdout)));
+      const error = yield* host.ensureAgentReady(() => Effect.void).pipe(Effect.flip);
+      expect(error).toMatchObject({
+        _tag: "AgentDeviceStartError",
+        reason: "daemon_state_root_unsafe",
+        unsafeComponent: "/home/test",
+        unsafeProblem: "group-or-other-writable-ancestor",
+        exitCode: 1,
+      });
+      expect(error.message).toContain("/home/test");
+      expect(error.message).toContain("chmod go-w");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

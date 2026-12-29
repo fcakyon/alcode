@@ -250,6 +250,18 @@ async function install(name, version, entry) {
     return;
   }
   fs.mkdirSync(state, { recursive: true, mode: 0o700 });
+  try {
+    const baseDir = path.dirname(root);
+    const info = fs.lstatSync(baseDir);
+    if (info.isDirectory() && info.uid === process.getuid?.() && (info.mode & 0o022) !== 0)
+      fs.chmodSync(baseDir, info.mode & 0o7755);
+  } catch {}
+  for (const dir of [root, path.dirname(state), state]) {
+    try {
+      const info = fs.lstatSync(dir);
+      if (info.isDirectory() && (info.mode & 0o777) !== 0o700) fs.chmodSync(dir, 0o700);
+    } catch {}
+  }
   // Serialize starts and stops for this environment/host owner, including agent startup.
   const hostLock = path.join(state, "runtime.lock");
   const releaseHost = await acquireLock(hostLock);
@@ -295,7 +307,6 @@ async function install(name, version, entry) {
       fs.rmSync(daemonFile, { force: true });
     }
     if (!ios && !android) throw Error(platforms.map((p) => p.reason).join(" "));
-    fs.mkdirSync(state, { recursive: true, mode: 0o700 });
     const hubEntry = await install("expo-device-hub", hubVersion, "dist/server/cli.mjs");
     // Only a Mac can list Apple simulators. Recording the filter replaces hubs started without it.
     const hubPlatform = process.platform === "darwin" ? undefined : "android";

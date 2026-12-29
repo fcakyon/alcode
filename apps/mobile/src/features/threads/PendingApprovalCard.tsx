@@ -24,6 +24,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
+import { PullRequestDiffStats } from "../pull-requests/PullRequestPresentation";
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
@@ -90,14 +91,12 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                 {file.path}
               </Text>
               {file.additions !== undefined || file.deletions !== undefined ? (
-                <View className="shrink-0 flex-row items-center gap-1.5">
-                  <Text className="font-t3-medium text-2xs tabular-nums text-adaptive-emerald-600-400">
-                    +{file.additions ?? 0}
-                  </Text>
-                  <Text className="font-t3-medium text-2xs tabular-nums text-danger-foreground">
-                    -{file.deletions ?? 0}
-                  </Text>
-                </View>
+                <PullRequestDiffStats
+                  additions={file.additions ?? 0}
+                  deletions={file.deletions ?? 0}
+                  compact
+                  showZero
+                />
               ) : null}
             </View>
           ))}
