@@ -630,6 +630,19 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
   > {
     const stateDir = agentDeviceStateDir(path, config.stateDir);
     yield* prepareDirectory(stateDir);
+    // agent-device also refuses a state directory below a base directory that group or others can
+    // write, and a 002 umask creates ~/.t3 that way. A --base-dir, T3CODE_HOME or linked folder may
+    // be shared on purpose, so only the real default is closed; the start error names any other.
+    if (config.baseDir === path.join(yield* HostProcess.HomeDirectory, ".t3")) {
+      yield* fs.lstat(config.baseDir).pipe(
+        Effect.flatMap((info) =>
+          info.type === "Directory" && info.mode & 0o022
+            ? fs.chmod(config.baseDir, info.mode & 0o7755)
+            : Effect.void,
+        ),
+        Effect.ignore,
+      );
+    }
     const existing = yield* readDaemonFile().pipe(Effect.option);
     const daemonEnvironment: NodeJS.ProcessEnv = {
       ...(yield* currentHostEnvironment),

@@ -254,7 +254,7 @@ async function install(name, version, entry) {
     const baseDir = path.dirname(root);
     const info = fs.lstatSync(baseDir);
     if (info.isDirectory() && info.uid === process.getuid?.() && (info.mode & 0o022) !== 0)
-      fs.chmodSync(baseDir, info.mode & 0o755);
+      fs.chmodSync(baseDir, info.mode & 0o7755);
   } catch {}
   for (const dir of [root, path.dirname(state), state]) {
     try {
