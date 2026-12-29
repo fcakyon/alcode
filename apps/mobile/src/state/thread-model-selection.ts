@@ -25,6 +25,17 @@ import {
 
 const pickRuntimeMode = createThreadRuntimeModePicker();
 
+export const waitForPendingThreadRuntimeMode = (threadKey: string) =>
+  pickRuntimeMode.flush(threadKey);
+
+export const resolveEffectiveThreadRuntimeMode = (
+  threadKey: string,
+  thread: {
+    readonly runtimeMode: RuntimeMode;
+    readonly runtimeModeVersion?: number | undefined;
+  },
+) => pickRuntimeMode.resolve(threadKey, thread);
+
 /** Sets an existing thread's pick on the thread, so any next turn runs on it. */
 export function selectThreadModel(
   ref: {

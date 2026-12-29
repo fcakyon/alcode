@@ -120,6 +120,21 @@ it.layer(layerTest)("resolveTrustedWorktreeGitCommonDirs", (it) => {
             }),
             [],
           );
+
+          // Self-pairs work only for verified linked worktrees, never forged pointers.
+          assert.deepEqual(
+            yield* resolveTrustedWorktreeGitCommonDirs({
+              fileSystem,
+              path,
+              git,
+              pairs: [
+                { repositoryPath: linked, worktreePath: linked },
+                { repositoryPath: forged, worktreePath: forged },
+                { repositoryPath: forgedShared, worktreePath: forgedShared },
+              ],
+            }),
+            [path.join(repo, ".git")],
+          );
         }),
       ),
   );

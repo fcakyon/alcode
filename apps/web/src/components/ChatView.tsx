@@ -46,6 +46,10 @@ import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useComposerSend } from "./chat/useComposerSend";
 import { useComposerResume } from "./chat/useComposerResume";
+import {
+  resolveEffectiveThreadRuntimeMode,
+  waitForPendingThreadRuntimeMode,
+} from "./chat/useApplyThreadRuntimeMode";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
@@ -2561,14 +2565,17 @@ export default function ChatView(props: ChatViewProps) {
       }
     }
 
-    if (input.runtimeMode !== serverThread.runtimeMode) {
+    const threadKey = scopedThreadKey({ environmentId, threadId: input.threadId });
+    await waitForPendingThreadRuntimeMode(threadKey);
+    const effectiveRuntime = resolveEffectiveThreadRuntimeMode(threadKey, serverThread);
+    if (input.runtimeMode !== effectiveRuntime.runtimeMode) {
       result = mapAtomCommandResult(
         await setThreadRuntimeMode({
           environmentId,
           input: {
             threadId: input.threadId,
             runtimeMode: input.runtimeMode,
-            expectedRuntimeModeVersion: serverThread.runtimeModeVersion ?? 0,
+            expectedRuntimeModeVersion: effectiveRuntime.runtimeModeVersion,
             createdAt: input.createdAt,
           },
         }),

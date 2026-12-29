@@ -1,4 +1,5 @@
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
+import { resolveEffectiveThreadRuntimeMode } from "./thread-model-selection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Dialog from "../components/ui/Dialog";
@@ -992,6 +993,7 @@ export function useThreadComposerState(input: {
     const messageId = MessageId.make(metadata.messageId);
     onWillEnqueue?.();
     clearThreadComposerError(threadKey);
+    const effectiveRuntime = resolveEffectiveThreadRuntimeMode(threadKey, thread);
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,
       threadId: selectedThreadShell.id,
@@ -1001,8 +1003,8 @@ export function useThreadComposerState(input: {
       attachments,
       context: draft.context,
       modelSelection,
-      runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
-      runtimeModeVersion: thread.runtimeModeVersion ?? 0,
+      runtimeMode: draft.runtimeMode ?? effectiveRuntime.runtimeMode,
+      runtimeModeVersion: effectiveRuntime.runtimeModeVersion,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(compactBeforeSend
         ? { compactBeforeSend, dispatchMode: "queue" as const }
@@ -1102,6 +1104,10 @@ export function useThreadComposerState(input: {
     }
     const metadata = makeQueuedMessageMetadata();
     const messageId = MessageId.make(metadata.messageId);
+    const effectiveRuntime = resolveEffectiveThreadRuntimeMode(
+      scopedThreadKey(thread.environmentId, thread.id),
+      thread,
+    );
     await enqueueThreadOutboxMessage({
       environmentId: thread.environmentId,
       threadId: thread.id,
@@ -1111,8 +1117,8 @@ export function useThreadComposerState(input: {
       restoreToDraft: false,
       attachments: [],
       modelSelection,
-      runtimeMode: thread.runtimeMode,
-      runtimeModeVersion: thread.runtimeModeVersion ?? 0,
+      runtimeMode: effectiveRuntime.runtimeMode,
+      runtimeModeVersion: effectiveRuntime.runtimeModeVersion,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       createdAt: metadata.createdAt,
     });

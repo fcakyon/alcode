@@ -33,13 +33,14 @@ export const resolveTrustedWorktreeGitCommonDirs = Effect.fn(
 
   for (const { repositoryPath, worktreePath } of pairs) {
     if (repositoryPath.trim().length === 0 || worktreePath.trim().length === 0) continue;
-    const key = `${repositoryPath}\0${worktreePath}`;
+    const normalizedRepoPath = path.resolve(repositoryPath);
+    const key = `${normalizedRepoPath}\0${worktreePath}`;
     if (seenPairs.has(key)) continue;
     seenPairs.add(key);
-    let worktrees = worktreePathsByRepo.get(repositoryPath);
+    let worktrees = worktreePathsByRepo.get(normalizedRepoPath);
     if (worktrees === undefined) {
       worktrees = [];
-      worktreePathsByRepo.set(repositoryPath, worktrees);
+      worktreePathsByRepo.set(normalizedRepoPath, worktrees);
     }
     worktrees.push(worktreePath);
   }

@@ -375,30 +375,47 @@ export interface ThreadRuntimeModePickInput {
   readonly onFailure: (error: unknown) => void;
 }
 
+export interface ThreadRuntimeModePicker {
+  (input: ThreadRuntimeModePickInput): Promise<void>;
+  readonly flush: (key: string) => Promise<void>;
+  readonly resolve: (
+    key: string,
+    thread: {
+      readonly runtimeMode: RuntimeMode;
+      readonly runtimeModeVersion?: number | undefined;
+    },
+  ) => { readonly runtimeMode: RuntimeMode; readonly runtimeModeVersion: number };
+}
+
 /**
  * Coordinates immediate runtime-mode persistence across clients: refuses to mutate the draft when
  * `canPersist` is false, coalesces rapid picks to one in-flight request per thread, advances the
  * expected version across back-to-back local commits, releases the draft on settlement, and reports
  * non-interrupted failures.
  */
-export function createThreadRuntimeModePicker() {
+export function createThreadRuntimeModePicker(): ThreadRuntimeModePicker {
   interface PickerState {
     pending: ThreadRuntimeModePickInput | undefined;
+    readonly done: Promise<void>;
   }
   const stateByKey = new Map<string, PickerState>();
   const lastCommitByKey = new Map<
     string,
     { readonly mode: RuntimeMode; readonly fromVersion: number; readonly toVersion: number }
   >();
-  return async (input: ThreadRuntimeModePickInput): Promise<void> => {
+  const pick = async (input: ThreadRuntimeModePickInput): Promise<void> => {
     if (!input.canPersist) return;
     input.setDraft(input.runtimeMode);
     const existing = stateByKey.get(input.key);
     if (existing !== undefined) {
       existing.pending = input;
-      return;
+      return existing.done;
     }
-    const state: PickerState = { pending: input };
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const state: PickerState = { pending: input, done };
     stateByKey.set(input.key, state);
     let last:
       | {
@@ -448,6 +465,7 @@ export function createThreadRuntimeModePicker() {
       if (stateByKey.get(input.key) === state) {
         stateByKey.delete(input.key);
       }
+      resolveDone();
     }
     if (last !== undefined) {
       last.input.releaseDraft(last.input.runtimeMode);
@@ -456,4 +474,20 @@ export function createThreadRuntimeModePicker() {
       }
     }
   };
+  const flush: ThreadRuntimeModePicker["flush"] = async (key) => {
+    for (;;) {
+      const active = stateByKey.get(key);
+      if (active === undefined) return;
+      await active.done;
+    }
+  };
+  const resolve: ThreadRuntimeModePicker["resolve"] = (key, thread) => {
+    const shellVersion = thread.runtimeModeVersion ?? 0;
+    const lastCommit = lastCommitByKey.get(key);
+    if (lastCommit !== undefined && shellVersion === lastCommit.fromVersion) {
+      return { runtimeMode: lastCommit.mode, runtimeModeVersion: lastCommit.toVersion };
+    }
+    return { runtimeMode: thread.runtimeMode, runtimeModeVersion: shellVersion };
+  };
+  return Object.assign(pick, { flush, resolve }) satisfies ThreadRuntimeModePicker;
 }

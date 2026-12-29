@@ -86,6 +86,10 @@ import {
 } from "./thread-outbox-model";
 import { environmentThreadShells, threadEnvironment, threadFamilies } from "./threads";
 import {
+  resolveEffectiveThreadRuntimeMode,
+  waitForPendingThreadRuntimeMode,
+} from "./thread-model-selection";
+import {
   appendComposerDraftAttachments,
   clearComposerDraft,
   composerDraftsAtom,
@@ -93,6 +97,7 @@ import {
   type ComposerDraft,
   getComposerDraftSnapshot,
   mergeComposerDraftContent,
+  releaseComposerDraftRuntimeMode,
   replaceComposerDraftAttachments,
   removeDeliveredCloudQueuedMessage,
   undoComposerDraftMerge,
@@ -472,7 +477,12 @@ export const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recove
  * cannot take it yet (attachment cap); "deferred" means an editor or newer write owns it.
  */
 export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejectedMessage")(
-  function* (queuedMessage: QueuedThreadMessage, message: string, blockedByBackgroundWork = false) {
+  function* (
+    queuedMessage: QueuedThreadMessage,
+    message: string,
+    blockedByBackgroundWork = false,
+    dropRuntimeMode = false,
+  ) {
     const draftKey = recoveryDraftKey(queuedMessage);
     const threadKey = scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
     const editing = () => isEditingQueuedMessage(queuedMessage.messageId);
@@ -494,6 +504,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           removeThreadOutboxMessage(queuedMessage, revision, () => !editing()),
         );
         if (!removed) return "deferred" as const;
+        if (dropRuntimeMode && queuedMessage.runtimeMode) {
+          releaseComposerDraftRuntimeMode(draftKey, queuedMessage.runtimeMode);
+        }
         setThreadComposerError(
           threadKey,
           message,
@@ -553,7 +566,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
       if (editing()) return yield* withdraw(getComposerDraftSnapshot(draftKey));
       updateComposerDraftSettings(draftKey, {
         ...(queuedMessage.modelSelection ? { modelSelection: queuedMessage.modelSelection } : {}),
-        ...(queuedMessage.runtimeMode ? { runtimeMode: queuedMessage.runtimeMode } : {}),
+        ...(!dropRuntimeMode && queuedMessage.runtimeMode
+          ? { runtimeMode: queuedMessage.runtimeMode }
+          : {}),
         ...(queuedMessage.interactionMode
           ? { interactionMode: queuedMessage.interactionMode }
           : {}),
@@ -575,6 +590,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
             }
           : {}),
       });
+      if (dropRuntimeMode && queuedMessage.runtimeMode) {
+        releaseComposerDraftRuntimeMode(draftKey, queuedMessage.runtimeMode);
+      }
       const restoredDraft = getComposerDraftSnapshot(draftKey);
       rollback = { snapshot: originalDraft, merged: restoredDraft };
       yield* storage("flush-drafts", queuedMessage.messageId, () => flushComposerDrafts());
@@ -863,11 +881,13 @@ export function createThreadOutboxDelivery(): {
     queuedMessage: QueuedThreadMessage,
     message: string,
     blockedByBackgroundWork = false,
+    dropRuntimeMode = false,
   ) {
     const result = yield* restoreRejectedQueuedMessage(
       queuedMessage,
       message,
       blockedByBackgroundWork,
+      dropRuntimeMode,
     );
     if (result === "retry") return yield* retryDelivery;
     if (result !== "blocked" || disposed || blockedRecoveries.has(queuedMessage.messageId)) {
@@ -930,18 +950,29 @@ export function createThreadOutboxDelivery(): {
       initialMessages,
     );
     if (runtimeModeDenial !== undefined) {
-      return yield* restoreQueuedMessage(queuedMessage, runtimeModeDenial);
+      return yield* restoreQueuedMessage(queuedMessage, runtimeModeDenial, false, true);
     }
 
-    if (settings.runtimeMode !== thread.runtimeMode) {
+    const outboxThreadKey = scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
+    yield* Effect.promise(() => waitForPendingThreadRuntimeMode(outboxThreadKey));
+    if (!hasAccess()) return;
+    const effectiveThread = resolveEffectiveThreadRuntimeMode(outboxThreadKey, thread);
+    if (settings.runtimeMode !== effectiveThread.runtimeMode) {
       if (!hasAccess()) return;
+      const expectedRuntimeModeVersion =
+        queuedMessage.runtimeModeVersion === undefined
+          ? undefined
+          : resolveEffectiveThreadRuntimeMode(outboxThreadKey, {
+              runtimeMode: thread.runtimeMode,
+              runtimeModeVersion: queuedMessage.runtimeModeVersion,
+            }).runtimeModeVersion;
       const runtimeResult = yield* deliveryCommand(threadEnvironment.setRuntimeMode, {
         environmentId: queuedMessage.environmentId,
         input: {
           commandId: settingsCommandId(queuedMessage, "runtime-mode"),
           threadId: queuedMessage.threadId,
           runtimeMode: settings.runtimeMode,
-          expectedRuntimeModeVersion: queuedMessage.runtimeModeVersion,
+          expectedRuntimeModeVersion,
           createdAt: queuedMessage.createdAt,
         },
       });
@@ -954,6 +985,7 @@ export function createThreadOutboxDelivery(): {
             queuedMessage,
             failure.message,
             failure.blockedByBackgroundWork,
+            true,
           );
         }
         return yield* retryDelivery;

@@ -697,5 +697,32 @@ describe("thread workflows", () => {
       "persist:auto@2",
       "release:auto",
     ]);
+
+    // flush waits for in-flight picks and resolve reflects committed state until the shell catches up.
+    calls.length = 0;
+    resolvers.length = 0;
+    const pendingFlush = pick({
+      key: "thread-4",
+      runtimeMode: "full-access",
+      currentMode: "approval-required",
+      expectedVersion: 0,
+      persist,
+    });
+    let flushed = false;
+    const flushPromise = picker.flush("thread-4").then(() => {
+      flushed = true;
+    });
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+    resolvers[0]!({ _tag: "Success", value: undefined });
+    await Promise.all([pendingFlush, flushPromise]);
+    expect(flushed).toBe(true);
+    expect(
+      picker.resolve("thread-4", { runtimeMode: "approval-required", runtimeModeVersion: 0 }),
+    ).toEqual({ runtimeMode: "full-access", runtimeModeVersion: 1 });
+    expect(picker.resolve("thread-4", { runtimeMode: "auto", runtimeModeVersion: 2 })).toEqual({
+      runtimeMode: "auto",
+      runtimeModeVersion: 2,
+    });
   });
 });

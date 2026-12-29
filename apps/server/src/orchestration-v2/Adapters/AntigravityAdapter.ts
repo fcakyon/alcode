@@ -198,6 +198,25 @@ interface AntigravityFlavorServices {
   readonly host: ProviderHost.ProviderHost["Service"];
 }
 
+function antigravityNormalizedAddDirs(
+  policy: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "cwd" | "gitCommonDirs"> | undefined,
+): ReadonlyArray<string> {
+  return [
+    ...new Set(
+      (policy?.gitCommonDirs ?? []).filter((dir) => dir.trim().length > 0 && dir !== policy?.cwd),
+    ),
+  ].toSorted();
+}
+
+function sameAntigravityAddDirs(
+  left: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "cwd" | "gitCommonDirs"> | undefined,
+  right: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "cwd" | "gitCommonDirs"> | undefined,
+): boolean {
+  const leftDirs = antigravityNormalizedAddDirs(left);
+  const rightDirs = antigravityNormalizedAddDirs(right);
+  return leftDirs.length === rightDirs.length && leftDirs.every((dir, i) => dir === rightDirs[i]);
+}
+
 export function makeAntigravityAcpAdapterFlavor(
   options: AntigravityAdapterOptions & AntigravityFlavorServices,
 ): AcpAdapterFlavor {
@@ -538,7 +557,8 @@ export function makeAntigravityAcpAdapterFlavor(
     // `--dangerously-skip-permissions` is a launch flag agy cannot clear via set_mode, so leaving
     // unrestricted Full access must end and respawn the process.
     requiresRuntimeRestartForPolicy: (launchedPolicy, nextPolicy) =>
-      antigravitySkipsPermissions(launchedPolicy) !== antigravitySkipsPermissions(nextPolicy),
+      antigravitySkipsPermissions(launchedPolicy) !== antigravitySkipsPermissions(nextPolicy) ||
+      !sameAntigravityAddDirs(launchedPolicy, nextPolicy),
     requiresSessionDetachForRuntimeMode: (launchedPolicy, nextRuntimeMode) =>
       antigravitySkipsPermissions(launchedPolicy) && nextRuntimeMode !== "full-access",
     clientFileSystem: {

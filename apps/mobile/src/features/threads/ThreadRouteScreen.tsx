@@ -69,6 +69,10 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import {
+  resolveEffectiveThreadRuntimeMode,
+  waitForPendingThreadRuntimeMode,
+} from "../../state/thread-model-selection";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
@@ -1150,11 +1154,18 @@ function ThreadRouteContent(
 
   const handleResumeQueue = async () => {
     if (!selectedThread || missingWorkspace) return;
+    const resumeThreadKey = scopedThreadKey(selectedThread.environmentId, selectedThread.id);
+    await waitForPendingThreadRuntimeMode(resumeThreadKey);
+    const effectiveRuntime = resolveEffectiveThreadRuntimeMode(resumeThreadKey, selectedThread);
     const result = await resumeThread({
-      thread: selectedThread,
+      thread: {
+        ...selectedThread,
+        runtimeMode: effectiveRuntime.runtimeMode,
+        runtimeModeVersion: effectiveRuntime.runtimeModeVersion,
+      },
       resumableRunId: composer.resumableRunId,
       queueHeld: composer.queueHeld,
-      runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
+      runtimeMode: composer.runtimeMode ?? effectiveRuntime.runtimeMode,
       interactionMode: composer.interactionMode ?? selectedThread.interactionMode,
       modelSelection: composer.modelSelection,
       messageId: MessageId.make(uuidv4()),

@@ -598,7 +598,25 @@ const make = Effect.gen(function* () {
   const taskFolders = yield* TaskFolderStore.TaskFolderStore;
   const git = yield* GitVcsDriver.GitVcsDriver;
 
-  const { exists, realPath, classify } = yield* folderProbes();
+  const { exists, realPath, classify, gitEntry } = yield* folderProbes();
+
+  const linkedSelfGitCommonDirs = Effect.fnUntraced(function* (
+    roots: ReadonlyArray<string>,
+  ): Effect.fn.Return<ReadonlyArray<string>> {
+    const gitFileRoots = yield* Effect.filter(
+      roots,
+      (dir) => gitEntry(dir).pipe(Effect.map((info) => info?.type === "File")),
+      { concurrency: DETECTION_CONCURRENCY },
+    );
+    if (gitFileRoots.length === 0) return [];
+    return yield* resolveTrustedWorktreeGitCommonDirs({
+      fileSystem,
+      path,
+      git,
+      probe,
+      pairs: gitFileRoots.map((dir) => ({ repositoryPath: dir, worktreePath: dir })),
+    });
+  });
 
   const readProject = Effect.fn("WorkspaceFolders.readProject")(function* (projectId: ProjectId) {
     const row = yield* projects.get(projectId).pipe(
@@ -744,11 +762,16 @@ const make = Effect.gen(function* () {
             path,
             git,
             probe,
-            pairs: folders.flatMap((folder) =>
-              folder.repositoryPath === undefined
-                ? []
-                : [{ repositoryPath: folder.repositoryPath, worktreePath: folder.path }],
-            ),
+            pairs: [
+              ...(taskFolder.projectIsWorktree
+                ? [{ repositoryPath: taskFolder.projectRoot, worktreePath: taskFolder.projectPath }]
+                : []),
+              ...folders.flatMap((folder) =>
+                folder.repositoryPath === undefined
+                  ? []
+                  : [{ repositoryPath: folder.repositoryPath, worktreePath: folder.path }],
+              ),
+            ],
           })
         : Effect.succeed<ReadonlyArray<string>>([]),
     ]);
@@ -762,6 +785,7 @@ const make = Effect.gen(function* () {
   const forThread: WorkspaceFolders["Service"]["forThread"] = Effect.fn(
     "WorkspaceFolders.forThread",
   )(function* (input) {
+    const includeGitCommonDirs = input.includeGitCommonDirs === true;
     if (input.worktreePath !== null) {
       const taskFolder = yield* taskFolders
         .findContaining(input.worktreePath)
@@ -770,7 +794,6 @@ const make = Effect.gen(function* () {
             (cause) => new WorkspaceFoldersError({ operation: "list", detail: cause.detail }),
           ),
         );
-      const includeGitCommonDirs = input.includeGitCommonDirs === true;
       if (taskFolder !== null) {
         return yield* forTaskFolder(input.worktreePath, taskFolder, includeGitCommonDirs);
       }
@@ -790,7 +813,13 @@ const make = Effect.gen(function* () {
     }
     const project = yield* readProject(input.projectId);
     const tracked = yield* foldersOf(project);
-    if (tracked.length === 0) return EMPTY_WORKSPACE;
+    if (tracked.length === 0) {
+      if (!includeGitCommonDirs) return EMPTY_WORKSPACE;
+      const gitCommonDirs = yield* linkedSelfGitCommonDirs([project.workspaceRoot]);
+      return gitCommonDirs.length > 0
+        ? { folders: [], extraRoots: [], gitCommonDirs }
+        : EMPTY_WORKSPACE;
+    }
     const folders = (yield* classifyAll(tracked)).flatMap((folder) =>
       folder.state === "missing"
         ? []
@@ -798,15 +827,29 @@ const make = Effect.gen(function* () {
     );
     const projectRoot = yield* realPath(project.workspaceRoot);
     // Both spellings are granted: agents are told the stored path, sandboxes check the real one.
-    const outside = yield* Effect.forEach(
+    const [outside, gitCommonDirs] = yield* Effect.all([
+      Effect.forEach(
+        folders,
+        (folder) =>
+          realPath(folder.path).pipe(
+            Effect.map((real) =>
+              isWithinRoot(path, real, projectRoot) ? [] : [folder.path, real],
+            ),
+          ),
+        { concurrency: DETECTION_CONCURRENCY },
+      ),
+      includeGitCommonDirs
+        ? linkedSelfGitCommonDirs([
+            project.workspaceRoot,
+            ...tracked.filter((folder) => folder.discovered !== true).map((folder) => folder.path),
+          ])
+        : Effect.succeed<ReadonlyArray<string>>([]),
+    ]);
+    return {
       folders,
-      (folder) =>
-        realPath(folder.path).pipe(
-          Effect.map((real) => (isWithinRoot(path, real, projectRoot) ? [] : [folder.path, real])),
-        ),
-      { concurrency: DETECTION_CONCURRENCY },
-    );
-    return { folders, extraRoots: [...new Set(outside.flat())] };
+      extraRoots: [...new Set(outside.flat())],
+      ...(gitCommonDirs.length > 0 ? { gitCommonDirs } : {}),
+    };
   });
 
   const submodules: WorkspaceFolders["Service"]["submodules"] = Effect.fn(
