@@ -1,0 +1,60 @@
+name: Build AlCode for Android
+description: >
+  Builds the AlCode-branded Nitro release APK on a GitHub-hosted runner, signed with the public
+  debug key. Upstream's build-nitro-android needs Blacksmith runners.
+
+inputs:
+  abi:
+    description: Android ABI, such as arm64-v8a or x86_64.
+    required: true
+  version-code:
+    description: Android versionCode.
+    required: false
+    default: "1"
+  version-name:
+    description: Android versionName.
+    required: false
+    default: "1.0"
+
+outputs:
+  apk:
+    description: Path to the built APK.
+    value: apps/mobile-nitro/android/app/build/outputs/apk/release/app-release.apk
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+    - name: Setup Java
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - name: Setup Vite+
+      uses: ./.github/actions/setup-ci-deps
+      with:
+        install-args: --filter=@t3tools/mobile-nitro...
+        # A release run saves under its own tag, which no later run can read.
+        save-pnpm-store: "false"
+
+    - name: Brand the checkout as AlCode
+      shell: bash
+      run: node scripts/apply-alcode-brand.ts
+
+    - name: Prepare native Android project
+      shell: bash
+      run: vp run --filter @t3tools/mobile-nitro prepare:native
+
+    - name: Build the release app
+      shell: bash
+      working-directory: apps/mobile-nitro/android
+      env:
+        ABI: ${{ inputs.abi }}
+        VERSION_CODE: ${{ inputs.version-code }}
+        VERSION_NAME: ${{ inputs.version-name }}
+      run: >-
+        ./gradlew :app:assembleRelease --no-daemon -PnitroUIAbis="$ABI"
+        -PnitroVersionCode="$VERSION_CODE" -PnitroVersionName="$VERSION_NAME"

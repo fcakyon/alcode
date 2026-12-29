@@ -17,6 +17,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 ## Release and fork maintenance
 
 - build: Check pull requests into `nightly` with [Fork CI](./.github/workflows/fork-ci.yml) on GitHub's own runners: lint and types, the server and mobile tests, the desktop, CLI and AgentCore builds, and an Android build that must open on an emulator. Upstream's `ci.yml` stays disabled because it needs Blacksmith runners.
+- build: Attach a signed Android APK to every nightly with [Fork Nightly Android](./.github/workflows/fork-android.yml), and keep the newest one on the [`android-nightly`](https://github.com/fcakyon/alcode/releases/tag/android-nightly) release.
 - fix: Build the Nitro Android app again. It lost `kotlinx-serialization-json` when Clerk was removed. Its app ID is now `com.akyonlabs.alcode`, with `.dev` for debug builds.
 - fix: Point the iPhone and iPad links and QR codes in Settings, the Welcome page and the user docs at the [AlCode TestFlight beta](https://testflight.apple.com/join/RPrt86Cp) instead of the upstream App Store app, and the desktop download links at the [AlCode releases](https://github.com/fcakyon/alcode/releases).
 - build: Archive Nitro iOS on manual nightly runs. The nightly sync uploads to TestFlight at most once a day when app code changed, each upload goes to the public link's testers, and builds choose the next build number from App Store Connect ([`516b56b3685`](https://github.com/fcakyon/alcode/commit/516b56b3685)).
@@ -26,7 +27,7 @@ Upstream provides device linking, remote access, webhooks and push notifications
 - refactor: Track AlCode's own database migrations in a separate table, so upstream's migration numbers apply unchanged.
 - feat: Dispatch-only nightly builds splitting Linux x64 CLI and Windows x64 Desktop + CLI onto public GitHub Actions (`ubuntu-latest`) and macOS arm64 Desktop + CLI onto OpenShip Actions (`m5max`), `fcakyon/alcode` update feeds, and a macOS `.zip` update swap for existing ad hoc installs in `ElectronUpdater` ([`2f3beb5f72`](https://github.com/fcakyon/alcode/commit/2f3beb5f72), [`aa3e7435e4`](https://github.com/fcakyon/alcode/commit/aa3e7435e4)).
 - feat: Use the AlCode mark for the app icons, welcome art and wordmark on web, desktop, both mobile clients and the 2026 Wrapped ([`8f94cf02d97`](https://github.com/fcakyon/alcode/commit/8f94cf02d97), [#23](https://github.com/fcakyon/alcode/pull/23)). These are source changes, not part of the build-time branding.
-- build: Turn off Expo over-the-air updates and Expo Observe reporting in the React Native app, and publish an empty [`assetlinks.json`](./apps/web/public/.well-known/assetlinks.json), because AlCode runs no update channel and ships no Android app.
+- build: Turn off Expo over-the-air updates and Expo Observe reporting in the React Native app, because AlCode runs no update channel. [`assetlinks.json`](./apps/web/public/.well-known/assetlinks.json) names the AlCode Android app.
 - fix: Show the navy AlCode mark on the loading screen of every channel, inlined in [`index.html`](./apps/web/index.html) in place of the channel's touch icon.
 - docs: Remove the root `CLAUDE.md` shim.
 - test: Keep the default Akyon relay out of browser tests that mount the app without the Connect sign-in provider.

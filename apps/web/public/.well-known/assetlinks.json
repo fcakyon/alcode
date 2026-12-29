@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.akyonlabs.alcode",
+      "sha256_cert_fingerprints": [
+        "8B:57:0D:50:7E:84:85:5F:F6:31:68:03:3D:32:51:26:D0:C5:04:CD:17:82:76:E6:A5:A3:2D:EE:17:72:F5:3B"
+      ]
+    }
+  }
+]
