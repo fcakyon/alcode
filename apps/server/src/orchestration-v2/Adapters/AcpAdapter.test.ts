@@ -4345,6 +4345,46 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("asks when a permission request clears the kind of a tracked workspace edit", () =>
+    Effect.gen(function* () {
+      const acp = yield* openAcpHarness({
+        cwd: process.cwd(),
+        runtimeMode: "auto-accept-edits",
+        runtime: { onPrompt: () => Effect.never },
+      });
+      const turn = yield* acp.thread.startTurn("go");
+      yield* turn.awaitStarted();
+      const controller = acp.controller();
+      yield* controller.emitSessionUpdate(
+        u.tc("cleared-kind", "Edit file", "edit", "pending", {
+          locations: [{ path: `${process.cwd()}/a.ts` }],
+        }),
+      );
+      const request = (kind?: null) =>
+        controller.requestPermission({
+          sessionId: SESSION_ID,
+          toolCall: { toolCallId: "cleared-kind", ...(kind === null ? { kind } : {}) },
+          options: [
+            { optionId: "allow-once", name: "Allow once", kind: "allow_once" },
+            { optionId: "reject-once", name: "Reject", kind: "reject_once" },
+          ],
+        });
+      assert.deepEqual((yield* request()).outcome, {
+        outcome: "selected",
+        optionId: "allow-once",
+      });
+      const cleared = yield* request(null).pipe(Effect.forkScoped);
+      const pending = yield* Effect.raceFirst(
+        turn.awaitRequest((entry) => entry.status === "pending"),
+        Fiber.join(cleared).pipe(Effect.as(null)),
+      );
+      if (pending === null) return assert.fail("expected an approval, not an automatic answer");
+      yield* turn.respond({ requestId: pending.id, decision: "decline" });
+      yield* Fiber.join(cleared);
+      yield* turn.interrupt();
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect(
     "auto-accepts workspace edits and asks on outside, cross-folder, or undecodable updates",
     () =>

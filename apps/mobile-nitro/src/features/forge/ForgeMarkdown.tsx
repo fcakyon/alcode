@@ -39,10 +39,10 @@ import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import type { ImageGalleryItem } from "../files/FilePreviews.tsx";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
-import { InlineResolvedMarkdown } from "../markdown/InlineResolvedMarkdown.tsx";
 import { Markdown, type MarkdownImage, type MarkdownProps } from "../markdown/Markdown.tsx";
 import { useTimelineEmbedWidth } from "../thread/embedWidth.ts";
 import { openThreadPullRequest } from "../thread/git/threadGit.ts";
+import { InlineResolvedMarkdown } from "../thread/MessageMarkdown.tsx";
 import { displaySize } from "../thread/ViewedImages.tsx";
 import {
   forgeGalleryIndex,
@@ -276,10 +276,11 @@ function ForgeMediaAttachment(props: {
 
 /** Markdown whose inline forge images load through the environment's credentials. */
 function ForgeText(
-  props: MarkdownProps & {
-    readonly location: ForgeMediaLocation | null;
-    readonly resolveUrl: (url: string) => string;
-  },
+  props: MarkdownProps &
+    Required<Pick<MarkdownProps, "onLinkPress" | "onImagePress" | "renderImage">> & {
+      readonly location: ForgeMediaLocation | null;
+      readonly resolveUrl: (url: string) => string;
+    },
 ) {
   const { location, resolveUrl, ...markdown } = props;
   const inlineAssets = useMemo(

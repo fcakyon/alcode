@@ -4,7 +4,7 @@ import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@t3tools/contrac
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { AssetUrlState } from "../../state/assets.ts";
-import type { InlineAssetEntry } from "../markdown/InlineResolvedMarkdown.tsx";
+import type { InlineAssetEntry } from "../thread/MessageMarkdown.tsx";
 import { extractInlineMarkdownImageUrls, markdownParts } from "../markdown/markdownDocument.ts";
 
 export interface ForgeMediaLocation {

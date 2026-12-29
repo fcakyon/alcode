@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
-import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
+import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import * as Schema from "effect/Schema";
 import { ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { getMessages, msg, T, useGT, useMessages } from "gt-react";
@@ -239,7 +239,13 @@ export async function confirmAndInstallLocalUpdate(
   await installLocalUpdate(bridge, version);
 }
 
-function ManualUpdateNotice({ version }: { version: string }) {
+function ManualUpdateNotice({
+  version,
+  channel,
+}: {
+  version: string;
+  channel: DesktopUpdateState["channel"];
+}) {
   const gt = useGT();
   const messages = useMessages();
   const [dismissed, dismiss] = useLocalStorage("t3code:dismissed-manual-update", "", Schema.String);
@@ -268,7 +274,7 @@ function ManualUpdateNotice({ version }: { version: string }) {
             </Button>
             <Button
               size="sm"
-              onClick={() => void ensureLocalApi().shell.openExternal(CLI_RELEASES_PAGE_URL)}
+              onClick={() => void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))}
             >
               <T>Open downloads</T>
             </Button>
@@ -720,7 +726,9 @@ function SidebarUpdateControl() {
 
   return (
     <>
-      {manualVersion && state && !run ? <ManualUpdateNotice version={manualVersion} /> : null}
+      {manualVersion && state && !run ? (
+        <ManualUpdateNotice version={manualVersion} channel={state.channel} />
+      ) : null}
       {control}
       {confirmDialog}
     </>

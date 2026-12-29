@@ -94,11 +94,7 @@ import { openLocalPreview } from "../browser/openLocalPreview.ts";
 import { openImagePreview } from "../files/openImagePreview.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 import { forgeMediaUri } from "../forge/forgeMediaSource.ts";
-import {
-  type InlineAssetEntry,
-  InlineResolvedMarkdown,
-} from "../markdown/InlineResolvedMarkdown.tsx";
-import { Markdown, type MarkdownImage } from "../markdown/Markdown.tsx";
+import { Markdown, type MarkdownImage, type MarkdownProps } from "../markdown/Markdown.tsx";
 import type { MarkdownStyleVariant } from "../markdown/markdownStyle.ts";
 import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import {
@@ -107,6 +103,7 @@ import {
   joinLinksJson,
   markdownLinkUrls,
   markdownParts,
+  rewriteInlineMarkdownImageUrls,
 } from "../markdown/markdownDocument.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { openThreadPullRequest } from "./git/threadGit.ts";
@@ -809,6 +806,118 @@ function openImageInPreview(
       thumbnail,
     ]);
   }
+}
+
+/** Resolves one inline/nested host image URL inside a list, blockquote, or table for T3MarkdownView. */
+function InlineImageAssetResolver(props: {
+  readonly environmentId: EnvironmentId;
+  readonly href: string;
+  readonly resource: AssetResource;
+  readonly srcFragment: string;
+  readonly onResolved: (href: string, signedUrl: string | null) => void;
+}) {
+  const state = useImageAssetUrlState(props.environmentId, props.resource);
+  const signedUrl = state._tag === "Success" ? state.url + props.srcFragment : null;
+  const { href, onResolved } = props;
+  useEffect(() => {
+    onResolved(href, signedUrl);
+  }, [href, onResolved, signedUrl]);
+  return null;
+}
+
+export interface InlineAssetEntry {
+  readonly href: string;
+  readonly resource: AssetResource;
+  readonly srcFragment: string;
+}
+
+/**
+ * Only mounted when a message has inline local/workspace images inside lists, blockquotes, or tables.
+ * Resolves signed server URLs and rewrites those destinations before handing the markdown to native.
+ */
+export function InlineResolvedMarkdown(props: {
+  readonly mathScrollKey?: string | undefined;
+  readonly text: string;
+  readonly streaming?: boolean | undefined;
+  readonly environmentId: EnvironmentId;
+  readonly inlineAssets: ReadonlyArray<InlineAssetEntry>;
+  readonly onLinkPress: (url: string) => void;
+  readonly onCite?: MessageMarkdownProps["onCite"];
+  readonly linkMenusJson?: string;
+  readonly onLinkMenuAction?: (url: string, id: string) => void;
+  readonly linksJson?: string | undefined;
+  readonly variant?: MarkdownStyleVariant | undefined;
+  readonly windowsDrivePaths?: boolean | undefined;
+  readonly onTaskListItemPress?: MarkdownProps["onTaskListItemPress"];
+  readonly onImagePress: (url: string, signed: boolean) => void;
+  readonly renderImage: (image: MarkdownImage, index: number) => React.ReactNode;
+}) {
+  const [signedByHref, setSignedByHref] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const onResolved = useCallback((href: string, signedUrl: string | null) => {
+    setSignedByHref((prev) => {
+      if (signedUrl === null) {
+        if (!prev.has(href)) return prev;
+        const next = new Map(prev);
+        next.delete(href);
+        return next;
+      }
+      if (prev.get(href) === signedUrl) return prev;
+      const next = new Map(prev);
+      next.set(href, signedUrl);
+      return next;
+    });
+  }, []);
+
+  const rewrittenText = useMemo(
+    () => rewriteInlineMarkdownImageUrls(props.text, signedByHref),
+    [props.text, signedByHref],
+  );
+  // Callbacks get the destination the author wrote, not the signed one.
+  const hrefBySigned = useMemo(
+    () => new Map([...signedByHref].map(([href, signed]) => [signed, href])),
+    [signedByHref],
+  );
+  const { onImagePress, renderImage } = props;
+  const pressImage = useCallback(
+    (url: string) => onImagePress(hrefBySigned.get(url) ?? url, hrefBySigned.has(url)),
+    [onImagePress, hrefBySigned],
+  );
+  // The same image can also stand on its own line, where the caller draws it.
+  const drawImage = useCallback(
+    (image: MarkdownImage, index: number) =>
+      renderImage({ ...image, url: hrefBySigned.get(image.url) ?? image.url }, index),
+    [renderImage, hrefBySigned],
+  );
+
+  return (
+    <>
+      {props.inlineAssets.map((entry) => (
+        <InlineImageAssetResolver
+          key={entry.href}
+          environmentId={props.environmentId}
+          href={entry.href}
+          resource={entry.resource}
+          srcFragment={entry.srcFragment}
+          onResolved={onResolved}
+        />
+      ))}
+      <Markdown
+        text={rewrittenText}
+        mathScrollKey={props.mathScrollKey}
+        streaming={props.streaming}
+        onLinkPress={props.onLinkPress}
+        linkMenusJson={props.linkMenusJson}
+        onCite={props.onCite}
+        onLinkMenuAction={props.onLinkMenuAction}
+        linksJson={props.linksJson}
+        variant={props.variant}
+        windowsDrivePaths={props.windowsDrivePaths}
+        onTaskListItemPress={props.onTaskListItemPress}
+        onImagePress={pressImage}
+        renderImage={drawImage}
+      />
+    </>
+  );
 }
 
 interface MessageMarkdownProps {

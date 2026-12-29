@@ -3,7 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { useNewChatContext } from "./newChatContext.ts";
 import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { resolveScratchTarget } from "@t3tools/client-runtime/operations/projects";
+import { resolveScratchTarget } from "@t3tools/client-runtime/operations/scratch-target";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,

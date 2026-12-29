@@ -6,7 +6,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
+import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
@@ -152,7 +152,7 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
     });
     if (response === 0) {
       const shell = yield* ElectronShell.ElectronShell;
-      yield* shell.openExternal(CLI_RELEASES_PAGE_URL);
+      yield* shell.openExternal(desktopDownloadPage(updateState.channel));
     }
   } else if (updateState.status === "available") {
     const { response } = yield* electronDialog.showMessageBox({

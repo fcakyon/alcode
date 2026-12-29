@@ -17,6 +17,7 @@ Fork notes live here so root `AGENTS.md` keeps a minimal diff against upstream (
 - **Upstream first:** Before fixing a bug or adding a workaround on `nightly`, search open and closed `pingdotgg/t3code` issues and PRs. If a matching open upstream PR exists, align the fork fix with it and link it in `alcode-changelog.md`. If a matching upstream issue exists (open, or closed without a fix), post live reproduction evidence on that thread instead of opening duplicates. If none exists, file a minimal bug issue on `pingdotgg/t3code` (do not open an upstream PR unless asked). Implement the minimal fix on `fcakyon/alcode` `nightly` through a PR, and track both the upstream issue and the fork fix PR or commit in `alcode-changelog.md`.
 - **Pre-push review:** Before every push to `nightly`, run `/code-review --fix` on what the fork adds or changes (fork branch, upstream PR adoption, conflict resolutions, or fork-patch cleanup, since upstream already reviewed `main`).
 - **Antigravity probes:** Run `agy acp` probes from a workspace under `$HOME`, never `/tmp` (agy 1.6.0 skips edit prompts and Auto commands fail DNS under `/tmp`).
+- **Small patches:** Add lines to upstream files instead of re-indenting, renaming or deleting upstream code, and never reword upstream comments. Put larger additions and their tests in fork-only files.
 
 ## Sync and release
 
@@ -29,6 +30,7 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
    - Merge in a detached temporary worktree (never leave extra local branches):
      `git worktree add --detach .worktrees/nightly-sync origin/nightly && git -C .worktrees/nightly-sync merge --no-edit main`
    - **Conflict resolution:** Keep fork patches: `CLI_RELEASE_REPOSITORY = "fcakyon/alcode"`, shared CLI/Desktop release URLs, the unsigned macOS `.zip` fallback in `apps/desktop/src/electron/ElectronUpdater.ts`, the omitted PR model and harness attribution line in `AGENTS.md` and `.github/pull_request_template.md`, fork workflows, this skill, and Antigravity plugins (plugin preferences and manifests need bounded full-file JSON reads even when upstream skill discovery reads Markdown frontmatter only).
+   - **Agent context budget:** `agentContextBudget.json` stays identical to upstream. AlCode's extra bytes go in `agentContextBudget.alcode.json`.
    - **Fork patch housekeeping:** Even with zero text conflicts, audit `git log --oneline <old-merge-base>..upstream/main` against `alcode-changelog.md` and `git diff --stat upstream/main..HEAD` (load full diffs only for overlapping files). Treat linked PRs as leads and inspect upstream's current implementation and tests:
      - Drop superseded workarounds, version gates, and compatibility shims when upstream ships an equivalent or better fix with no regression. Remove or update stale fork tests instead of mocking around removed shims, keeping focused tests only for remaining unique fork behavior.
      - Trim `alcode-changelog.md` to match the remaining fork-only diff.

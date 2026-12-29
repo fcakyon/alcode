@@ -3886,27 +3886,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               },
             ];
           });
-        // Session updates include streaming chunks, so share their tracing boundary.
-        const publishPendingBackgroundTasks = Effect.fnUntraced(function* (
-          sessionId: string,
-          thread: OrchestrationV2ProviderThread,
-          tasks: NonNullable<OrchestrationV2ProviderThread["pendingBackgroundTasks"]>,
-        ) {
-          const updated = {
-            ...thread,
-            pendingBackgroundTasks: tasks,
-            updatedAt: yield* DateTime.now,
-          };
-          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
-            new Map(current).set(sessionId, updated),
-          );
-          yield* emitProviderEvent({
-            type: "provider_thread.updated",
-            driver,
-            providerThread: updated,
-          });
-          return updated;
-        });
         // Parked subagents sit at idle but can wake the agent to continue its goal. Listing them
         // shows what the goal waits on, and Stop only reaches a settled run that lists work.
         const parkedGoalTasks = (
@@ -3958,15 +3937,23 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             pendingBackgroundTasks.length > 0 ||
             (yield* goalHasPendingWork(carryover?.subagents ?? [], options));
           if (goalContinues && pendingBackgroundTasks.length === listed.length) return;
-          return yield* publishPendingBackgroundTasks(
-            sessionId,
-            {
-              ...previous,
-              ...(previous.status === "active" ? { status: "idle" as const } : {}),
-              ...(goalContinues ? {} : { goal: null }),
-            },
+          const refreshed: OrchestrationV2ProviderThread = {
+            ...previous,
+            // The settled turn's snapshot is still cached as active; no turn runs now.
+            ...(previous.status === "active" ? { status: "idle" as const } : {}),
             pendingBackgroundTasks,
+            ...(goalContinues ? {} : { goal: null }),
+            updatedAt: yield* DateTime.now,
+          };
+          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
+            new Map(current).set(sessionId, refreshed),
           );
+          yield* emitProviderEvent({
+            type: "provider_thread.updated",
+            driver,
+            providerThread: refreshed,
+          });
+          return refreshed;
         });
         // Between turns the root's roster follows the agent's snapshot. The run that settled
         // the turn keeps reading while its roster lists work, so this goes to it rather than
@@ -3983,12 +3970,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             ...pendingAgentBackgroundTerminals(sessionId),
           ]);
           if (Equal.equals(previous.pendingBackgroundTasks ?? [], pendingBackgroundTasks)) return;
-          yield* publishPendingBackgroundTasks(
-            sessionId,
+          const refreshed: OrchestrationV2ProviderThread = {
+            ...previous,
             // The settled turn's snapshot is still cached as active; no turn runs now.
-            previous.status === "active" ? { ...previous, status: "idle" } : previous,
+            ...(previous.status === "active" ? { status: "idle" as const } : {}),
             pendingBackgroundTasks,
+            updatedAt: yield* DateTime.now,
+          };
+          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
+            new Map(current).set(sessionId, refreshed),
           );
+          yield* emitProviderEvent({
+            type: "provider_thread.updated",
+            driver,
+            providerThread: refreshed,
+          });
         });
         // Drops specific finished detached awaited commands from the thread's roster when no wake
         // turn will run to clear them, preserving still-running or separately-waking work.
@@ -4017,14 +4013,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               runningAwaitedIds.has(task.taskId),
           );
           if (pendingBackgroundTasks.length === listed.length) return;
-          yield* publishPendingBackgroundTasks(
-            sessionId,
+          const refreshed: OrchestrationV2ProviderThread = {
+            ...previous,
             // A settled turn's snapshot is still cached as active.
-            !turnRunning && previous.status === "active"
-              ? { ...previous, status: "idle" }
-              : previous,
-            mergePendingBackgroundTasks(sessionId, pendingBackgroundTasks),
+            ...(!turnRunning && previous.status === "active" ? { status: "idle" as const } : {}),
+            pendingBackgroundTasks: mergePendingBackgroundTasks(sessionId, pendingBackgroundTasks),
+            updatedAt: yield* DateTime.now,
+          };
+          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
+            new Map(current).set(sessionId, refreshed),
           );
+          yield* emitProviderEvent({
+            type: "provider_thread.updated",
+            driver,
+            providerThread: refreshed,
+          });
           yield* refreshSettledGoal(sessionId, { allowBufferedWake: true });
         });
         const syncPendingBackgroundTasks = Effect.fnUntraced(function* (
@@ -4054,11 +4057,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             const updated = yield* refreshSettledGoal(sessionId, { tasks: pendingBackgroundTasks });
             if (updated) return updated;
           }
-          return yield* publishPendingBackgroundTasks(
-            sessionId,
-            settled && thread.status === "active" ? { ...thread, status: "idle" } : thread,
+          const refreshed: OrchestrationV2ProviderThread = {
+            ...thread,
+            ...(settled && thread.status === "active" ? { status: "idle" as const } : {}),
             pendingBackgroundTasks,
+            updatedAt: yield* DateTime.now,
+          };
+          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
+            new Map(current).set(sessionId, refreshed),
           );
+          yield* emitProviderEvent({
+            type: "provider_thread.updated",
+            driver,
+            providerThread: refreshed,
+          });
+          return refreshed;
         });
         const loadPendingBackgroundTasks = Effect.fnUntraced(function* (
           sessionId: string,
@@ -4271,11 +4284,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const clearStoppedBackgroundThreads = Effect.fnUntraced(function* (
           openTurnSessionId?: string,
         ) {
-          reportedBackgroundTasks.clear();
           const terminatedAt = yield* DateTime.now;
           const threadsWithPending = [...(yield* Ref.get(providerThreadByNativeSessionId))].filter(
             ([, thread]) => (thread.pendingBackgroundTasks?.length ?? 0) > 0 || thread.goal != null,
           );
+          reportedBackgroundTasks.clear();
           for (const [nativeSessionId, thread] of threadsWithPending) {
             const cleared: OrchestrationV2ProviderThread = {
               ...thread,
@@ -11730,12 +11743,24 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               if (previous === undefined || pendingBackgroundTasks.length === listed.length) {
                 continue;
               }
-              yield* publishPendingBackgroundTasks(
-                nativeThreadId,
+              const refreshed: OrchestrationV2ProviderThread = {
+                ...previous,
                 // The settled turn's snapshot is still cached as active; no turn runs now.
-                previous.status === "active" ? { ...previous, status: "idle" } : previous,
-                mergePendingBackgroundTasks(nativeThreadId, pendingBackgroundTasks),
+                ...(previous.status === "active" ? { status: "idle" as const } : {}),
+                pendingBackgroundTasks: mergePendingBackgroundTasks(
+                  nativeThreadId,
+                  pendingBackgroundTasks,
+                ),
+                updatedAt: yield* DateTime.now,
+              };
+              yield* Ref.update(providerThreadByNativeSessionId, (current) =>
+                new Map(current).set(nativeThreadId, refreshed),
               );
+              yield* emitProviderEvent({
+                type: "provider_thread.updated",
+                driver,
+                providerThread: refreshed,
+              });
               yield* refreshSettledGoal(nativeThreadId);
             }
           }

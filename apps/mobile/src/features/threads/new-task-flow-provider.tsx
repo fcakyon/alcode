@@ -74,10 +74,8 @@ import {
   useRemoteConnectionStatus,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import {
-  availableScratchWorkspaceRoot,
-  cachedScratchProjects,
-} from "@t3tools/client-runtime/operations/projects";
+import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import { cachedScratchProjects } from "@t3tools/client-runtime/operations/scratch-target";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
