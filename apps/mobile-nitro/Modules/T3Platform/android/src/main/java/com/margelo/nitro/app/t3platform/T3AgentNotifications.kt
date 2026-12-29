@@ -30,6 +30,13 @@ class T3AgentActivityExpiryReceiver : BroadcastReceiver() {
   }
 }
 
+/** Fires when a host that had working agents stops reporting. */
+class T3AgentActivityStaleReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    T3AgentNotifications.markStale(context, intent)
+  }
+}
+
 /** Handles relay `t3_kind=agent_activity` FCM data pushes natively, matching apps/mobile. */
 object T3AgentNotifications {
   private const val STORE = "t3-agent-notifications"
@@ -40,6 +47,8 @@ object T3AgentNotifications {
   private const val ALERT_THREAD_TAG = "$ALERT_TAG-thread:"
   private const val ACTIVITY_ID = 73001
   private const val MAX_MESSAGE_AGE_MS = 10 * 60 * 1000L
+  // Hosts report working agents every 4 minutes, so silence this long means one went offline.
+  private const val STALE_AFTER_MS = 10 * 60 * 1000L
   private const val RUNNING_LIFETIME_MS = 2 * 60 * 60 * 1000L
   private const val MAX_LIFETIME_MS = 24 * 60 * 60 * 1000L
 
@@ -101,6 +110,20 @@ object T3AgentNotifications {
     val expiresAt = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
       .getLong("expiresAt", 0)
     if (expiresAt > 0 && expiresAt <= now) cancelActivity(context)
+  }
+
+  @Synchronized
+  internal fun markStale(context: Context, intent: Intent) {
+    val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+    val extras = intent.extras ?: return
+    val data = extras.keySet().associateWith { extras.getString(it).orEmpty() }
+    // A push can land while this alarm is on its way.
+    if (data["updated_at"]?.toLongOrNull() != prefs.getLong("lastUpdate", 0)) return
+    val remainingMs =
+      (data["activity_expires_at"]?.toLongOrNull() ?: return) - System.currentTimeMillis()
+    if (remainingMs <= 0 || prefs.getBoolean("dismissed", false)) return
+    val scheme = prefs.getString("scheme", "t3nitro") ?: "t3nitro"
+    showActivity(context, scheme, data, true, remainingMs, stale = true)
   }
 
   fun openLiveUpdateSettings(context: Context): Boolean {
@@ -282,6 +305,7 @@ object T3AgentNotifications {
     } else {
       val scheme = prefs.getString("scheme", "t3nitro") ?: "t3nitro"
       showActivity(context, scheme, data, active, remainingMs)
+      if (hasWorkingRow(data)) scheduleStale(context, data, updatedAt) else cancelStale(context)
     }
   }
 
@@ -306,12 +330,33 @@ object T3AgentNotifications {
     }
   }
 
+  /** A plain RTC alarm waits for the phone to wake by itself, which is when the card gets read. */
+  private fun scheduleStale(context: Context, data: Map<String, String>, updatedAt: Long) {
+    context.getSystemService(AlarmManager::class.java)
+      .set(AlarmManager.RTC, updatedAt + STALE_AFTER_MS, staleIntent(context, data))
+  }
+
+  private fun cancelStale(context: Context) {
+    context.getSystemService(AlarmManager::class.java).cancel(staleIntent(context))
+  }
+
+  private fun staleIntent(context: Context, data: Map<String, String> = emptyMap()): PendingIntent =
+    PendingIntent.getBroadcast(
+      context,
+      ACTIVITY_ID,
+      Intent(context, T3AgentActivityStaleReceiver::class.java).apply {
+        data.forEach { (key, value) -> putExtra(key, value) }
+      },
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
   private fun showActivity(
     context: Context,
     scheme: String,
     data: Map<String, String>,
     active: Boolean,
     remainingMs: Long,
+    stale: Boolean = false,
   ) {
     val dismissIntent = PendingIntent.getBroadcast(
       context,
@@ -319,7 +364,7 @@ object T3AgentNotifications {
       Intent(context, T3AgentActivityDismissReceiver::class.java),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
-    val presentation = ActivityPresentation(data, active)
+    val presentation = ActivityPresentation(data, active, stale)
     val openThread = contentIntent(context, scheme, data["activity_path"], ACTIVITY_ID)
     val ongoing = active || Build.VERSION.SDK_INT >= 36
     val builder = base(context, ACTIVITY_CHANNEL)
@@ -355,6 +400,7 @@ object T3AgentNotifications {
 
   private fun cancelActivity(context: Context) {
     manager(context).cancel(ACTIVITY_TAG, ACTIVITY_ID)
+    cancelStale(context)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       context.getSystemService(AlarmManager::class.java).cancel(expiryIntent(context))
       context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().remove("expiresAt").apply()

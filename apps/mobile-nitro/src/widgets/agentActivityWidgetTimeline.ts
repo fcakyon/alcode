@@ -153,13 +153,24 @@ export function buildAgentActivityWidgetPayload(
   }
 
   const { aggregate } = source;
+  const text = agentActivityText(
+    Math.max(aggregate.activeCount, aggregate.activities.length),
+    resolve,
+  );
   const props: AgentActivityProps = {
-    text: agentActivityText(Math.max(aggregate.activeCount, aggregate.activities.length), resolve),
+    text,
     title: aggregate.title,
     subtitle: aggregate.subtitle,
     activeCount: aggregate.activeCount,
-    updatedAt: aggregate.updatedAt,
-    activities: aggregate.activities,
+    // Widgets go stale from the last refresh: a thread waiting on the user never updates itself.
+    updatedAt,
+    // Hosts renew working threads every 4 minutes, so an old one means its host went offline.
+    activities: aggregate.activities.map((row) =>
+      (row.phase === "running" || row.phase === "starting") &&
+      now - Date.parse(row.updatedAt) >= AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS
+        ? { ...row, phase: "stale", status: text.outOfDate }
+        : row,
+    ),
   };
   const hasInFlight = props.activities.some(
     (row) => row.phase !== "completed" && row.phase !== "failed",

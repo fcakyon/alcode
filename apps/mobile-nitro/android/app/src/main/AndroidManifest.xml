@@ -149,5 +149,9 @@
     <receiver
       android:name="com.margelo.nitro.app.t3platform.T3AgentActivityExpiryReceiver"
       android:exported="false" />
+
+    <receiver
+      android:name="com.margelo.nitro.app.t3platform.T3AgentActivityStaleReceiver"
+      android:exported="false" />
   </application>
 </manifest>
