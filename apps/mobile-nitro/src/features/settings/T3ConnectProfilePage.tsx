@@ -692,6 +692,7 @@ export function openAccount(): void {
     sheet,
     mNow(msg("T3 Account")),
     "",
+    false,
     () => {},
     () => {
       signInAttempt?.abort();

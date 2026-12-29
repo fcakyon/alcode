@@ -142,7 +142,10 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
   const listed = scopes.filter(
     (scope) => !scope.projects.every((project) => project.isScratch === true),
   );
-  const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
+  const fold = (text: string) =>
+    foldLatinDiacritics(text)
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'");
   const needle = fold(query.trim());
   const visible =
     needle === ""
