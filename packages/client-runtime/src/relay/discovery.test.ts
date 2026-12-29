@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
+import { fakeClerkToken } from "../../testkit/FakePlatform.ts";
 import * as ManagedRelay from "./managedRelay.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import { orchestrationProtocolCompatibilityError } from "../connection/compatibility.ts";
@@ -70,7 +71,7 @@ const makeHarness = Effect.fn("RelayDiscoveryTest.makeHarness")(function* () {
     yield* Ref.make<ReadonlyArray<RelayClientEnvironmentRecord>>(environments);
   const listFailure = yield* Ref.make<ManagedRelay.ManagedRelayClientError | null>(null);
   const secondListCall = yield* Deferred.make<void>();
-  const clerkToken = yield* Ref.make<string | null>("clerk-token");
+  const clerkToken = yield* Ref.make<string | null>(fakeClerkToken("account-1"));
   const sessionIdentity = { accountId: "account-1" };
   const wakeups = yield* SubscriptionRef.make<{
     readonly sequence: number;
@@ -314,6 +315,24 @@ describe("RelayEnvironmentDiscovery", () => {
           "offline",
         );
         expect(complete.refreshing).toBe(false);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("lists the account's machines with an AlCode Connect token, which is not a JWT", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      yield* Ref.set(harness.clerkToken, "at_0123456789abcdef");
+      yield* Effect.gen(function* () {
+        const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
+        yield* Effect.forkChild(discovery.refresh, { startImmediately: true });
+        const listed = yield* SubscriptionRef.changes(discovery.state).pipe(
+          Stream.filter((state) => state.listed || Option.isSome(state.error)),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+        expect(listed.error).toEqual(Option.none());
+        expect(listed.environments.size).toBe(environments.length);
       }).pipe(Effect.provide(harness.layer));
     }),
   );

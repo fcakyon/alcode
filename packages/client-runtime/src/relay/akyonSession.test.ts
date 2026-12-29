@@ -139,6 +139,27 @@ describe("createAkyonSession", () => {
     expect(await session.token()).toBeNull();
   });
 
+  it("reads no token once another tab saved a different account", async () => {
+    const { session, reopen, saved } = setup({
+      device_authorization: [device("ABCD-EFGH"), device("JKLM-NPQR")],
+      token: [
+        json({ ...grant, expires_in: 30 }),
+        json({ ...grant, refresh_token: "refresh-2" }),
+        json({ ...grant, access_token: "access-3", refresh_token: "refresh-3" }),
+      ],
+      userinfo: [
+        json(identity),
+        json({ ...identity, sub: "user-2" }),
+        json({ ...identity, sub: "user-2" }),
+      ],
+    });
+    await session.signIn(() => undefined);
+    await reopen().signIn(() => undefined);
+
+    expect(await session.token()).toBeNull();
+    expect(saved()).toContain("refresh-2");
+  });
+
   it("sends a normalized deviceLabel up to 80 code points when provided", async () => {
     const longLabel = "  " + "🚀".repeat(85) + "  ";
     const { reopen, calls } = setup({

@@ -307,12 +307,21 @@ export const make = Effect.fn("RelayEnvironmentDiscovery.make")(function* (
       if ((yield* Ref.get(accountGeneration)) !== generation) {
         return;
       }
-      const accountId = yield* relayAccountId(clerkToken);
-      const previousAccountId = yield* Ref.get(activeAccountId);
+      const tokenAccountId = yield* relayAccountId(clerkToken);
+      // This list decides which machines the client keeps, so it has to be the signed-in account's.
+      // AlCode Connect tokens are opaque and name no account, so the session's identity decides.
+      const accountId = Option.map(yield* session.identity, (identity) => identity.accountId);
       if (
-        Option.isSome(previousAccountId) &&
-        (!Option.isSome(accountId) || previousAccountId.value !== accountId.value)
+        Option.isNone(accountId) ||
+        (Option.isSome(tokenAccountId) && tokenAccountId.value !== accountId.value)
       ) {
+        return yield* new ConnectionBlockedError({
+          reason: "authentication",
+          ...translatableDetail(msg("The T3 Connect session is unavailable.")),
+        });
+      }
+      const previousAccountId = yield* Ref.get(activeAccountId);
+      if (Option.isSome(previousAccountId) && previousAccountId.value !== accountId.value) {
         generation = yield* Ref.updateAndGet(accountGeneration, (current) => current + 1);
         yield* Ref.set(refreshGeneration, generation);
       }

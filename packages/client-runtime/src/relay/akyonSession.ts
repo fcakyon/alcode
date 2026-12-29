@@ -73,6 +73,8 @@ export function createAkyonSession(options: {
   async function refresh(epoch: number) {
     const saved = await read();
     if (!saved || epoch !== generation) return null;
+    // Browser tabs share the grant. Tokens name no account, so never hand out another account's.
+    if (active && active.user.id !== saved.subject) return null;
     const response = await post("token", {
       grant_type: "refresh_token",
       refresh_token: saved.refresh,
