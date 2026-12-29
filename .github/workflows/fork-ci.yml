@@ -155,30 +155,12 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-      - name: Setup Java
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Vite+
-        uses: ./.github/actions/setup-ci-deps
-        with:
-          install-args: --filter=@t3tools/mobile-nitro...
-
-      - name: Brand the checkout as AlCode, like a release
-        run: node scripts/apply-alcode-brand.ts
-
-      - name: Prepare native Android project
-        run: vp run --filter @t3tools/mobile-nitro prepare:native
-
-      # x86_64 only, for the emulator below. The public debug key signs it.
+      # The emulator below is x86_64.
       - name: Build the release app
-        working-directory: apps/mobile-nitro/android
-        run: ./gradlew :app:assembleRelease --no-daemon -PnitroUIAbis=x86_64
+        id: build
+        uses: ./.github/actions/fork-build-android
+        with:
+          abi: x86_64
 
       - name: Allow emulator acceleration
         run: |
@@ -193,7 +175,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          script: bash .github/scripts/fork-smoke-android.sh apps/mobile-nitro/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/android-smoke"
+          script: bash .github/scripts/fork-smoke-android.sh ${{ steps.build.outputs.apk }} "$RUNNER_TEMP/android-smoke"
 
       - name: Upload the failed launch
         if: failure()
