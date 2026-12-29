@@ -5,4 +5,6 @@ dependencies {
   implementation("com.google.android.play:review:2.0.2")
   implementation("androidx.core:core:1.17.0")
   implementation("androidx.lifecycle:lifecycle-process:2.9.3")
+  // nitro-ui-runtime compiles against this version without shipping it. Upstream gets it from Clerk.
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 }
