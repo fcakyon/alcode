@@ -1270,7 +1270,7 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
             <ol className="min-w-0 flex-1 space-y-5">
               <PhoneStep step={1}>
                 <p className="text-sm text-foreground">
-                  <T>Scan with your phone to get the app.</T>
+                  <T>Choose your device to get the app.</T>
                 </p>
                 <MobileAppLinks />
               </PhoneStep>

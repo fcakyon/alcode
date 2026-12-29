@@ -16,6 +16,7 @@
   "1d489e6296d9c42a": "Waiting for approval…",
   "342e404b4715a9c0": "Manage Akyon account",
   "f0685156fe638c7d": "Sign in with T3 Connect",
+  "6d5fd51690f401f5": "Choose your device to get the app.",
   "f52544c5b53b4382": "Nothing is added until you press Add server.",
   "9a7b6bdf5f89bb65": "Hide commit message",
   "cc5144263ad232eb": "Show commit message",
@@ -25,7 +26,6 @@
   "22acad23fdecb00f": "Show active agents and threads needing approval or input in the macOS menu bar.",
   "5386ebf8dbd74a47": "Thread key must contain a valid request placeholder.",
   "2aa9f55e77965c2a": "macos menu bar tray status bar running agents approval input waiting barbee",
-  "d920b992a7993d04": "phone tablet iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " of ", ["granted"], " left"],
   "22a7180c3c34b389": [
     {

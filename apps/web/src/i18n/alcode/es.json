@@ -16,6 +16,7 @@
   "1d489e6296d9c42a": "Esperando la aprobación…",
   "342e404b4715a9c0": "Administrar la cuenta de Akyon",
   "f0685156fe638c7d": "Iniciar sesión con AlCode Connect",
+  "6d5fd51690f401f5": "Elige tu dispositivo para obtener la app.",
   "f52544c5b53b4382": "No se añade nada hasta que pulses Añadir servidor.",
   "9a7b6bdf5f89bb65": "Ocultar mensaje del commit",
   "cc5144263ad232eb": "Mostrar mensaje del commit",
@@ -25,7 +26,6 @@
   "22acad23fdecb00f": "Muestra agentes activos e hilos que requieren aprobación o entrada en la barra de menús de macOS.",
   "5386ebf8dbd74a47": "La clave de hilo debe contener un marcador de posición de solicitud válido.",
   "2aa9f55e77965c2a": "macos barra de menús tray estado agentes en ejecución aprobación entrada espera barbee",
-  "d920b992a7993d04": "teléfono tableta iPhone iPad iOS Android TestFlight App Store Google Play QR",
   "0f86c908463c971a": [["label"], ": ", ["remaining"], " de ", ["granted"], " disponibles"],
   "22a7180c3c34b389": [
     {
