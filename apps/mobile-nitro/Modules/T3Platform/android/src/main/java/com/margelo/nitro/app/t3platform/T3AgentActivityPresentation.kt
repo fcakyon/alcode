@@ -10,26 +10,28 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
 
-internal data class ActivityRow(val status: String, val title: String, val project: String)
+internal data class ActivityRow(val status: String, val title: String, val project: String) {
+  val working get() = ActivityPhase.forStatus(status)?.working == true
+}
 
 internal enum class ActivityPhase(
   val status: String,
   val heading: String,
   val chip: String,
-  val action: String,
   val lightColorHex: String,
   val darkColorHex: String,
 ) {
-  STARTING("Connecting", "Starting", "Working", "Open", "#0284C7", "#7DD3FC"),
-  RUNNING("Working", "Working", "Working", "Open", "#0284C7", "#7DD3FC"),
-  APPROVAL("Approval", "Approval needed", "Approve", "Approve", "#D97706", "#FCD34D"),
-  INPUT("Input", "Question for you", "Answer", "Answer", "#4F46E5", "#A5B4FC"),
-  STALE("Waiting", "Waiting for an update", "Waiting", "Open", "#64748B", "#94A3B8"),
-  COMPLETED("Done", "Finished", "Done", "Open", "#059669", "#6EE7B7"),
-  FAILED("Failed", "Failed", "Failed", "Open", "#DC2626", "#FCA5A5");
+  STARTING("Connecting", "Starting", "Working", "#0284C7", "#7DD3FC"),
+  RUNNING("Working", "Working", "Working", "#0284C7", "#7DD3FC"),
+  APPROVAL("Approval", "Approval needed", "Approve", "#D97706", "#FCD34D"),
+  INPUT("Input", "Question for you", "Answer", "#4F46E5", "#A5B4FC"),
+  STALE("Waiting", "Waiting for an update", "Waiting", "#64748B", "#94A3B8"),
+  COMPLETED("Done", "Finished", "Done", "#059669", "#6EE7B7"),
+  FAILED("Failed", "Failed", "Failed", "#DC2626", "#FCA5A5");
 
   val needsUser get() = this == APPROVAL || this == INPUT
   val finished get() = this == COMPLETED || this == FAILED
+  val working get() = this == STARTING || this == RUNNING
 
   fun colorFor(context: Context): Int {
     val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -64,10 +66,24 @@ internal fun activityPhase(data: Map<String, String>, rows: List<ActivityRow>): 
     else -> rows.firstOrNull()?.let { ActivityPhase.forStatus(it.status) }
   }
 
-internal class ActivityPresentation(data: Map<String, String>, private val active: Boolean) {
-  private val rows = activityRows(data)
+private const val OUT_OF_DATE = "Out of date"
+
+/** Whether the host must keep reporting for this card to stay true. Waiting threads send nothing. */
+internal fun hasWorkingRow(data: Map<String, String>) = activityRows(data).any { it.working }
+
+/** `stale` means the host went quiet: working rows read as out of date, the rest stand. */
+internal class ActivityPresentation(
+  data: Map<String, String>,
+  private val active: Boolean,
+  private val stale: Boolean = false,
+) {
+  private val reported = activityRows(data)
+  private val rows = reported.map {
+    if (stale && it.working) it.copy(status = OUT_OF_DATE) else it
+  }
   private val hero = rows.firstOrNull()
-  val phase = activityPhase(data, rows)
+  val phase = activityPhase(data, reported)
+    ?.let { if (stale && it.working) ActivityPhase.STALE else it }
   private val activeCount = data["activity_active_count"]?.toIntOrNull()?.coerceAtLeast(0)
     ?: rows.count { ActivityPhase.forStatus(it.status)?.finished != true }
   private val attentionCount = data["activity_attention_count"]?.toIntOrNull()?.coerceAtLeast(0)
@@ -86,6 +102,7 @@ internal class ActivityPresentation(data: Map<String, String>, private val activ
     rows.size == 1 -> hero.title
     attentionCount == 1 -> "1 needs you"
     attentionCount > 1 -> "$attentionCount need you"
+    stale && phase == ActivityPhase.STALE -> OUT_OF_DATE
     activeCount > 0 && failedCount > 0 -> "$failedCount failed"
     activeCount > 0 -> "$activeCount working"
     failedCount > 0 -> "Finished, $failedCount failed"
@@ -100,19 +117,18 @@ internal class ActivityPresentation(data: Map<String, String>, private val activ
     else -> phase.chip
   }
 
-  val action = if (active) phase?.action ?: "Open" else null
+  val action = if (active) "Open" else null
 
   fun applyTo(builder: NotificationCompat.Builder, context: Context) {
     val tint = phase?.colorFor(context)
     if (tint != null) builder.setColor(tint)
-    val tintedSummary = tint != null && rows.size > 1 && phase != ActivityPhase.RUNNING &&
-      phase != ActivityPhase.STARTING
+    val tintedSummary = tint != null && rows.size > 1 && phase?.working != true
     builder.setContentTitle(if (tintedSummary) tinted(summary, tint!!) else summary)
     if (rows.size > 1) {
       builder.setSubText(
         listOfNotNull(
           hero!!.project.takeIf { singleProject && it.isNotBlank() },
-          if (activeCount > 0) "$activeCount active" else "$threadCount threads",
+          if (activeCount > 0 && !stale) "$activeCount active" else "$threadCount threads",
         ).joinToString(" · "),
       )
     }
@@ -139,7 +155,7 @@ internal class ActivityPresentation(data: Map<String, String>, private val activ
       val status = ActivityPhase.forStatus(row.status)
       val color = (status ?: ActivityPhase.STALE).colorFor(context)
       append(tinted(row.status, color, bold = true))
-      append(" ").append(row.title)
+      append(" · ").append(row.title)
       if (trailing.isNotBlank()) {
         val start = length
         append(" · ").append(trailing)

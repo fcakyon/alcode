@@ -90,9 +90,13 @@ export function NotificationsScreen() {
   const promptSignInForLiveActivities = async () => {
     const choice = await showAlert(
       mNow(msg`Sign in to ${{ product: "T3 Connect" }}`),
-      mNow(
-        msg`Live Activity updates require ${{ product: "T3 Connect" }} so relay can deliver updates to this device.`,
-      ),
+      isAndroid
+        ? mNow(
+            msg`Notifications require ${{ product: "T3 Connect" }} so the relay can deliver them to this device.`,
+          )
+        : mNow(
+            msg`Live Activity updates require ${{ product: "T3 Connect" }} so relay can deliver updates to this device.`,
+          ),
       [{ title: mNow(msg("Cancel")), style: "cancel" }, { title: mNow(msg("Continue")) }],
     );
     if (choice === 1) openAccount();
@@ -226,7 +230,8 @@ export function NotificationsScreen() {
           ),
         );
       } else if (enabled) {
-        if (appAtomRegistry.get(pushRegistrationAtom).status === "registered") {
+        const { status, withPushToken } = appAtomRegistry.get(pushRegistrationAtom);
+        if (status === "registered" && (withPushToken || !isAndroid)) {
           void showAlert(
             isAndroid
               ? mNow(msg("Ongoing activity enabled"))
@@ -272,8 +277,8 @@ export function NotificationsScreen() {
     }
   };
 
-  const notificationsReady = registration.status === "registered" && registration.withPushToken;
-  const deviceRegistered = registration.status === "registered";
+  const notificationsOn =
+    permission === "granted" && registration.status === "registered" && registration.withPushToken;
   const liveActivityTitle = isAndroid
     ? supportsAndroidLiveUpdateSettings
       ? m(msg("Agent Live Updates"))
@@ -282,12 +287,14 @@ export function NotificationsScreen() {
   const liveActivityDescription = isAndroid
     ? m(msg("Show running agents and pending approvals in an ongoing notification"))
     : m(msg("Show running agents and pending approvals on the Lock Screen and Dynamic Island"));
+  // Android draws the card from a push, as a notification, so it needs both to show anything.
+  const canShowActivity = isAndroid ? notificationsOn : registration.status === "registered";
   const liveActivityChecked =
-    !accountLoaded || !preferencesLoaded
+    !accountLoaded || !preferencesLoaded || (isAndroid && permission === "checking")
       ? null
       : isSignedIn &&
         (preferences.liveActivitiesEnabled || liveActivityUpdating) &&
-        deviceRegistered;
+        canShowActivity;
 
   return (
     <SettingsPage>
@@ -297,7 +304,7 @@ export function NotificationsScreen() {
           description={m(
             msg("Approvals, questions and finished work, from every environment on your account"),
           )}
-          value={permission === "checking" ? null : permission === "granted" && notificationsReady}
+          value={permission === "checking" ? null : notificationsOn}
           disabled={!accountLoaded || requesting}
           onChange={onNotificationsChange}
         />
@@ -315,14 +322,15 @@ export function NotificationsScreen() {
           disabled={!accountLoaded || !preferencesLoaded || liveActivityUpdating}
           onChange={(value) => void onLiveActivitiesChange(value)}
         />
-        {/* The switch reads off until this device registers, so it cannot turn a saved preference off. */}
-        {(!isSignedIn || !deviceRegistered) &&
-        accountLoaded &&
-        preferencesLoaded &&
-        preferences.liveActivitiesEnabled ? (
+        {/* The switch reads off while nothing can show, so it cannot turn a saved preference off. */}
+        {liveActivityChecked === false && preferences.liveActivitiesEnabled ? (
           <ActionRow
             icon="bolt.circle"
-            title={m(msg("Turn off Live Activity preference"))}
+            title={
+              isAndroid
+                ? m(msg("Turn off ongoing agent activity"))
+                : m(msg("Turn off Live Activity preference"))
+            }
             disabled={liveActivityUpdating}
             onPress={() => void onLiveActivitiesChange(false)}
           />

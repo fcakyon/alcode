@@ -1,8 +1,11 @@
 {
   "70b968ba3ec22127": "Berechtigungen konnten nicht aktualisiert werden",
   "d4ff1d2c93dc9fc0": ["Berechtigungen wurden nicht gespeichert. ", ["detail"]],
+  "47758ddf072d9633": "Sitzung",
+  "2e8ae3eb931fdfe5": "Woche",
   "7c6198fdd5ff505a": "Unbenannter Commit",
   "b0a60b8d96c6feba": "SHA kopieren",
+  "e03673071dd97d19": "Laufende Agentenaktivität ausschalten",
   "37c6a3942269bdd0": "Thread-Schlüssel",
   "48a173ea2efad2c6": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
   "3d66f1248f10fb50": [
@@ -30,7 +33,5 @@
   "3e2fbf04a39d714d": "SHA kopieren",
   "820dead5d5d033ac": "Nachricht kopieren",
   "7321239f9f7b70e3": "Änderungen ansehen",
-  "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread.",
-  "47758ddf072d9633": "Sitzung",
-  "2e8ae3eb931fdfe5": "Woche"
+  "4fa6d82ca0fe0bc3": "Verwendet einen offenen Thread mit demselben Schlüssel erneut, statt einen neuen zu starten. Abgeschlossene oder archivierte Threads starten einen neuen Thread."
 }

@@ -1,8 +1,11 @@
 {
   "70b968ba3ec22127": "Nie udało się zaktualizować uprawnień",
   "d4ff1d2c93dc9fc0": ["Uprawnienia nie zostały zapisane. ", ["detail"]],
+  "47758ddf072d9633": "Sesja",
+  "2e8ae3eb931fdfe5": "Tydzień",
   "7c6198fdd5ff505a": "Commit bez tytułu",
   "b0a60b8d96c6feba": "Kopiuj SHA",
+  "e03673071dd97d19": "Wyłącz bieżącą aktywność agenta",
   "37c6a3942269bdd0": "Klucz wątku",
   "48a173ea2efad2c6": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek.",
   "3d66f1248f10fb50": [
@@ -30,7 +33,5 @@
   "3e2fbf04a39d714d": "Kopiuj SHA",
   "820dead5d5d033ac": "Kopiuj wiadomość",
   "7321239f9f7b70e3": "Zobacz zmiany",
-  "4fa6d82ca0fe0bc3": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek.",
-  "47758ddf072d9633": "Sesja",
-  "2e8ae3eb931fdfe5": "Tydzień"
+  "4fa6d82ca0fe0bc3": "Używa ponownie otwartego wątku o tym samym kluczu zamiast rozpoczynać nowy. Rozwiązane lub zarchiwizowane wątki rozpoczynają nowy wątek."
 }

@@ -47,7 +47,7 @@ struct AgentActivityTimelineProvider: TimelineProvider {
       return
     }
 
-    let updatedDate = payload.updatedAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? now
+    let updatedDate = payload.updatedAt.flatMap(HomeWidgetDates.parse) ?? now
     let staleAt = updatedDate.addingTimeInterval(agentActivityStaleAfterSeconds)
     var stalePayload = payload
     stalePayload.activities = AgentPhaseStyle.staleRows(
