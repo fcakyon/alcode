@@ -88,7 +88,6 @@ const decodeAgentDeviceFailure = Schema.decodeUnknownOption(
           reason: Schema.String,
           inspection: Schema.optional(Schema.Struct({ reason: Schema.String })),
           component: Schema.optional(Schema.String),
-          problem: Schema.optional(Schema.String),
         }),
       }),
     }),
@@ -737,15 +736,16 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
           : details?.reason === "daemon_retirement_unconfirmed"
             ? "daemon_retirement_unconfirmed"
             : details?.reason === "daemon_state_root_unsafe"
-              ? "daemon_state_root_unsafe"
+              ? "state_dir_unsafe"
               : "command_failed";
       return yield* new DeviceHost.AgentDeviceStartError({
         hostId,
         stateDir,
         exitCode: result.code === null ? null : Number(result.code),
         reason,
-        unsafeComponent: details?.component,
-        unsafeProblem: details?.problem,
+        ...(reason === "state_dir_unsafe" && details?.component !== undefined
+          ? { refusedFolder: details.component }
+          : {}),
         cause: result,
       });
     }
