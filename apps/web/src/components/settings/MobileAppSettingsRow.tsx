@@ -1,6 +1,6 @@
+import { ANDROID_APP_URL, IOS_APP_URL } from "@t3tools/shared/cliRelease";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 
-import { IOS_APP_URL } from "../../branding";
 import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -17,8 +17,8 @@ const stores = [
   },
   {
     label: "Android",
-    store: "Google Play",
-    url: "https://play.google.com/store/apps/details?id=com.t3tools.t3code",
+    store: "Android APK",
+    url: ANDROID_APP_URL,
     Icon: AndroidIcon,
   },
 ];
@@ -26,49 +26,54 @@ const stores = [
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const m = useMessages();
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}
       description={gt`Connect to your server from your phone or tablet.`}
-      control={
-        <div className="flex items-center gap-2">
-          {stores.map(({ label, store, url, Icon }) => (
-            <Popover key={store}>
-              <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-                <Icon />
-                {m(label)}
-              </PopoverTrigger>
-              <PopoverPopup align="end">
-                <div className="flex flex-col items-center gap-3">
-                  <PopoverTitle>{store}</PopoverTitle>
-                  <p className="text-xs text-muted-foreground">
-                    <T>Scan with your phone camera.</T>
-                  </p>
-                  <div className="rounded-lg bg-white p-1.5">
-                    <QRCodeSvg
-                      value={url}
-                      size={128}
-                      level="M"
-                      marginSize={1}
-                      title={gt`${{ store }} link`}
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    render={<a href={url} target="_blank" rel="noreferrer noopener" />}
-                  >
-                    <T>
-                      Open <Var>{store}</Var>
-                    </T>
-                  </Button>
-                </div>
-              </PopoverPopup>
-            </Popover>
-          ))}
-        </div>
-      }
+      control={<MobileAppLinks />}
     />
+  );
+}
+
+export function MobileAppLinks() {
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <div className="flex items-center gap-2">
+      {stores.map(({ label, store, url, Icon }) => (
+        <Popover key={store}>
+          <PopoverTrigger render={<Button size="sm" variant="outline" />}>
+            <Icon />
+            {m(label)}
+          </PopoverTrigger>
+          <PopoverPopup align="end">
+            <div className="flex flex-col items-center gap-3">
+              <PopoverTitle>{store}</PopoverTitle>
+              <p className="text-xs text-muted-foreground">
+                <T>Scan with your phone camera.</T>
+              </p>
+              <div className="rounded-lg bg-white p-1.5">
+                <QRCodeSvg
+                  value={url}
+                  size={128}
+                  level="M"
+                  marginSize={1}
+                  title={gt`${{ store }} link`}
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                render={<a href={url} target="_blank" rel="noreferrer noopener" />}
+              >
+                <T>
+                  Open <Var>{store}</Var>
+                </T>
+              </Button>
+            </div>
+          </PopoverPopup>
+        </Popover>
+      ))}
+    </div>
   );
 }
