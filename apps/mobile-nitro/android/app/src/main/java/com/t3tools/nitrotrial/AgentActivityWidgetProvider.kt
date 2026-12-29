@@ -1,17 +1,16 @@
 package com.t3tools.nitrotrial
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
-import android.content.res.ColorStateList
-import android.content.res.Configuration
-import android.graphics.Color
-import android.net.Uri
-import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import com.margelo.nitro.app.t3platform.ActivityPhase
+import com.margelo.nitro.app.t3platform.DayNight
+import com.margelo.nitro.app.t3platform.widgetSnapshot
+import com.margelo.nitro.app.t3platform.widgetText
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -27,39 +26,34 @@ class AgentActivityWidgetProvider : AppWidgetProvider() {
     }
   }
 
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: Bundle,
+  ) = updateWidget(context, appWidgetManager, appWidgetId)
+
   private fun updateWidget(
     context: Context,
     manager: AppWidgetManager,
     widgetId: Int,
   ) {
+    val payload = widgetSnapshot(context, "AgentActivity")
+    val views = responsiveViews(manager, widgetId) { draw(context, payload, widgetId, it) }
+    manager.updateAppWidget(widgetId, views)
+  }
+
+  private fun draw(context: Context, payload: JSONObject?, widgetId: Int, size: SizeF): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_agent_activity)
-    val raw = context.getSharedPreferences("t3-widgets", Context.MODE_PRIVATE)
-      .getString("AgentActivity", null)
-    val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
-    val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
-
-    val bgColor = Color.parseColor(if (isDark) "#1C1C1E" else "#FFFFFF")
-    val primaryColor = Color.parseColor(if (isDark) "#FFFFFF" else "#111827")
-    val secondaryColor = Color.parseColor(if (isDark) "#AEAEB2" else "#6B7280")
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      views.setColorStateList(
-        R.id.activity_widget_root,
-        "setBackgroundTintList",
-        ColorStateList.valueOf(bgColor),
-      )
-      views.setColorStateList(
-        R.id.activity_widget_logo,
-        "setImageTintList",
-        ColorStateList.valueOf(primaryColor),
-      )
-    } else {
-      views.setInt(R.id.activity_widget_root, "setBackgroundColor", bgColor)
-    }
+    val palette = WidgetPalette(null)
+    views.tint(context, R.id.activity_widget_background, palette.background)
+    val small = size.width < SMALL_WIDTH_DP
 
     val textObj = payload?.optJSONObject("text")
-    val outOfDateLabel = textObj?.optString("outOfDate")?.takeIf { it.isNotBlank() } ?: "Out of date"
+    fun text(key: String) = widgetText(payload, key)
+    fun counted(table: String, count: Int) =
+      textObj?.optJSONObject(table)?.optString("$count")?.takeIf { it.isNotBlank() }
+    val outOfDateLabel = text("outOfDate") ?: "Out of date"
     val updatedMs = payload?.optString("updatedAt")?.let {
       runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
     }
@@ -71,14 +65,12 @@ class AgentActivityWidgetProvider : AppWidgetProvider() {
       val obj = activitiesArr.optJSONObject(i) ?: continue
       val rawPhase = obj.optString("phase", "running")
       val isTerminal = rawPhase == "completed" || rawPhase == "failed"
-      val phase = if (stale && !isTerminal) "stale" else rawPhase
-      val status = if (stale && !isTerminal) outOfDateLabel else obj.optString("status", "")
       rows.add(
         Row(
           threadTitle = obj.optString("threadTitle", ""),
           projectTitle = obj.optString("projectTitle", ""),
-          phase = phase,
-          status = status,
+          phase = if (stale && !isTerminal) "stale" else rawPhase,
+          status = if (stale && !isTerminal) outOfDateLabel else obj.optString("status", ""),
           deepLink = obj.optString("deepLink", "/"),
         ),
       )
@@ -92,84 +84,89 @@ class AgentActivityWidgetProvider : AppWidgetProvider() {
     val activeCount = payload?.optInt("activeCount", workingCount) ?: workingCount
 
     val summary = when {
-      attentionCount > 0 ->
-        textObj?.optJSONObject("needAttention")?.optString(attentionCount.toString())
-          ?.takeIf { it.isNotBlank() }
-          ?: "$attentionCount need${if (attentionCount == 1) "s" else ""} attention"
-      workingCount > 0 ->
-        textObj?.optJSONObject("active")?.optString(activeCount.toString())
-          ?.takeIf { it.isNotBlank() }
-          ?: "$activeCount active"
+      attentionCount > 0 -> counted(if (small) "needYou" else "needAttention", attentionCount)
+        ?: "$attentionCount need${if (attentionCount == 1) "s" else ""} ${if (small) "you" else "attention"}"
+      workingCount > 0 -> counted("active", activeCount) ?: "$activeCount active"
       rows.any { it.phase == "stale" } -> outOfDateLabel
-      rows.any { it.phase == "failed" } ->
-        textObj?.optString("failed")?.takeIf { it.isNotBlank() } ?: "Failed"
-      rows.isNotEmpty() ->
-        textObj?.optString("done")?.takeIf { it.isNotBlank() } ?: "Done"
-      else -> "T3 Code"
+      rows.any { it.phase == "failed" } -> text("failed") ?: "Failed"
+      rows.isNotEmpty() -> text("done") ?: "Done"
+      else -> ""
     }
-
-    val summaryColor = rows.firstOrNull()?.let { phaseColor(it.phase, isDark) } ?: primaryColor
-    views.setTextViewText(R.id.activity_widget_summary, summary)
-    views.setTextColor(R.id.activity_widget_summary, summaryColor)
+    views.text(
+      context,
+      R.id.activity_widget_summary,
+      summary,
+      rows.firstOrNull()?.let { phaseColor(it.phase, palette) } ?: palette.foreground,
+    )
 
     views.removeAllViews(R.id.activity_widget_rows)
-    if (rows.isNotEmpty()) {
-      views.setViewVisibility(R.id.activity_widget_empty, View.GONE)
-      for (row in rows.take(4)) {
-        val rowView = RemoteViews(context.packageName, R.layout.widget_agent_activity_row)
-        rowView.setTextViewText(R.id.activity_row_title, row.threadTitle)
-        rowView.setTextColor(R.id.activity_row_title, primaryColor)
-        rowView.setTextViewText(R.id.activity_row_project, row.projectTitle)
-        rowView.setTextColor(R.id.activity_row_project, secondaryColor)
-        rowView.setTextViewText(R.id.activity_row_status, row.status)
-        rowView.setTextColor(R.id.activity_row_status, phaseColor(row.phase, isDark))
-        // The root intent covers the whole widget, so each row opens its own thread.
-        threadUrl(row.deepLink)?.let {
-          rowView.setOnClickPendingIntent(R.id.activity_row_root, openIntent(context, widgetId, it))
-        }
-        views.addView(R.id.activity_widget_rows, rowView)
+    val content = contentSize(size)
+    var room = content.height - HEADER_DP
+    val stacked = lineHeight(context, 13f) + lineHeight(context, 11f) + 8
+    // Two threads leave room for the project on its own line. A narrow widget has no other place.
+    val detailed = small || (rows.size <= 2 && rows.size * stacked <= room)
+    for ((index, row) in rows.withIndex()) {
+      room -= when {
+        small -> textHeight(context, row.threadTitle, 13f, content.width - ICON_DP, 2) +
+          lineHeight(context, 11f) + 8
+        detailed -> stacked
+        else -> lineHeight(context, 13f) + 6
       }
-    } else {
-      val emptyMsg = if (payload != null) {
-        payload.optString("subtitle").takeIf { it.isNotBlank() }
-          ?: textObj?.optString("noActiveAgents")?.takeIf { it.isNotBlank() }
-          ?: "No active agents"
-      } else {
-        "Open T3 Code to load agent activity"
-      }
-      views.setTextViewText(R.id.activity_widget_empty, emptyMsg)
-      views.setTextColor(R.id.activity_widget_empty, secondaryColor)
-      views.setViewVisibility(R.id.activity_widget_empty, View.VISIBLE)
+      if (index > 0 && room < 0) break
+      views.addView(R.id.activity_widget_rows, rowView(context, row, widgetId, detailed, small, palette))
     }
+    views.setViewVisibility(
+      R.id.activity_widget_empty,
+      if (rows.isEmpty()) View.VISIBLE else View.GONE,
+    )
+    val empty = if (payload == null) {
+      "Open T3 Code to load agent activity"
+    } else {
+      payload.optString("subtitle").takeIf { it.isNotBlank() } ?: text("noActiveAgents")
+        ?: "No active agents"
+    }
+    views.text(context, R.id.activity_widget_empty, empty, palette.secondary)
 
-    val targetUrl = rows.firstOrNull()?.let { threadUrl(it.deepLink) } ?: "t3nitro://"
+    val targetUrl = rows.firstOrNull()?.let { appUrl(it.deepLink) } ?: "t3nitro://"
     views.setOnClickPendingIntent(
       R.id.activity_widget_root,
-      openIntent(context, widgetId, targetUrl),
+      openApp(context, widgetId + 10_000, targetUrl),
     )
-
-    manager.updateAppWidget(widgetId, views)
+    return views
   }
 
-  private fun threadUrl(deepLink: String): String? =
-    if (deepLink.startsWith("/") && !deepLink.startsWith("//")) {
-      "t3nitro://${deepLink.removePrefix("/")}"
-    } else {
-      null
-    }
-
-  /** Intents to different threads stay distinct under one request code because their data differs. */
-  private fun openIntent(context: Context, widgetId: Int, url: String): PendingIntent =
-    PendingIntent.getActivity(
-      context,
-      widgetId + 10_000,
-      Intent(context, MainActivity::class.java).apply {
-        action = Intent.ACTION_VIEW
-        data = Uri.parse(url)
-        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-      },
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+  private fun rowView(
+    context: Context,
+    row: Row,
+    widgetId: Int,
+    detailed: Boolean,
+    small: Boolean,
+    palette: WidgetPalette,
+  ): RemoteViews {
+    val view = RemoteViews(
+      context.packageName,
+      if (detailed) R.layout.widget_agent_activity_row_stacked else R.layout.widget_agent_activity_row,
     )
+    val color = phaseColor(row.phase, palette)
+    view.setImageViewResource(R.id.activity_row_icon, activityPhase(row.phase).iconRes(context))
+    view.tint(context, R.id.activity_row_icon, color)
+    view.text(context, R.id.activity_row_title, row.threadTitle, palette.foreground)
+    if (small) {
+      view.setInt(R.id.activity_row_title, "setMaxLines", 2)
+      view.setViewVisibility(R.id.activity_row_status_inline, View.VISIBLE)
+      view.setViewVisibility(R.id.activity_row_status, View.GONE)
+    }
+    val project = if (small && row.projectTitle.isNotBlank()) " · ${row.projectTitle}" else row.projectTitle
+    view.text(context, R.id.activity_row_project, project, palette.secondary)
+    view.text(
+      context, if (small) R.id.activity_row_status_inline else R.id.activity_row_status, row.status, color,
+    )
+    // The root intent covers the whole widget, so each row opens its own thread.
+    appUrl(row.deepLink)?.let {
+      view.setOnClickPendingIntent(R.id.activity_row_root, openApp(context, widgetId + 10_000, it))
+    }
+    return view
+  }
 
   private data class Row(
     val threadTitle: String,
@@ -186,18 +183,14 @@ class AgentActivityWidgetProvider : AppWidgetProvider() {
     else -> 3
   }
 
-  private fun phaseColor(phase: String, isDark: Boolean): Int = Color.parseColor(
-    when (phase) {
-      "waiting_for_approval" -> if (isDark) "#FCD34D" else "#D97706"
-      "waiting_for_input" -> if (isDark) "#A5B4FC" else "#4F46E5"
-      "failed" -> if (isDark) "#FCA5A5" else "#DC2626"
-      "completed" -> if (isDark) "#6EE7B7" else "#059669"
-      "stale" -> if (isDark) "#94A3B8" else "#64748B"
-      else -> if (isDark) "#7DD3FC" else "#0284C7"
-    },
-  )
+  private fun phaseColor(phase: String, palette: WidgetPalette): DayNight =
+    if (phase == "stale") palette.secondary else activityPhase(phase).color
+
+  private fun activityPhase(key: String) = ActivityPhase.forKey(key) ?: ActivityPhase.RUNNING
 
   companion object {
     private const val STALE_AFTER_MS = 10 * 60 * 1000L
+    private const val HEADER_DP = 23f
+    private const val ICON_DP = 24f
   }
 }

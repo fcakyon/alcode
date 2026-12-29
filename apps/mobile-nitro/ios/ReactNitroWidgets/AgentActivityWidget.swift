@@ -203,10 +203,17 @@ private struct AgentActivityWidgetView: View {
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.primary)
         if showsStatus {
-          Text(row.status)
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(tint)
-            .accessibilityHidden(true)
+          HStack(spacing: 0) {
+            Text(row.status)
+              .fontWeight(.medium)
+              .foregroundStyle(tint)
+              .accessibilityHidden(true)
+              .layoutPriority(1)
+            if !row.projectTitle.isEmpty {
+              Text(" · \(row.projectTitle)").foregroundStyle(.secondary)
+            }
+          }
+          .font(.system(size: 11))
         }
       }
       .lineLimit(1)

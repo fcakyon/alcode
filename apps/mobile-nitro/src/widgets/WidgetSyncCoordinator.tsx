@@ -4,7 +4,6 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useRef } from "react";
-import { Platform } from "nitro-ui-core";
 
 import { useLocale, useMessages, type MessageResolver } from "../i18n/messages.ts";
 import { currentAppState, onAppStateChange } from "../platform/deviceSignals.ts";
@@ -52,7 +51,6 @@ function makeSnapshotAtom(resolve: MessageResolver) {
     buildSubscriptionUsageSnapshot(
       get(settledPresentationsAtom),
       "t3nitro://settings/usage?tab=limits",
-      Platform.OS === "android" ? "android" : "ios",
       resolve,
     ),
   ).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));

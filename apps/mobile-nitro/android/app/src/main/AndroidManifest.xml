@@ -134,6 +134,16 @@
       </intent-filter>
     </activity>
 
+    <activity
+      android:name=".SubscriptionUsageConfigureActivity"
+      android:exported="true"
+      android:excludeFromRecents="true"
+      android:label="@string/widget_usage_choose">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+      </intent-filter>
+    </activity>
+
     <receiver
       android:name=".T3WidgetExpiryReceiver"
       android:exported="false">

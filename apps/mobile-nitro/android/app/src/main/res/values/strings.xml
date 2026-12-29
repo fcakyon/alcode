@@ -1,7 +1,13 @@
 <resources>
   <string name="app_name">T3 Code</string>
   <string name="widget_subscription_usage_label">Subscription Usage</string>
-  <string name="widget_subscription_usage_description">Track remaining Codex and Claude subscription limits.</string>
+  <string name="widget_subscription_usage_description">See which subscription limits are ahead of or behind an even pace.</string>
+  <string name="widget_usage_choose">Choose usage periods</string>
+  <string name="widget_usage_choose_detail">Pick the limits this widget shows for each provider.</string>
+  <string name="widget_usage_period_both">Both</string>
+  <string name="widget_usage_period_session">Session</string>
+  <string name="widget_usage_period_weekly">Weekly</string>
+  <string name="widget_settings_done">Done</string>
   <string name="widget_agent_activity_label">Agent Activity</string>
   <string name="widget_agent_activity_description">See running agents and pending approvals at a glance.</string>
   <string name="widget_home_label">Custom Widget</string>

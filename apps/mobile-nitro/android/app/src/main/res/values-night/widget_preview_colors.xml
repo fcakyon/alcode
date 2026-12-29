@@ -1,0 +1,11 @@
+<!-- The widget picker's sample widgets and the widget settings, in WidgetStyle.kt's colors. -->
+<resources>
+  <color name="widget_preview_surface">#1C1C1E</color>
+  <color name="widget_preview_text">#FFFFFF</color>
+  <color name="widget_preview_secondary">#AEAEB2</color>
+  <color name="widget_preview_track">#2C2C2E</color>
+  <color name="widget_preview_active">#62B0FF</color>
+  <color name="widget_preview_attention">#FFB340</color>
+  <color name="widget_preview_success">#5FD37A</color>
+  <color name="widget_settings_segment_on">#48484A</color>
+</resources>

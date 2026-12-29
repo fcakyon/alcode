@@ -63,14 +63,11 @@ describe("subscriptionUsageSnapshot", () => {
         ],
       ]) as never,
       "t3nitro://settings/usage?tab=limits",
-      "android",
     );
 
-    expect(snapshot.providers).toHaveLength(1);
-    const claude = snapshot.providers[0]!;
-    expect(claude.name).toBe("Claude");
-    expect(claude.windows[0]?.remaining).toBe(70);
-    expect(claude.windows[0]?.accounts?.[0]?.name).toBe("AE");
+    expect(snapshot.paces).toHaveLength(1);
+    expect(snapshot.paces[0]?.label).toBe("Claude · AE");
+    expect(snapshot.paces[0]?.session?.remaining).toBe(70);
     expect(JSON.stringify(snapshot)).not.toContain("alice@example.com");
   });
 
