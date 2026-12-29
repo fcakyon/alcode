@@ -163,6 +163,8 @@ http.createServer((_request, response) => response.end("ok")).listen(Number(args
 
         // Earlier hub runs log multibyte text, such as Apple's curly-quoted CoreDevice errors.
         await NodeFSP.mkdir(state, { recursive: true });
+        await NodeFSP.chmod(NodePath.join(home, ".t3"), 0o775);
+        await NodeFSP.chmod(NodePath.join(home, ".t3/device"), 0o775);
         await NodeFSP.writeFile(
           NodePath.join(state, "hub.log"),
           "“Get Display Info” is not supported\n".repeat(20),
@@ -171,6 +173,12 @@ http.createServer((_request, response) => response.end("ok")).listen(Number(args
 
         const started = run("start");
         expect(started.stderr).toBe("");
+        expect((await NodeFSP.stat(NodePath.join(home, ".t3"))).mode & 0o022).toBe(0);
+        expect((await NodeFSP.stat(NodePath.join(home, ".t3/device"))).mode & 0o777).toBe(0o700);
+        expect((await NodeFSP.stat(NodePath.join(home, ".t3/device/hosts"))).mode & 0o777).toBe(
+          0o700,
+        );
+        expect((await NodeFSP.stat(state)).mode & 0o777).toBe(0o700);
         expect(JSON.parse(started.stdout).hubToken).toBe("printed-token");
         expect(
           JSON.parse(await NodeFSP.readFile(NodePath.join(state, "hub.json"), "utf8")).token,

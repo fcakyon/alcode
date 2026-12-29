@@ -1,4 +1,4 @@
-import { ensureDeviceDirectory } from "./DeviceDirectory.ts";
+import { ensureDeviceDirectory, stripGroupAndOtherWrite } from "./DeviceDirectory.ts";
 import { pruneLocalDeviceTools } from "./deviceToolMaintenance.ts";
 import {
   deviceToolInstallMessage,
@@ -87,6 +87,8 @@ const decodeAgentDeviceFailure = Schema.decodeUnknownOption(
         details: Schema.Struct({
           reason: Schema.String,
           inspection: Schema.optional(Schema.Struct({ reason: Schema.String })),
+          component: Schema.optional(Schema.String),
+          problem: Schema.optional(Schema.String),
         }),
       }),
     }),
@@ -444,6 +446,17 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
             cause,
           }),
       ),
+      Effect.andThen(
+        Effect.all(
+          [
+            stripGroupAndOtherWrite(fs, config.stateDir).pipe(Effect.ignore),
+            ...(config.baseDir === config.stateDir
+              ? []
+              : [stripGroupAndOtherWrite(fs, config.baseDir).pipe(Effect.ignore)]),
+          ],
+          { concurrency: "unbounded", discard: true },
+        ).pipe(Effect.provideService(HostProcess.Platform, hostPlatform)),
+      ),
     );
 
   const spawnHub = Effect.fn("LocalDeviceHost.spawnHub")(function* (
@@ -714,19 +727,30 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     if (result.code !== 0) {
       const failure = decodeAgentDeviceFailure(result.stdout);
       const details = Option.isSome(failure) ? failure.value.error.details : undefined;
-      const reason =
-        details?.reason === "daemon_registration_unproven"
-          ? details.inspection?.reason === "non-directory"
-            ? "daemon_lock_not_directory"
-            : "daemon_registration_unproven"
-          : details?.reason === "daemon_retirement_unconfirmed"
-            ? "daemon_retirement_unconfirmed"
-            : "command_failed";
+      let reason: DeviceHost.AgentDeviceStartError["reason"] = "command_failed";
+      switch (details?.reason) {
+        case "daemon_registration_unproven":
+          reason =
+            details.inspection?.reason === "non-directory"
+              ? "daemon_lock_not_directory"
+              : "daemon_registration_unproven";
+          break;
+        case "daemon_retirement_unconfirmed":
+        case "daemon_state_root_unsafe":
+          reason = details.reason;
+          break;
+      }
       return yield* new DeviceHost.AgentDeviceStartError({
         hostId,
         stateDir,
         exitCode: result.code === null ? null : Number(result.code),
         reason,
+        ...(reason === "daemon_state_root_unsafe" && details?.component
+          ? { unsafeComponent: details.component }
+          : {}),
+        ...(reason === "daemon_state_root_unsafe" && details?.problem
+          ? { unsafeProblem: details.problem }
+          : {}),
         cause: result,
       });
     }
