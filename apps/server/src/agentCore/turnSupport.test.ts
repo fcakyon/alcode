@@ -156,6 +156,7 @@ it.effect("builds status event with version, efforts, and defaultEffort per prov
     const status = buildStatusEvent("claude", {
       installed: true,
       version: "2.1.100",
+      status: "ready",
       auth: { status: "authenticated", label: "Max", email: "user@example.com" },
       usageLimits: {
         checkedAt: "2026-01-01T00:00:00.000Z",
@@ -177,8 +178,21 @@ it.effect("builds status event with version, efforts, and defaultEffort per prov
       isDefault: false,
     });
 
+    const account = {
+      installed: true,
+      version: null,
+      auth: { status: "authenticated" },
+      models: [{ ...plainModel, subProvider: "anthropic" }],
+    } as const;
+    const pi = buildStatusEvent("pi", { ...account, status: "ready" });
+    assert.isTrue(pi.connected);
+    assert.equal(pi.models[0]?.name, "Claude Haiku 4.5 (anthropic)");
+    // Copilot names an account that has no Copilot plan too.
+    assert.isFalse(buildStatusEvent("copilot", { ...account, status: "error" }).connected);
+
     const codexStatus = buildStatusEvent("chatgpt", {
       installed: true,
+      status: "ready",
       version: null,
       auth: { status: "authenticated" },
       models: [

@@ -1,5 +1,5 @@
 /**
- * Runs Claude, ChatGPT and Antigravity chats on the user's own CLI logins for a host application,
+ * Runs Claude, ChatGPT, Antigravity, Pi and GitHub Copilot chats on the user's own CLI logins for a host application,
  * with no server, database or UI of its own. The host starts this process and exchanges one JSON
  * object per line: requests on stdin, events on stdout, logs on stderr. See protocol.ts.
  */
@@ -28,6 +28,8 @@ import {
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import { CopilotDriver, type CopilotDriverEnv } from "@t3tools/provider-copilot/server/driver";
+import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server/driver";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -79,6 +81,8 @@ import * as VendorCliInstallation from "../provider/VendorCliInstallation.ts";
 import * as SecretResolver from "../secrets/SecretResolver.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ChatOnly from "./chatOnly.ts";
+import { layerCopilot } from "./chatOnlyCopilot.ts";
+import { layerPi, PI_MARKER_ENV } from "./chatOnlyPi.ts";
 import {
   type ActiveTurnState,
   buildDoneEvent,
@@ -87,6 +91,7 @@ import {
   cleanupAttachmentPaths,
   type DoneResult,
   handleProviderAdapterEvent,
+  isConnected,
   makeActiveTurnState,
   materializeChatImages,
   resolveChatRuntimePolicy,
@@ -103,6 +108,8 @@ const PROVIDERS = {
   claude: { id: "claudeAgent", driver: ClaudeDriver },
   chatgpt: { id: "codex", driver: CodexDriver },
   antigravity: { id: "antigravity", driver: AntigravityDriver },
+  pi: { id: "pi", driver: PiDriver },
+  copilot: { id: "githubCopilot", driver: CopilotDriver },
 } as const;
 const FINISHED = ["succeeded", "failed", "cancelled"];
 const OWNER = "host";
@@ -126,6 +133,9 @@ interface OpenChat {
   /** Length already sent, by message. The adapters report each message whole every time. */
   readonly sent: Map<string, number>;
 }
+
+/** The CLIs run a message that starts with a slash as one of their own commands. */
+const plainText = (text: string) => (/^\s*\//u.test(text) ? `Message:\n${text}` : text);
 
 const messageOf = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
@@ -178,6 +188,15 @@ const program = Effect.fn("AgentCore.program")(function* (
     const instance = yield* instanceOf(provider);
     let current = yield* check(instance);
     if (!current.installed) {
+      if (provider === "pi" || provider === "copilot") {
+        return yield* Effect.die(
+          new Error(
+            provider === "pi"
+              ? current.message
+              : "GitHub Copilot CLI is not installed. Run `npm install -g @github/copilot` in a terminal.",
+          ),
+        );
+      }
       const cli = PROVIDERS[provider].id;
       emit({ event: "connection", provider, phase: "installing" });
       const env = yield* withVendorCliInstallPath(yield* mergeProviderInstanceEnvironment([]));
@@ -195,12 +214,30 @@ const program = Effect.fn("AgentCore.program")(function* (
       current = yield* check(instance);
     }
     if (current.auth.status !== "authenticated") {
+      if (provider === "pi") {
+        // The adapter names its own app, and the user knows only the host.
+        return yield* Effect.die(new Error(current.message?.replaceAll("T3 Code", "this app")));
+      }
       const auth = yield* Effect.fromNullishOr(instance.auth);
       // The browser is on this machine, so the page can answer the CLI. Antigravity's still shows a code.
       const { flowId } = yield* auth.start(OWNER, undefined, undefined, undefined, "server");
       const finished = yield* auth.subscribe(OWNER).pipe(
         Stream.filter((state) => state.flowId === flowId),
         Stream.takeUntil((state) => FINISHED.includes(state.phase)),
+        // Copilot asks to keep the login in a plain file, and no host has a way to answer.
+        Stream.tap((state) =>
+          state.interaction?.type === "plaintextStorage"
+            ? auth
+                .cancel(OWNER, flowId!)
+                .pipe(
+                  Effect.andThen(
+                    Effect.die(
+                      new Error("This computer has no keychain to keep the GitHub login in."),
+                    ),
+                  ),
+                )
+            : Effect.void,
+        ),
         Stream.tap((state) =>
           Effect.sync(() => {
             if (FINISHED.includes(state.phase)) return;
@@ -223,6 +260,7 @@ const program = Effect.fn("AgentCore.program")(function* (
         );
       }
     }
+    if (!isConnected(provider, current)) return yield* Effect.die(new Error(current.message));
     emit({ event: "connection", provider, phase: "connected" });
   });
 
@@ -477,7 +515,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       providerThread: open.providerThread,
       message: {
         messageId: MessageId.make(`message:${id}`),
-        text: request.text,
+        text: HostTools.hasBuiltInTools(request) ? request.text : plainText(request.text),
         attachments: [...attachments],
         createdBy: "user",
         creationSource: "web",
@@ -615,8 +653,15 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
                 sensitive: false,
               },
             ];
+      const environments: Partial<Record<string, typeof antigravityEnvironment>> = {
+        antigravity: antigravityEnvironment,
+        pi: [{ name: PI_MARKER_ENV, value: "1", sensitive: false }],
+        githubCopilot: [
+          { name: "COPILOT_HOME", value: NodePath.join(baseDir, "copilot"), sensitive: false },
+        ],
+      };
       return ProviderInstanceRegistry.layer<
-        ClaudeDriverEnv | CodexDriverEnv | AntigravityDriverEnv
+        ClaudeDriverEnv | CodexDriverEnv | AntigravityDriverEnv | PiDriverEnv | CopilotDriverEnv
       >({
         drivers: Object.values(PROVIDERS).map(({ driver }) => driver),
         configMap: Object.fromEntries(
@@ -625,7 +670,7 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
             {
               driver: driver.driverKind,
               enabled: true,
-              environment: driver === AntigravityDriver ? antigravityEnvironment : [],
+              environment: environments[id] ?? [],
               // Adding a plan to the host is the user's consent, and Antigravity reads its email and
               // usage only with it.
               ...(driver === AntigravityDriver ? { usageAccess: "allowed" as const } : {}),
@@ -641,7 +686,8 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
         ChatOnly.layerCodex(tools).pipe(
           Layer.provide(CodexAdapterSupport.layerAppServerClientFactory),
         ),
-        ChatOnly.layerAntigravity(tools),
+        ChatOnly.layerAntigravity(tools).pipe(Layer.provide(layerPi(tools, baseDir))),
+        layerCopilot(tools),
       ),
     ),
     Layer.provideMerge(CodexManagedTokenBroker.layer),

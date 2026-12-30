@@ -22,11 +22,9 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ClaudeAdapterSupport from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import { ANTIGRAVITY_AUTH_BROWSER_MARKER } from "../provider/antigravityAuthSupport.ts";
-import { hasBuiltInTools, type HostTools } from "./hostTools.ts";
+import { HOST_MCP_SERVER_NAME, hasBuiltInTools, type HostTools } from "./hostTools.ts";
 import type { ChatMcpServer } from "./protocol.ts";
 import { nonNegativeNumber } from "./turnSupport.ts";
-
-const HOST_MCP_SERVER_NAME = "t3-code";
 
 type NormalizedMcpServer =
   | {

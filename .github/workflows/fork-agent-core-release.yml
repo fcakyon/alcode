@@ -214,7 +214,7 @@ jobs:
               killSignal: 'SIGKILL',
             })
             const closed = once(child, 'close')
-            const pending = new Set(['claude', 'chatgpt', 'antigravity'])
+            const pending = new Set(['claude', 'chatgpt', 'antigravity', 'pi', 'copilot'])
             const read = async () => {
               let ready = false
               for await (const line of createInterface({ input: child.stdout })) {
@@ -237,7 +237,7 @@ jobs:
             try {
               const [[code, signal]] = await Promise.all([closed, read()])
               assert.equal(code, 0, `Expected clean exit after stdin EOF (signal: ${signal})`)
-              console.log('AgentCore emitted ready and all three statuses, then exited 0 after EOF')
+              console.log('AgentCore emitted ready and all five statuses, then exited 0 after EOF')
             } finally {
               child.kill('SIGKILL')
               await closed.catch(() => {})
