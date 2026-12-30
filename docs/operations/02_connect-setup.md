@@ -24,7 +24,7 @@ The nightly fork uses https://alcode.akyonlabs.com for web links and https://con
 
 ## Nitro Android nightlies
 
-**Fork Nightly Android** starts when a nightly is published. To build one by hand, run it with that nightly's tag. Tags older than this workflow cannot be built. It signs with `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` from the protected `akyon-android` environment. The originals are in the **AlCode Android signing key** item of the 1Password `agent-vault`. Never replace this key: Android refuses an update signed with another one, so users would have to reinstall. Run **Akyon hosted web** after changing `assetlinks.json`.
+**Fork Nightly Android** starts when a nightly is published. To build one by hand, run it with that nightly's tag. Tags older than this workflow cannot be built. It signs with `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` from the protected `akyon-android` environment. The originals are in the **AlCode Android signing key** item of the 1Password `agent-vault`. Never replace this key: Android refuses an update signed with another one, so users would have to reinstall. The repository secret `NITRO_ANDROID_GOOGLE_SERVICES_JSON` holds the Firebase config, `GOOGLE_SERVICES_JSON` in the **Akyon Connect** item. Without it, or from a tag older than this input, the APK builds but gets no push notifications. Run **Akyon hosted web** after changing `assetlinks.json`.
 
 ## Akyon account setup
 
@@ -39,6 +39,6 @@ Check /api/health and /health separately after deployment. Verify /internal/dele
 The relay sends Android push notifications directly via FCM HTTP v1 (no Expo Push account required):
 
 1. Register each Android package (`com.akyonlabs.alcode.{dev,preview}` / `com.akyonlabs.alcode`) in Firebase and download `google-services.json`.
-2. Pass `T3CODE_ANDROID_GOOGLE_SERVICES_FILE=/abs/path/google-services.json` when prebuilding/building locally or as an EAS file variable (available to fingerprint generation as well).
+2. For `apps/mobile-nitro`, save it as `apps/mobile-nitro/android/app/google-services.json`, which Git ignores. For `apps/mobile`, pass `T3CODE_ANDROID_GOOGLE_SERVICES_FILE=/abs/path/google-services.json` when prebuilding/building locally or as an EAS file variable (available to fingerprint generation as well).
 3. Enable the FCM API and store the Firebase service-account JSON only in the relay's `FCM_SERVICE_ACCOUNT` secret (never in EAS app env or the repo). Set `APNS_ENABLED=false` for an Android-only relay stage.
 4. For local smoke/watch verification without deploying a relay, use `vp run push:android:smoke` and `vp run push:android:watch` from `infra/relay`.

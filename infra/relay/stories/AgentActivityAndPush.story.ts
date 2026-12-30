@@ -523,14 +523,9 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
       const box = Story.Host.ref("env-fcm-1");
       const modern = Story.Device.android("android-modern", {
         label: "Modern Pixel",
-        appVersion: "2.4.0",
+        // AlCode's versions are below upstream's 2.4.0, and it must never send the raw user id.
+        appVersion: "0.1.19",
         pushToken: "fcm-modern-v1",
-      });
-      const legacy = Story.Device.android("android-legacy", {
-        label: "Legacy Pixel",
-        androidApiLevel: 34,
-        appVersion: "2.3.0",
-        pushToken: "fcm-legacy-v1",
       });
       const muted = Story.Device.android("android-off", {
         label: "Muted Pixel",
@@ -558,22 +553,18 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
 
         Story.User.registerDevice(alice, modern),
         Story.ok(),
-        Story.User.registerDevice(alice, legacy),
-        Story.ok(),
         Story.User.registerDevice(alice, muted),
         Story.ok(),
 
-        // Registration replay sends user_hash on 2.4.0, user_id on 2.3.0, and silent clear on muted device.
+        // Registration replay sends only user_hash, and a silent clear on the muted device.
         Story.drainFcm({ retried: 0 }),
-        Story.expect("modern/legacy/muted replay payloads match contract", ({ ctx }) => {
+        Story.expect("modern/muted replay payloads match contract", ({ ctx }) => {
           const messages = parseFcmMessages(ctx.http.fcmRequests);
           const modernMsg = messages.find((m) => m.token === "fcm-modern-v1");
-          const legacyMsg = messages.find((m) => m.token === "fcm-legacy-v1");
           const offMsg = messages.find((m) => m.token === "fcm-off-v1");
           expect(modernMsg?.data.alert_id).toBeUndefined();
           expect(modernMsg?.data.user_hash).toBeDefined();
           expect(modernMsg?.data.user_id).toBeUndefined();
-          expect(legacyMsg?.data.user_id).toBe(alice.userId);
           expect(offMsg?.data.alert_id).toBeUndefined();
           expect(offMsg?.data.active).toBe("false");
         }),
