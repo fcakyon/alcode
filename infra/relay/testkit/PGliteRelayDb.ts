@@ -1,10 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
@@ -152,15 +152,14 @@ const loadMigratedSnapshot = () => {
     Effect.gen(function* () {
       const pg = yield* Effect.promise(() => PGlite.create());
       try {
-        const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const migrationsDir = yield* path.fromFileUrl(
           new URL("../migrations/postgres/", import.meta.url),
         );
-        for (const name of (yield* fs.readDirectory(migrationsDir)).toSorted()) {
-          const migration = yield* fs.readFileString(`${migrationsDir}${name}/migration.sql`);
-          yield* Effect.promise(() => pg.exec(migration));
-        }
+        // Like the server's migrator, this rejects two statements without a breakpoint.
+        yield* Effect.promise(() =>
+          migrate(drizzle({ client: pg }), { migrationsFolder: migrationsDir }),
+        );
         return yield* Effect.promise(() => pg.dumpDataDir("none"));
       } finally {
         yield* Effect.promise(() => pg.close()).pipe(Effect.ignore);
