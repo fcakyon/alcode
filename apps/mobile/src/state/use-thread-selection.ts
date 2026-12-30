@@ -76,6 +76,9 @@ function threadDetailToShell(projection: ThreadStructure | null) {
     providerInstanceId: thread.providerInstanceId,
     modelSelection: thread.modelSelection,
     runtimeMode: thread.runtimeMode,
+    ...(thread.runtimeModeVersion === undefined
+      ? {}
+      : { runtimeModeVersion: thread.runtimeModeVersion }),
     interactionMode: thread.interactionMode,
     branch: thread.branch,
     worktreePath: thread.worktreePath,

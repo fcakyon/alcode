@@ -20,6 +20,7 @@ export async function resumeThread<E>(input: {
     readonly environmentId: EnvironmentId;
     readonly id: ThreadId;
     readonly runtimeMode: RuntimeMode;
+    readonly runtimeModeVersion?: number;
     readonly interactionMode: ProviderInteractionMode;
   };
   readonly resumableRunId: RunId | null;
@@ -42,7 +43,12 @@ export async function resumeThread<E>(input: {
     if (runtimeMode !== thread.runtimeMode) {
       const saved = await input.setRuntimeMode({
         environmentId,
-        input: { threadId: thread.id, runtimeMode, createdAt },
+        input: {
+          threadId: thread.id,
+          runtimeMode,
+          expectedRuntimeModeVersion: thread.runtimeModeVersion ?? 0,
+          createdAt,
+        },
       });
       if (saved._tag === "Failure") return saved;
     }

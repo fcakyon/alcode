@@ -49,11 +49,7 @@ import {
   readAntigravityPromptBackgroundActivity,
   readAntigravitySubagentTranscript,
 } from "../../provider/acp/AntigravityChildWork.ts";
-import {
-  type ClientFileRoot,
-  readAntigravityClientTextFile,
-  resolveGitWorktreeDirectory,
-} from "../../provider/acp/AntigravityClientFiles.ts";
+import { readAntigravityClientTextFile } from "../../provider/acp/AntigravityClientFiles.ts";
 import { antigravitySessionBelongsToOtherWorkspace } from "../../provider/acp/AntigravitySessionFiles.ts";
 import {
   antigravitySteerWasRead,
@@ -202,23 +198,35 @@ interface AntigravityFlavorServices {
   readonly host: ProviderHost.ProviderHost["Service"];
 }
 
+function antigravityNormalizedAddDirs(
+  policy: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "cwd" | "gitCommonDirs"> | undefined,
+): ReadonlyArray<string> {
+  return [
+    ...new Set(
+      (policy?.gitCommonDirs ?? []).filter((dir) => dir.trim().length > 0 && dir !== policy?.cwd),
+    ),
+  ].toSorted();
+}
+
+function sameAntigravityAddDirs(
+  left: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "cwd" | "gitCommonDirs"> | undefined,
+  right: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "cwd" | "gitCommonDirs"> | undefined,
+): boolean {
+  const leftDirs = antigravityNormalizedAddDirs(left);
+  const rightDirs = antigravityNormalizedAddDirs(right);
+  return leftDirs.length === rightDirs.length && leftDirs.every((dir, i) => dir === rightDirs[i]);
+}
+
 export function makeAntigravityAcpAdapterFlavor(
   options: AntigravityAdapterOptions & AntigravityFlavorServices,
 ): AcpAdapterFlavor {
   const { fileSystem, path, profileDirectory } = options;
   const commandTasks = makeAntigravityCommandTaskTracker(profileDirectory);
-  const antigravityClientFileRoots = Effect.fn("AntigravityAdapter.antigravityClientFileRoots")(
-    function* (
-      cwd: string | null,
-      extraRoots: ReadonlyArray<string>,
-    ): Effect.fn.Return<ReadonlyArray<ClientFileRoot>> {
-      const { attachmentsDir } = options.host.paths;
-      if (cwd === null) return [...extraRoots, attachmentsDir];
-      const worktreeGitDir = yield* resolveGitWorktreeDirectory({ fileSystem, path, cwd });
-      const roots = [cwd, ...extraRoots, attachmentsDir];
-      return worktreeGitDir === undefined ? roots : [...roots, worktreeGitDir];
-    },
-  );
+  const antigravityClientFileRoots = (cwd: string | null, extraRoots: ReadonlyArray<string>) => [
+    ...(cwd === null ? [] : [cwd]),
+    ...extraRoots,
+    options.host.paths.attachmentsDir,
+  ];
   const makeRuntime = Effect.fn("AntigravityAdapter.makeRuntime")(
     function* (input: AcpAdapterRuntimeInput) {
       const scope = yield* Scope.fork(yield* Effect.scope);
@@ -549,22 +557,19 @@ export function makeAntigravityAcpAdapterFlavor(
     // `--dangerously-skip-permissions` is a launch flag agy cannot clear via set_mode, so leaving
     // unrestricted Full access must end and respawn the process.
     requiresRuntimeRestartForPolicy: (launchedPolicy, nextPolicy) =>
-      antigravitySkipsPermissions(launchedPolicy) !== antigravitySkipsPermissions(nextPolicy),
+      antigravitySkipsPermissions(launchedPolicy) !== antigravitySkipsPermissions(nextPolicy) ||
+      !sameAntigravityAddDirs(launchedPolicy, nextPolicy),
     requiresSessionDetachForRuntimeMode: (launchedPolicy, nextRuntimeMode) =>
       antigravitySkipsPermissions(launchedPolicy) && nextRuntimeMode !== "full-access",
     clientFileSystem: {
-      readTextFile: Effect.fn("AntigravityAdapter.readTextFile")(
-        function* (request, cwd, extraRoots) {
-          const allowedRoots = yield* antigravityClientFileRoots(cwd, extraRoots);
-          return yield* readAntigravityClientTextFile({
-            fileSystem,
-            path,
-            cwd,
-            allowedRoots,
-            request,
-          });
-        },
-      ),
+      readTextFile: (request, cwd, extraRoots) =>
+        readAntigravityClientTextFile({
+          fileSystem,
+          path,
+          cwd,
+          allowedRoots: antigravityClientFileRoots(cwd, extraRoots),
+          request,
+        }),
     },
     permissionDisposition: antigravityPermissionDisposition,
     approvalOptions: antigravityApprovalOptions,

@@ -1393,19 +1393,6 @@ describe("AntigravityAdapter workspace changes", () => {
       yield* fileSystem.writeFileString(documentPath, "%PDF-1.7");
       const workspaceA = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-a-" });
       const workspaceB = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-b-" });
-      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-repo-" });
-      const gitDirA = path.join(repo, ".git", "worktrees", "a");
-      const headA = path.join(gitDirA, "HEAD");
-      yield* fileSystem.makeDirectory(gitDirA, { recursive: true });
-      yield* fileSystem.writeFileString(path.join(gitDirA, "commondir"), "../..\n");
-      yield* fileSystem.writeFileString(
-        path.join(gitDirA, "gitdir"),
-        `${path.join(workspaceA, ".git")}\n`,
-      );
-      for (const workspace of [workspaceA, workspaceB]) {
-        yield* fileSystem.writeFileString(path.join(workspace, ".git"), `gitdir: ${gitDirA}\n`);
-      }
-      yield* fileSystem.writeFileString(headA, "ref: refs/heads/a\n");
       yield* fileSystem.writeFileString(path.join(workspaceA, "a.txt"), "from a");
       yield* fileSystem.writeFileString(path.join(workspaceB, "b.txt"), "from b");
 
@@ -1424,11 +1411,6 @@ describe("AntigravityAdapter workspace changes", () => {
             Deferred.succeed(promptReceived, req).pipe(Effect.andThen(Effect.never)),
         },
       });
-      assert.isUndefined(agy.controller().attachedInput().additionalDirectories);
-      assert.equal(
-        (yield* agy.controller().readTextFile({ sessionId: SESSION_ID, path: headA })).content,
-        "ref: refs/heads/a\n",
-      );
       const turn = yield* agy.thread.startTurn("read b.txt", {
         attachments: [document],
         runtimePolicy: { cwd: workspaceB },
@@ -1454,16 +1436,14 @@ describe("AntigravityAdapter workspace changes", () => {
           .readTextFile({ sessionId: SESSION_ID, path: path.join(workspaceB, "b.txt") })).content,
         "from b",
       );
-      for (const previous of [headA, path.join(workspaceA, "a.txt")]) {
-        assert.isTrue(
-          Exit.isFailure(
-            yield* agy
-              .controller()
-              .readTextFile({ sessionId: SESSION_ID, path: previous })
-              .pipe(Effect.exit),
-          ),
-        );
-      }
+      assert.isTrue(
+        Exit.isFailure(
+          yield* agy
+            .controller()
+            .readTextFile({ sessionId: SESSION_ID, path: path.join(workspaceA, "a.txt") })
+            .pipe(Effect.exit),
+        ),
+      );
     }).pipe(Effect.provide(layerSession)),
   );
 

@@ -472,4 +472,49 @@ describe("thread outbox recovery rollback", () => {
       expect(appAtomRegistry.get(threadComposerErrorsAtom)[draftKey]?.message).toBe("too large");
     }),
   );
+
+  it.effect(
+    "drops a rejected runtimeMode from draft restore without overwriting a newer pick",
+    () =>
+      Effect.gen(function* () {
+        const message: QueuedThreadMessage = {
+          ...queuedMessage({
+            messageId: "message-cas-reject",
+            text: "queued widening",
+          }),
+          runtimeMode: "full-access",
+          runtimeModeVersion: 0,
+        };
+        const draftKey = `${message.environmentId}:${message.threadId}`;
+        appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
+          [draftKey]: { text: "", attachments: [], runtimeMode: "full-access" },
+        });
+        yield* Effect.promise(() => harness.manager.enqueue(message));
+
+        expect(yield* restoreRejectedQueuedMessage(message, "stale mode", false, true)).toBe(
+          "restored",
+        );
+        expect(composerDrafts.getComposerDraftSnapshot(draftKey).runtimeMode).toBeUndefined();
+
+        const second: QueuedThreadMessage = {
+          ...queuedMessage({
+            messageId: "message-cas-newer",
+            text: "queued widening 2",
+          }),
+          runtimeMode: "full-access",
+          runtimeModeVersion: 0,
+        };
+        appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
+          [draftKey]: { text: "", attachments: [], runtimeMode: "approval-required" },
+        });
+        yield* Effect.promise(() => harness.manager.enqueue(second));
+
+        expect(yield* restoreRejectedQueuedMessage(second, "stale mode", false, true)).toBe(
+          "restored",
+        );
+        expect(composerDrafts.getComposerDraftSnapshot(draftKey).runtimeMode).toBe(
+          "approval-required",
+        );
+      }),
+  );
 });

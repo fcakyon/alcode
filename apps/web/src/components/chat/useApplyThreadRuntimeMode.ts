@@ -15,6 +15,17 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 
 const pickRuntimeMode = createThreadRuntimeModePicker();
 
+export const waitForPendingThreadRuntimeMode = (threadKey: string) =>
+  pickRuntimeMode.flush(threadKey);
+
+export const resolveEffectiveThreadRuntimeMode = (
+  threadKey: string,
+  thread: {
+    readonly runtimeMode: RuntimeMode;
+    readonly runtimeModeVersion?: number | undefined;
+  },
+) => pickRuntimeMode.resolve(threadKey, thread);
+
 /** Sets an existing thread's permissions on the server immediately, matching model selection. */
 export function useApplyThreadRuntimeMode() {
   const m = useMessages();
@@ -35,13 +46,19 @@ export function useApplyThreadRuntimeMode() {
     return pickRuntimeMode({
       key: threadKey,
       runtimeMode: mode,
+      currentMode: thread?.runtimeMode,
+      expectedVersion: thread?.runtimeModeVersion ?? 0,
       canPersist,
       setDraft: (next) => useComposerDraftStore.getState().setRuntimeMode(target, next),
       releaseDraft: (saved) => useComposerDraftStore.getState().releaseRuntimeMode(target, saved),
-      persist: (next) =>
+      persist: (next, expectedRuntimeModeVersion) =>
         setRuntimeMode({
           environmentId: target.environmentId,
-          input: { threadId: target.threadId, runtimeMode: next },
+          input: {
+            threadId: target.threadId,
+            runtimeMode: next,
+            expectedRuntimeModeVersion,
+          },
         }),
       onFailure: (error) => {
         toastManager.add(

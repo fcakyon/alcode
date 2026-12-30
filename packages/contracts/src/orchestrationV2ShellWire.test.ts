@@ -553,6 +553,24 @@ describe("compact shell wire codec", () => {
     );
   });
 
+  it("omits unset runtimeModeVersion and preserves positive versions across compact snapshots", () => {
+    const untouched = makeFullThreadShell("thread:mode-v0");
+    const updated = makeFullThreadShell("thread:mode-v2", { runtimeModeVersion: 2 });
+    const snapshot: OrchestrationV2ShellHttpSnapshot = {
+      schemaVersion: 1,
+      snapshotSequence: 13,
+      projects: [makeProjectShell(projectA)],
+      threads: [untouched, updated],
+      archivedThreads: [],
+    };
+    const wire = JSON.parse(
+      JSON.stringify(encodeHttp({ ...snapshot, compactShell: true, idTable: true })),
+    ) as { readonly threads: ReadonlyArray<Record<string, unknown>> };
+    expect("runtimeModeVersion" in wire.threads[0]!).toBe(false);
+    expect(wire.threads[1]?.runtimeModeVersion).toBe(2);
+    expect(decodeHttp(wire)).toEqual(snapshot);
+  });
+
   it("preserves pullRequests (omitted, explicit [], and non-empty) across compact round-trips", () => {
     const { pullRequests: _omitted, ...omitted } = makeFullThreadShell("thread:prs-omitted");
     const empty = makeFullThreadShell("thread:prs-empty", { pullRequests: [] });

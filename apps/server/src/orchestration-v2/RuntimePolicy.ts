@@ -191,6 +191,7 @@ export const layerFromProjectStore: Layer.Layer<
           .forThread({
             projectId: input.thread.projectId,
             worktreePath: input.thread.worktreePath,
+            ...(instance?.driverKind === "antigravity" ? { includeGitCommonDirs: true } : {}),
           })
           .pipe(
             Effect.catch((cause) =>
@@ -217,6 +218,9 @@ export const layerFromProjectStore: Layer.Layer<
         return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          ...(workspace?.gitCommonDirs !== undefined && workspace.gitCommonDirs.length > 0
+            ? { gitCommonDirs: workspace.gitCommonDirs }
+            : {}),
           ...(Object.keys(environment).length === 0 ? {} : { environment }),
         });
       }),

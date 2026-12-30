@@ -524,54 +524,205 @@ describe("thread workflows", () => {
     expect(queuedRunMoves(queued.slice(0, 1), 0)).toEqual([]);
   });
 
-  it("persists runtime modes only when allowed, drops stale replies, and releases on settlement", async () => {
+  it("coalesces rapid runtime mode picks, advances expected version only on success, and releases on settlement", async () => {
     const picker = createThreadRuntimeModePicker();
     const calls: Array<string> = [];
-    await picker({
+    const pick = (input: {
+      readonly key: string;
+      readonly runtimeMode: "full-access" | "auto-accept-edits" | "approval-required" | "auto";
+      readonly currentMode: "full-access" | "auto-accept-edits" | "approval-required" | "auto";
+      readonly expectedVersion: number;
+      readonly canPersist?: boolean;
+      readonly failLabel?: string;
+      readonly persist: (
+        runtimeMode: "full-access" | "auto-accept-edits" | "approval-required" | "auto",
+        expectedRuntimeModeVersion: number,
+      ) => Promise<never>;
+    }) =>
+      picker({
+        key: input.key,
+        runtimeMode: input.runtimeMode,
+        currentMode: input.currentMode,
+        expectedVersion: input.expectedVersion,
+        canPersist: input.canPersist ?? true,
+        setDraft: (m) => calls.push(`set:${m}`),
+        releaseDraft: (m) => calls.push(`release:${m}`),
+        persist: input.persist,
+        onFailure: () => calls.push(input.failLabel ?? `fail:${input.runtimeMode}`),
+      });
+
+    const succeed = async (m: string, version: number) => {
+      calls.push(`persist:${m}@${version}`);
+      return { _tag: "Success", value: undefined } as never;
+    };
+
+    await pick({
       key: "thread-1",
       runtimeMode: "full-access",
+      currentMode: "auto",
+      expectedVersion: 0,
       canPersist: false,
-      setDraft: (m) => calls.push(`set:${m}`),
-      releaseDraft: (m) => calls.push(`release:${m}`),
-      persist: async (m) => {
-        calls.push(`persist:${m}`);
-        return { _tag: "Success", value: undefined } as never;
-      },
-      onFailure: () => calls.push("fail"),
+      failLabel: "fail",
+      persist: succeed,
     });
     expect(calls).toEqual([]);
 
-    let resolveFirst!: (value: unknown) => void;
-    let resolveSecond!: (value: unknown) => void;
-    const first = picker({
-      key: "thread-1",
-      runtimeMode: "auto",
-      canPersist: true,
-      setDraft: (m) => calls.push(`set:${m}`),
-      releaseDraft: (m) => calls.push(`release:${m}`),
-      persist: () => new Promise((resolve) => (resolveFirst = resolve)) as never,
-      onFailure: () => calls.push("fail:auto"),
-    });
-    const second = picker({
+    const resolvers: Array<(value: unknown) => void> = [];
+    const persist = (m: string, version: number) => {
+      calls.push(`persist:${m}@${version}`);
+      return new Promise((resolve) => resolvers.push(resolve)) as never;
+    };
+
+    const first = pick({
       key: "thread-1",
       runtimeMode: "full-access",
-      canPersist: true,
-      setDraft: (m) => calls.push(`set:${m}`),
-      releaseDraft: (m) => calls.push(`release:${m}`),
-      persist: () => new Promise((resolve) => (resolveSecond = resolve)) as never,
-      onFailure: () => calls.push("fail:full-access"),
+      currentMode: "auto",
+      expectedVersion: 0,
+      persist,
     });
-    resolveFirst({ _tag: "Failure", cause: Cause.fail(new Error("old")) });
-    await first;
-    expect(calls).toEqual(["set:auto", "set:full-access"]);
-
-    resolveSecond({ _tag: "Failure", cause: Cause.fail(new Error("boom")) });
-    await second;
+    const skipped = pick({
+      key: "thread-1",
+      runtimeMode: "auto-accept-edits",
+      currentMode: "auto",
+      expectedVersion: 0,
+      persist,
+    });
+    const last = pick({
+      key: "thread-1",
+      runtimeMode: "approval-required",
+      currentMode: "auto",
+      expectedVersion: 0,
+      persist,
+    });
+    // Only the first request runs in flight. Intermediate picks coalesce to the latest one.
     expect(calls).toEqual([
-      "set:auto",
       "set:full-access",
-      "release:full-access",
-      "fail:full-access",
+      "persist:full-access@0",
+      "set:auto-accept-edits",
+      "set:approval-required",
     ]);
+
+    resolvers[0]!({ _tag: "Success", value: undefined });
+    await Promise.resolve();
+    await Promise.resolve();
+    // Successful mode change bumps the expected version for the coalesced follow-up.
+    expect(calls).toEqual([
+      "set:full-access",
+      "persist:full-access@0",
+      "set:auto-accept-edits",
+      "set:approval-required",
+      "persist:approval-required@1",
+    ]);
+
+    resolvers[1]!({ _tag: "Failure", cause: Cause.fail(new Error("boom")) });
+    await Promise.all([first, skipped, last]);
+    expect(calls).toEqual([
+      "set:full-access",
+      "persist:full-access@0",
+      "set:auto-accept-edits",
+      "set:approval-required",
+      "persist:approval-required@1",
+      "release:approval-required",
+      "fail:approval-required",
+    ]);
+
+    // A failed request must not advance the expected version for the next queued pick.
+    calls.length = 0;
+    resolvers.length = 0;
+    const failedFirst = pick({
+      key: "thread-2",
+      runtimeMode: "full-access",
+      currentMode: "auto",
+      expectedVersion: 2,
+      persist,
+    });
+    const retrySecond = pick({
+      key: "thread-2",
+      runtimeMode: "approval-required",
+      currentMode: "auto",
+      expectedVersion: 2,
+      persist,
+    });
+    resolvers[0]!({ _tag: "Failure", cause: Cause.fail(new Error("offline")) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual([
+      "set:full-access",
+      "persist:full-access@2",
+      "set:approval-required",
+      "persist:approval-required@2",
+    ]);
+    resolvers[1]!({ _tag: "Success", value: undefined });
+    await Promise.all([failedFirst, retrySecond]);
+    expect(calls).toEqual([
+      "set:full-access",
+      "persist:full-access@2",
+      "set:approval-required",
+      "persist:approval-required@2",
+      "release:approval-required",
+    ]);
+
+    // Sequential picks before the shell patch arrives still advance the expected version,
+    // and a newer shell version supersedes the cached baseline.
+    calls.length = 0;
+    await pick({
+      key: "thread-3",
+      runtimeMode: "full-access",
+      currentMode: "auto",
+      expectedVersion: 0,
+      persist: succeed,
+    });
+    await pick({
+      key: "thread-3",
+      runtimeMode: "approval-required",
+      currentMode: "auto",
+      expectedVersion: 0,
+      persist: succeed,
+    });
+    await pick({
+      key: "thread-3",
+      runtimeMode: "auto",
+      currentMode: "approval-required",
+      expectedVersion: 2,
+      persist: succeed,
+    });
+    expect(calls).toEqual([
+      "set:full-access",
+      "persist:full-access@0",
+      "release:full-access",
+      "set:approval-required",
+      "persist:approval-required@1",
+      "release:approval-required",
+      "set:auto",
+      "persist:auto@2",
+      "release:auto",
+    ]);
+
+    // flush waits for in-flight picks and resolve reflects committed state until the shell catches up.
+    calls.length = 0;
+    resolvers.length = 0;
+    const pendingFlush = pick({
+      key: "thread-4",
+      runtimeMode: "full-access",
+      currentMode: "approval-required",
+      expectedVersion: 0,
+      persist,
+    });
+    let flushed = false;
+    const flushPromise = picker.flush("thread-4").then(() => {
+      flushed = true;
+    });
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+    resolvers[0]!({ _tag: "Success", value: undefined });
+    await Promise.all([pendingFlush, flushPromise]);
+    expect(flushed).toBe(true);
+    expect(
+      picker.resolve("thread-4", { runtimeMode: "approval-required", runtimeModeVersion: 0 }),
+    ).toEqual({ runtimeMode: "full-access", runtimeModeVersion: 1 });
+    expect(picker.resolve("thread-4", { runtimeMode: "auto", runtimeModeVersion: 2 })).toEqual({
+      runtimeMode: "auto",
+      runtimeModeVersion: 2,
+    });
   });
 });
