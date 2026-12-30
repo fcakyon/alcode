@@ -795,6 +795,7 @@ it.effect("starts Pi with the host's prompt and tools, and without the user's ad
     const { endpoint } = host.open("chat", { system: "You are the host.", tools: [tool] });
     const coding = host.open("coding", { system: "", tools: [], allowedTools: ["*"] });
     const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     const baseDir = yield* fs.makeTempDirectoryScoped();
     const bare = [
       "--no-extensions",
@@ -835,7 +836,7 @@ it.effect("starts Pi with the host's prompt and tools, and without the user's ad
       assert.strictEqual(extensions[0], "/bridge.ts");
       assert.isTrue(yield* fs.exists(extensions[1]!));
       const session = args[args.indexOf("--session-dir") + 1]!;
-      assert.isTrue(session.startsWith(baseDir));
+      assert.strictEqual(path.dirname(session), path.join(baseDir, "pi"));
       return session;
     }).pipe(Effect.scoped);
     // The session file holds the host's private text.
