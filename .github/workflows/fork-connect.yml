@@ -11,7 +11,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The relay applies its database migrations when it starts, so a bad one takes Connect down.
+  test_relay:
+    name: Test the relay
+    if: github.repository == 'fcakyon/alcode' && github.ref == 'refs/heads/nightly'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3code-relay... --filter=@t3tools/scripts...
+          save-pnpm-store: "false"
+      - run: vp run --filter t3code-relay test
+
   deploy:
+    needs: test_relay
     if: github.repository == 'fcakyon/alcode' && github.ref == 'refs/heads/nightly'
     runs-on: ubuntu-latest
     environment: akyon-connect
