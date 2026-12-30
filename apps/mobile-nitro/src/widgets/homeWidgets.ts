@@ -80,6 +80,7 @@ export function homeWidgetText(resolve: MessageResolver) {
     deleted: resolve(msg("This widget was deleted")),
     updated: resolve(msg("Updated {time}")),
     chooseWidget: resolve(msg("Choose a widget")),
+    done: resolve(msg("Done")),
   };
 }
 

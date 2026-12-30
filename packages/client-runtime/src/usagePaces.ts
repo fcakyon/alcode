@@ -6,6 +6,8 @@ import {
   antigravityWindowGroup,
   type LimitAccount,
   accountWindowPace,
+  collectLimitPools,
+  displayLimitWindows,
   sortUsageWindows,
   usageWindowScope,
 } from "@t3tools/shared/usageLimits";
@@ -15,6 +17,7 @@ import * as Hash from "effect/Hash";
 function accountRows<T>(
   accounts: readonly LimitAccount[],
   value: (account: LimitAccount, window: LimitAccount["limits"]["windows"][number]) => T,
+  monthly = false,
 ) {
   const counts = new Map<string, number>();
   const entries = accounts.flatMap((account) => {
@@ -31,7 +34,15 @@ function accountRows<T>(
           : null;
     const rows = new Map<
       string,
-      { driver: string; label: string; session: T | null; weekly: T | null }
+      {
+        driver: string;
+        label: string;
+        session: T | null;
+        weekly: T | null;
+        monthly?: T;
+        /** Names the monthly limit when the account has several. */
+        scope?: string;
+      }
     >();
     for (const window of sortUsageWindows(driver, account.limits.windows)) {
       const { kind, label } = window;
@@ -51,6 +62,19 @@ function accountRows<T>(
       };
       row[kind] = value(account, window);
       rows.set(key, row);
+    }
+    const [tightest, ...others] =
+      monthly && rows.size === 0 ? monthlyWindowsByUrgency(account) : [];
+    if (tightest) {
+      const scope = others.length > 0 && tightest.label.replace(/^monthly\s*/i, "");
+      rows.set("", {
+        driver,
+        label: [provider, name].filter(Boolean).join(" · "),
+        session: null,
+        weekly: null,
+        monthly: value(account, tightest),
+        ...(scope ? { scope } : {}),
+      });
     }
     if (rows.size === 0 && (driver === "codex" || driver === "claudeAgent")) {
       rows.set("", {
@@ -108,7 +132,23 @@ export function widgetResetLabel(at: number, from: number): string {
 
 export const WIDGET_MAX_AGE = 15 * 60_000;
 
-export function widgetUsagePaces(accounts: readonly LimitAccount[], resolve: M) {
+/** Lower comes first. A used-up limit with no known pace still outranks the healthy ones. */
+const urgency = ({ margin, remaining }: { margin?: number | null; remaining: number }) =>
+  margin ?? (remaining <= 0 ? -100 : 101);
+
+/** The monthly limits the app shows for an account, the one most likely to run out first. */
+function monthlyWindowsByUrgency(account: LimitAccount) {
+  const now = Date.parse(account.limits.checkedAt);
+  return collectLimitPools([account], now)
+    .flatMap(displayLimitWindows)
+    .flatMap(({ kind, members }) => (kind === "monthly" ? [members[0]!.window] : []))
+    .map((window) => ({ window, pace: accountWindowPace(account, window, now) }))
+    .sort((a, b) => urgency(a.pace) - urgency(b.pace) || a.pace.remaining - b.pace.remaining)
+    .map(({ window }) => window);
+}
+
+/** `monthly` adds accounts that report only monthly limits, for widgets that can draw them. */
+export function widgetUsagePaces(accounts: readonly LimitAccount[], resolve: M, monthly = false) {
   const rows = accountRows(
     accounts.filter((account) => Number.isFinite(Date.parse(account.limits.checkedAt))),
     (account, window) => {
@@ -124,26 +164,33 @@ export function widgetUsagePaces(accounts: readonly LimitAccount[], resolve: M) 
         expiresAt: Math.min(checkedAt + WIDGET_MAX_AGE, Number.isFinite(reset) ? reset : Infinity),
       };
     },
+    monthly,
   );
-  return rows
-    .filter((row) => row.session || row.weekly)
-    .map((row) => ({
-      checkedAt: row.session?.checkedAt ?? row.weekly!.checkedAt,
-      driver: row.driver,
-      label: row.label,
-      ...(row.session ? { session: row.session } : {}),
-      ...(row.weekly ? { weekly: row.weekly } : {}),
-      expiresAt: Math.min(row.session?.expiresAt ?? Infinity, row.weekly?.expiresAt ?? Infinity),
-    }))
-    .sort(
-      (a, b) =>
-        Math.min(a.session?.margin ?? 101, a.weekly?.margin ?? 101) -
-        Math.min(b.session?.margin ?? 101, b.weekly?.margin ?? 101),
-    );
+  const rowUrgency = ({ session, weekly, monthly }: (typeof rows)[number]) =>
+    Math.min(...[session, weekly, monthly].map((window) => (window ? urgency(window) : 101)));
+  return [...rows]
+    .sort((a, b) => rowUrgency(a) - rowUrgency(b))
+    .flatMap(({ driver, label, session, weekly, monthly, scope }) => {
+      const windows = [session, weekly, monthly].filter((window) => window != null);
+      return windows.length === 0
+        ? []
+        : [
+            {
+              checkedAt: windows[0]!.checkedAt,
+              driver,
+              label,
+              ...(session ? { session } : {}),
+              ...(weekly ? { weekly } : {}),
+              ...(monthly ? { monthly } : {}),
+              ...(scope ? { scope } : {}),
+              expiresAt: Math.min(...windows.map((window) => window.expiresAt)),
+            },
+          ];
+    });
 }
 
-export function iosUsageSnapshot(accounts: readonly LimitAccount[], resolve: M) {
-  const paces = widgetUsagePaces(accounts, resolve);
+export function iosUsageSnapshot(accounts: readonly LimitAccount[], resolve: M, monthly = false) {
+  const paces = widgetUsagePaces(accounts, resolve, monthly);
   return {
     paces,
     checkedAt: paces.length ? Math.min(...paces.map((row) => row.checkedAt)) : 0,

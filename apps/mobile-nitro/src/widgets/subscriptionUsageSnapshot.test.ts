@@ -63,15 +63,54 @@ describe("subscriptionUsageSnapshot", () => {
         ],
       ]) as never,
       "t3nitro://settings/usage?tab=limits",
-      "android",
     );
 
-    expect(snapshot.providers).toHaveLength(1);
-    const claude = snapshot.providers[0]!;
-    expect(claude.name).toBe("Claude");
-    expect(claude.windows[0]?.remaining).toBe(70);
-    expect(claude.windows[0]?.accounts?.[0]?.name).toBe("AE");
+    expect(snapshot.paces).toHaveLength(1);
+    expect(snapshot.paces[0]?.label).toBe("Claude · AE");
+    expect(snapshot.paces[0]?.session?.remaining).toBe(70);
     expect(JSON.stringify(snapshot)).not.toContain("alice@example.com");
+  });
+
+  it("shows an account's tightest monthly limit when it reports nothing shorter", () => {
+    const window = {
+      kind: "monthly",
+      resetsAt: "2026-12-16T00:00:00.000Z",
+      windowDurationMins: 30 * 24 * 60,
+    };
+    const presentations = new Map([
+      [
+        "env-1",
+        {
+          entry: { target: { label: "MacBook" } },
+          serverConfig: {
+            providers: [
+              {
+                driver: "githubCopilot",
+                enabled: true,
+                installed: true,
+                instanceId: "githubCopilot-1",
+                auth: {},
+                usageLimits: {
+                  checkedAt: "2026-12-01T00:00:00.000Z",
+                  windows: [
+                    { ...window, id: "premium", label: "Monthly", usedPercent: 30 },
+                    { ...window, id: "chat", label: "Monthly chat", usedPercent: 60 },
+                    { kind: "monthly", id: "spend", label: "Monthly spend", usedPercent: 80 },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    ]) as never;
+
+    const [pace, ...others] = buildSubscriptionUsageSnapshot(presentations, "", true).paces;
+    expect(others).toEqual([]);
+    expect(pace?.label).toBe("GitHub Copilot");
+    expect(pace?.scope).toBe("chat");
+    expect(pace?.monthly?.remaining).toBe(40);
+    expect(buildSubscriptionUsageSnapshot(presentations, "").paces).toEqual([]);
   });
 
   it("throttles refreshes per environment by WIDGET_REFRESH_INTERVAL", async () => {

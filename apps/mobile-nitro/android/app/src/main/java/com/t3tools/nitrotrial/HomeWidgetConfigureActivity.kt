@@ -4,11 +4,10 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
-import android.util.TypedValue
-import android.view.ViewGroup
+import android.view.View
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import com.margelo.nitro.app.t3platform.widgetText
 
 /** Lets the user pick which agent-made widget a placed Home Screen widget shows. */
 class HomeWidgetConfigureActivity : Activity() {
@@ -27,76 +26,43 @@ class HomeWidgetConfigureActivity : Activity() {
     // Backing out still places the widget, showing the newest agent widget. Before Android 12 the
     // host skips the first onUpdate for a configured widget, so draw it here.
     HomeWidgetProvider.update(this, AppWidgetManager.getInstance(this), widgetId)
-    setResult(RESULT_OK, resultIntent())
+    setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
 
     val payload = HomeWidgetProvider.readPayload(this)
     val widgets = HomeWidgetProvider.widgets(payload)
-    val list = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(20), dp(24), dp(20), dp(24))
-      fitsSystemWindows = true
-    }
-    list.addView(
-      label(
-        HomeWidgetProvider.text(payload, "chooseWidget") ?: getString(R.string.widget_home_choose),
-        20f,
-        bold = true,
-      ),
-    )
+    setContentView(R.layout.widget_settings)
+    findViewById<TextView>(R.id.settings_title).text =
+      widgetText(payload, "chooseWidget") ?: getString(R.string.widget_home_choose)
     if (widgets.isEmpty()) {
-      list.addView(
-        label(
-          HomeWidgetProvider.text(payload, "empty") ?: getString(R.string.widget_home_empty),
-          15f,
-        ),
-      )
+      findViewById<TextView>(R.id.settings_detail).apply {
+        text = widgetText(payload, "empty") ?: getString(R.string.widget_home_empty)
+        visibility = View.VISIBLE
+      }
+      return
     }
+    val selectedKey = HomeWidgetProvider.selections(this).getString(widgetId.toString(), null)
+    val chosen = HomeWidgetProvider.shown(widgets, selectedKey)
+    val card = findViewById<LinearLayout>(R.id.settings_card)
+    card.visibility = View.VISIBLE
     for (widget in widgets) {
       val key = widget.optString("key")
-      val row = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, dp(12), 0, dp(12))
-        isClickable = true
-        setOnClickListener { choose(key) }
-        val ripple = TypedValue()
-        if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
-          setBackgroundResource(ripple.resourceId)
-        }
+      val row = layoutInflater.inflate(R.layout.widget_settings_choice, card, false)
+      row.findViewById<TextView>(R.id.choice_title).text = widget.optString("title")
+      row.findViewById<TextView>(R.id.choice_detail).apply {
+        text = widget.optString("environmentLabel")
+        visibility = if (text.isBlank()) View.GONE else View.VISIBLE
       }
-      row.addView(label(widget.optString("title"), 16f))
-      val environment = widget.optString("environmentLabel")
-      if (environment.isNotBlank()) row.addView(label(environment, 13f, secondary = true))
-      list.addView(row)
+      row.findViewById<View>(R.id.choice_check).visibility =
+        if (widget === chosen) View.VISIBLE else View.INVISIBLE
+      row.isSelected = widget === chosen
+      row.setOnClickListener { choose(key) }
+      card.addView(row)
     }
-    setContentView(ScrollView(this).apply { addView(list) })
   }
 
   private fun choose(key: String) {
     HomeWidgetProvider.selections(this).edit().putString(widgetId.toString(), key).apply()
     HomeWidgetProvider.update(this, AppWidgetManager.getInstance(this), widgetId)
-    setResult(RESULT_OK, resultIntent())
     finish()
   }
-
-  private fun resultIntent() =
-    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-
-  private fun label(text: String, size: Float, bold: Boolean = false, secondary: Boolean = false) =
-    TextView(this).apply {
-      this.text = text
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-      if (bold) {
-        setTypeface(typeface, android.graphics.Typeface.BOLD)
-        setPadding(0, 0, 0, dp(12))
-      }
-      if (secondary) alpha = 0.6f
-      layoutParams = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-      )
-    }
-
-  private fun dp(value: Int) =
-    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics)
-      .toInt()
 }

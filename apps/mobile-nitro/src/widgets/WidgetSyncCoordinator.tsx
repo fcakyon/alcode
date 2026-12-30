@@ -52,7 +52,8 @@ function makeSnapshotAtom(resolve: MessageResolver) {
     buildSubscriptionUsageSnapshot(
       get(settledPresentationsAtom),
       "t3nitro://settings/usage?tab=limits",
-      Platform.OS === "android" ? "android" : "ios",
+      // The iOS widgets have no place for a monthly limit yet.
+      Platform.OS === "android",
       resolve,
     ),
   ).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));

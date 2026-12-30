@@ -1,8 +1,6 @@
 package com.margelo.nitro.app.t3platform
 
 import android.content.Context
-import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -14,33 +12,44 @@ internal data class ActivityRow(val status: String, val title: String, val proje
   val working get() = ActivityPhase.forStatus(status)?.working == true
 }
 
-internal enum class ActivityPhase(
+enum class ActivityPhase(
+  val key: String,
   val status: String,
   val heading: String,
   val chip: String,
-  val lightColorHex: String,
-  val darkColorHex: String,
+  val color: DayNight,
+  val dot: String,
+  private val icon: String,
 ) {
-  STARTING("Connecting", "Starting", "Working", "#0284C7", "#7DD3FC"),
-  RUNNING("Working", "Working", "Working", "#0284C7", "#7DD3FC"),
-  APPROVAL("Approval", "Approval needed", "Approve", "#D97706", "#FCD34D"),
-  INPUT("Input", "Question for you", "Answer", "#4F46E5", "#A5B4FC"),
-  STALE("Waiting", "Waiting for an update", "Waiting", "#64748B", "#94A3B8"),
-  COMPLETED("Done", "Finished", "Done", "#059669", "#6EE7B7"),
-  FAILED("Failed", "Failed", "Failed", "#DC2626", "#FCA5A5");
+  STARTING("starting", "Connecting", "Starting", "Working", DayNight.ACTIVE, "🔵", "ic_pierre_play"),
+  RUNNING("running", "Working", "Working", "Working", DayNight.ACTIVE, "🔵", "ic_pierre_play"),
+  APPROVAL(
+    "waiting_for_approval", "Approval", "Approval needed", "Approve", DayNight.ATTENTION, "🟠",
+    "ic_pierre_shield",
+  ),
+  INPUT(
+    "waiting_for_input", "Input", "Question for you", "Answer", DayNight.ATTENTION, "🟠",
+    "ic_pierre_circle_question",
+  ),
+  STALE(
+    "stale", "Waiting", "Waiting for an update", "Waiting", DayNight("#64748B", "#94A3B8"), "⚪",
+    "ic_pierre_circle_clock",
+  ),
+  COMPLETED(
+    "completed", "Done", "Finished", "Done", DayNight.SUCCESS, "🟢", "ic_pierre_circle_check",
+  ),
+  FAILED("failed", "Failed", "Failed", "Failed", DayNight.FAILED, "🔴", "ic_pierre_circle_x");
 
   val needsUser get() = this == APPROVAL || this == INPUT
   val finished get() = this == COMPLETED || this == FAILED
   val working get() = this == STARTING || this == RUNNING
 
-  fun colorFor(context: Context): Int {
-    val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
-    return Color.parseColor(if (night) darkColorHex else lightColorHex)
-  }
+  fun iconRes(context: Context) = resource(context, "drawable", icon)
 
   companion object {
     fun forStatus(status: String) = entries.firstOrNull { it.status == status }
+
+    fun forKey(key: String?) = entries.firstOrNull { it.key == key }
   }
 }
 
@@ -55,16 +64,8 @@ internal fun activityRows(data: Map<String, String>) = (0..4).mapNotNull {
 }
 
 internal fun activityPhase(data: Map<String, String>, rows: List<ActivityRow>): ActivityPhase? =
-  when (data["activity_phase"]?.takeIf { it.isNotBlank() }) {
-    "starting" -> ActivityPhase.STARTING
-    "running" -> ActivityPhase.RUNNING
-    "waiting_for_approval" -> ActivityPhase.APPROVAL
-    "waiting_for_input" -> ActivityPhase.INPUT
-    "stale" -> ActivityPhase.STALE
-    "completed" -> ActivityPhase.COMPLETED
-    "failed" -> ActivityPhase.FAILED
-    else -> rows.firstOrNull()?.let { ActivityPhase.forStatus(it.status) }
-  }
+  ActivityPhase.forKey(data["activity_phase"])
+    ?: rows.firstOrNull()?.let { ActivityPhase.forStatus(it.status) }
 
 private const val OUT_OF_DATE = "Out of date"
 
@@ -112,6 +113,8 @@ internal class ActivityPresentation(
   val chip = when {
     !active -> if (phase == ActivityPhase.FAILED) "Failed" else "Done"
     phase == null -> data["activity_chip"]?.takeIf { it.isNotBlank() }?.take(7) ?: "Active"
+    phase.needsUser && attentionCount > 1 ->
+      "${if (attentionCount > 9) "9+" else attentionCount} need"
     phase == ActivityPhase.RUNNING && activeCount > 1 ->
       "${if (activeCount > 9) "9+" else activeCount} live"
     else -> phase.chip
@@ -120,7 +123,7 @@ internal class ActivityPresentation(
   val action = if (active) "Open" else null
 
   fun applyTo(builder: NotificationCompat.Builder, context: Context) {
-    val tint = phase?.colorFor(context)
+    val tint = phase?.color?.resolve(context)
     if (tint != null) builder.setColor(tint)
     val tintedSummary = tint != null && rows.size > 1 && phase?.working != true
     builder.setContentTitle(if (tintedSummary) tinted(summary, tint!!) else summary)
@@ -134,8 +137,17 @@ internal class ActivityPresentation(
     }
     val body = body(context)
     val lineBreak = body.indexOf('\n')
-    val firstLine = if (lineBreak >= 0) body.subSequence(0, lineBreak) else body
-    builder.setContentText(firstLine).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+    builder.setContentText(if (lineBreak >= 0) body.subSequence(0, lineBreak) else body)
+    val pace = if (active && !stale) usagePaceLine(context) else null
+    if (hero != null && canStyleActivityCard(context)) {
+      builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+        .setCustomBigContentView(activityCard(context, summary, phase, rows, pace))
+    } else {
+      builder.setStyle(
+        NotificationCompat.BigTextStyle()
+          .bigText(if (pace == null) body else SpannableStringBuilder(body).append("\n").append(pace)),
+      )
+    }
     builder.setShowWhen(false).setUsesChronometer(false)
   }
 
@@ -152,15 +164,16 @@ internal class ActivityPresentation(
 
   private fun statusLine(context: Context, row: ActivityRow, trailing: String): CharSequence =
     SpannableStringBuilder().apply {
-      val status = ActivityPhase.forStatus(row.status)
-      val color = (status ?: ActivityPhase.STALE).colorFor(context)
-      append(tinted(row.status, color, bold = true))
+      val status = ActivityPhase.forStatus(row.status) ?: ActivityPhase.STALE
+      // Live Updates drop text colors, so the dot carries the status color there.
+      append(status.dot).append(" ")
+      append(tinted(row.status, status.color.resolve(context), bold = true))
       append(" · ").append(row.title)
       if (trailing.isNotBlank()) {
         val start = length
         append(" · ").append(trailing)
         setSpan(
-          ForegroundColorSpan(ActivityPhase.STALE.colorFor(context)),
+          ForegroundColorSpan(ActivityPhase.STALE.color.resolve(context)),
           start,
           length,
           Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,

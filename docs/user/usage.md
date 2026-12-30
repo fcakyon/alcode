@@ -66,7 +66,7 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
   - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment. Managed accounts for which Google returns no quota numbers show a single note with a link instead.
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
   - Pure API-key accounts generally do not report subscription limits.
-- **Mobile widget**: On iOS, add **Subscription usage** to compare session and weekly pace by account. The bar shows what remains and the tick marks even pace. A negative number means you’re using your allowance faster than planned. On Android, the widget shows Codex and Claude quotas.
+- **Mobile widget**: Add **Subscription Usage** to compare session and weekly pace by account. On Android, accounts with only monthly limits, such as GitHub Copilot and Grok Build, show their tightest one. The bar shows what remains and the tick marks even pace. A negative number means you’re using your allowance faster than planned. Edit the widget to show only the session or the weekly limit for Codex or Claude.
 
 ## Connect a CLIProxyAPI hub
 

@@ -2,49 +2,78 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:paddingTop="2dp"
-    android:paddingBottom="2dp">
+    android:orientation="vertical">
 
     <TextView
         android:id="@+id/home_counter_label"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textSize="13sp"
-        android:textColor="#AEAEB2"
+        android:textSize="12sp"
         android:maxLines="1"
         android:ellipsize="end" />
 
-    <TextView
-        android:id="@+id/home_counter_minus"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="@drawable/widget_home_button_bg"
-        android:gravity="center"
-        android:text="−"
-        android:textSize="18sp"
-        android:textColor="#FFFFFF" />
-
-    <TextView
-        android:id="@+id/home_counter_value"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minWidth="40dp"
-        android:gravity="center"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:textColor="#FFFFFF"
-        android:fontFeatureSettings="tnum" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/home_counter_minus"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="4dp">
 
-    <TextView
-        android:id="@+id/home_counter_plus"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="@drawable/widget_home_button_bg"
-        android:gravity="center"
-        android:text="+"
-        android:textSize="18sp"
-        android:textColor="#FFFFFF" />
+            <ImageView
+                android:id="@+id/home_counter_minus_background"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_home_button_bg" />
+
+            <ImageView
+                android:id="@+id/home_counter_minus_icon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_pierre_minus" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/home_counter_value"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="28sp"
+            android:autoSizeMinTextSize="14sp"
+            android:autoSizeTextType="uniform"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <FrameLayout
+            android:id="@+id/home_counter_plus"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="4dp">
+
+            <ImageView
+                android:id="@+id/home_counter_plus_background"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_home_button_bg" />
+
+            <ImageView
+                android:id="@+id/home_counter_plus_icon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_pierre_plus" />
+        </FrameLayout>
+    </LinearLayout>
 </LinearLayout>
