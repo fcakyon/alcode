@@ -21,6 +21,7 @@ import pluginsUrl from "../../assets/alcode/plugins.mp4";
 import pluginsPosterUrl from "../../assets/alcode/plugins.webp";
 import markUrl from "../../../../../assets/alcode/mark.svg";
 import { useCloudAuth } from "~/cloud/cloudAuth";
+import { resolveCloudPublicConfig } from "~/cloud/publicConfig";
 import { browserClientOs } from "~/connection/clientMetadata";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { isPageInView, subscribePageInView } from "~/lib/documentActivity";
@@ -47,6 +48,8 @@ import {
   WidgetScene,
 } from "./landingScenes";
 
+/** The relay's own site, where people manage their account and devices. */
+const CONNECT_URL = resolveCloudPublicConfig().relayUrl ?? undefined;
 const REPOSITORY_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}`;
 
 const WindowsIcon: Icon = (props) => (
@@ -453,7 +456,13 @@ function Downloads({
   );
 }
 
-function SignInButton({ size }: { readonly size: "default" | "touch" }) {
+function SignInButton({
+  size,
+  children = <T>Sign in</T>,
+}: {
+  readonly size: "default" | "touch";
+  readonly children?: ReactNode;
+}) {
   const { isLoaded, loadFailed, openSignIn } = useCloudAuth();
   return (
     <Button
@@ -462,7 +471,7 @@ function SignInButton({ size }: { readonly size: "default" | "touch" }) {
       disabled={!isLoaded && !loadFailed}
       onClick={openSignIn}
     >
-      {loadFailed ? <T>Retry sign-in</T> : <T>Sign in</T>}
+      {loadFailed ? <T>Retry sign-in</T> : children}
     </Button>
   );
 }
@@ -594,12 +603,17 @@ export default function HostedLanding() {
         >
           <GitHubIcon />
         </Button>
+        <Button variant="ghost" className="max-sm:hidden" render={<a href={CONNECT_URL} />}>
+          AlCode Connect
+        </Button>
         {isSignedIn ? (
           <Button variant="outline" render={<Link to="/settings/connections" />}>
             <T>Settings</T>
           </Button>
         ) : (
-          <SignInButton size="default" />
+          <SignInButton size="default">
+            <T>Open web app</T>
+          </SignInButton>
         )}
       </header>
 
@@ -626,7 +640,7 @@ export default function HostedLanding() {
           </div>
           <div className="relative">
             <HeroScene step={still ? 5 : step} />
-            <div className="mt-3 sm:absolute sm:bottom-3 sm:left-3 sm:mt-0">
+            <div className="mt-3 w-fit rounded-lg bg-background sm:absolute sm:bottom-3 sm:left-3 sm:mt-0">
               <PauseButton motion={motion} />
             </div>
           </div>
@@ -662,6 +676,9 @@ export default function HostedLanding() {
             href={`${REPOSITORY_URL}/blob/nightly/docs/user/README.md`}
           >
             <T>Docs</T>
+          </a>
+          <a className="hover:text-foreground" href={CONNECT_URL}>
+            AlCode Connect
           </a>
           <a className="hover:text-foreground" href={CLI_RELEASES_PAGE_URL}>
             <T>Release notes</T>
