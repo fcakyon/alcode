@@ -174,17 +174,25 @@ struct SubscriptionUsageText: Codable, Hashable, Sendable {
   var tapToConnect: String?
   var session: String?
   var weekly: String?
+  var monthly: String?
 }
 
 enum UsagePacePeriod: String, CaseIterable, Sendable {
   case session
   case weekly
+  case monthly
 
-  func label(_ text: SubscriptionUsageText?) -> String {
-    switch self {
-    case .session: text?.session ?? "Session"
-    case .weekly: text?.weekly ?? "Weekly"
-    }
+  /// The periods with a column of their own.
+  static let columns: [UsagePacePeriod] = [.session, .weekly]
+
+  func label(_ text: SubscriptionUsageText?, scope: String? = nil) -> String {
+    let name =
+      switch self {
+      case .session: text?.session ?? "Session"
+      case .weekly: text?.weekly ?? "Weekly"
+      case .monthly: text?.monthly ?? "Monthly"
+      }
+    return [name, scope].compactMap { $0 }.joined(separator: " · ")
   }
 }
 
@@ -205,6 +213,9 @@ struct UsagePaceWindow: Codable, Hashable, Sendable {
     }
   }
 
+  /// Lower comes first, as `urgency` in packages/client-runtime/src/usagePaces.ts.
+  var urgency: Double { margin ?? (remaining <= 0 ? -100 : 101) }
+
   func percentLeft(_ text: SubscriptionUsageText?) -> String {
     (text?.percentLeft ?? "{remaining}% left")
       .replacingOccurrences(of: "{remaining}", with: "\(Int(remaining.rounded()))")
@@ -217,17 +228,27 @@ struct UsagePace: Codable, Hashable, Sendable {
   var label: String
   var session: UsagePaceWindow?
   var weekly: UsagePaceWindow?
+  /// Set only for an account that reports no session or weekly limit.
+  var monthly: UsagePaceWindow?
+  /// Names the monthly limit when the account has several.
+  var scope: String?
   /// Epoch milliseconds.
   var expiresAt: Double
+
+  var title: String { [label, scope].compactMap { $0 }.joined(separator: " · ") }
 
   var worstReading: UsagePaceReading? {
     UsagePacePeriod.allCases.compactMap { period in
       window(period).map { UsagePaceReading(pace: self, period: period, window: $0) }
-    }.min { ($0.window.margin ?? .infinity) < ($1.window.margin ?? .infinity) }
+    }.min { $0.window.urgency < $1.window.urgency }
   }
 
   func window(_ period: UsagePacePeriod) -> UsagePaceWindow? {
-    period == .session ? session : weekly
+    switch period {
+    case .session: session
+    case .weekly: weekly
+    case .monthly: monthly
+    }
   }
 }
 

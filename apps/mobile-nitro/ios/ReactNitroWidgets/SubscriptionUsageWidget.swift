@@ -198,9 +198,7 @@ private struct SubscriptionUsageContent: View {
       if !periods.contains(.session) { row.session = nil }
       if !periods.contains(.weekly) { row.weekly = nil }
       return row
-    }.filter { $0.session != nil || $0.weekly != nil }.sorted {
-      min($0.session?.margin ?? .infinity, $0.weekly?.margin ?? .infinity) < min($1.session?.margin ?? .infinity, $1.weekly?.margin ?? .infinity)
-    }
+    }.compactMap(\.worstReading).sorted { $0.window.urgency < $1.window.urgency }.map(\.pace)
     if let worst = paces.first {
       switch family {
       case .accessoryRectangular:
@@ -252,7 +250,7 @@ private struct SubscriptionUsageAccessory: View {
     VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 5) {
         ProviderLogo(driver: reading.pace.driver, size: 13, colors: colors)
-        Text(reading.pace.label)
+        Text(reading.pace.title)
           .fontWeight(.semibold)
           .lineLimit(1)
           .minimumScaleFactor(0.7)
@@ -264,8 +262,10 @@ private struct SubscriptionUsageAccessory: View {
       .font(.caption)
       UsagePaceMeter(window: reading.window, colors: colors)
       HStack(spacing: 4) {
+        // A monthly limit without a pace already shows what is left above.
         Text(
-          (text?.windowPercentLeft ?? "{window} · {remaining}% left")
+          (reading.period == .monthly && reading.window.margin == nil
+            ? "{window}" : text?.windowPercentLeft ?? "{window} · {remaining}% left")
             .replacingOccurrences(of: "{window}", with: reading.period.label(text))
             .replacingOccurrences(
               of: "{remaining}", with: "\(Int(reading.window.remaining.rounded()))")
@@ -298,14 +298,14 @@ private struct SubscriptionUsageAccount: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
         ProviderLogo(driver: pace.driver, size: 15, colors: colors)
-        Text(pace.label)
+        Text(pace.title)
           .font(.footnote.weight(.semibold))
           .foregroundStyle(colors.primary)
           .lineLimit(1)
           .minimumScaleFactor(0.8)
       }
       Spacer(minLength: 4)
-      ForEach(UsagePacePeriod.allCases, id: \.self) { period in
+      ForEach(pace.monthly == nil ? UsagePacePeriod.columns : [.monthly], id: \.self) { period in
         VStack(alignment: .leading, spacing: 1) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(period.label(text))
@@ -321,7 +321,7 @@ private struct SubscriptionUsageAccount: View {
           if let window = pace.window(period) {
             HStack(spacing: 6) {
               UsagePaceMeter(window: window, colors: colors)
-              if pace.session?.reset.nilIfEmpty != nil || pace.weekly?.reset.nilIfEmpty != nil {
+              if UsagePacePeriod.allCases.contains(where: { pace.window($0)?.reset.nilIfEmpty != nil }) {
                 UsagePaceReset(window: window, colors: colors)
                   .frame(width: resetWidth, alignment: .trailing)
               }
@@ -405,8 +405,8 @@ private struct SubscriptionUsageTable: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      ForEach(UsagePacePeriod.allCases, id: \.self) { period in
-        Text(period.label(text))
+      ForEach(UsagePacePeriod.columns, id: \.self) { period in
+        Text(paces.prefix(limit).allSatisfy { $0.monthly != nil } ? "" : period.label(text))
           .fontWeight(.semibold)
           .minimumScaleFactor(0.8)
           .frame(width: periodWidth, alignment: .leading)
@@ -429,19 +429,36 @@ private struct SubscriptionUsageTable: View {
           .minimumScaleFactor(0.8)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      ForEach(UsagePacePeriod.allCases, id: \.self) { period in
-        cell(pace.window(period), period: period)
-          .frame(width: periodWidth, alignment: .leading)
+      if let monthly = pace.monthly {
+        // A monthly limit has no column of its own, so it spans both and names itself.
+        cell(monthly, period: .monthly, scope: pace.scope)
+          .frame(width: periodWidth * 2 + cellSpacing, alignment: .leading)
+      } else {
+        ForEach(UsagePacePeriod.columns, id: \.self) { period in
+          cell(pace.window(period), period: period)
+            .frame(width: periodWidth, alignment: .leading)
+        }
       }
     }
     .frame(height: rowHeight)
     .accessibilityElement(children: .combine)
   }
 
-  private func cell(_ window: UsagePaceWindow?, period: UsagePacePeriod) -> some View {
+  private func cell(_ window: UsagePaceWindow?, period: UsagePacePeriod, scope: String? = nil)
+    -> some View
+  {
     VStack(alignment: .leading, spacing: 1) {
       HStack(alignment: .firstTextBaseline, spacing: 0) {
-        UsagePaceValue(window: window, period: period, text: text, colors: colors)
+        if period == .monthly {
+          Text(period.label(text, scope: scope))
+            .font(.caption)
+            .foregroundStyle(colors.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.trailing, 6)
+            .accessibilityHidden(true)
+        }
+        UsagePaceValue(window: window, period: period, scope: scope, text: text, colors: colors)
           .font(.footnote)
           .layoutPriority(1)
         if inlineReset {

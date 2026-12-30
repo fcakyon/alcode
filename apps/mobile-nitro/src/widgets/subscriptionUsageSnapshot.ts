@@ -116,10 +116,9 @@ function subscriptionUsageText(resolve: MessageResolver, maxHidden: number): Sub
 export function buildSubscriptionUsageSnapshot(
   presentations: LimitPresentations,
   url: string,
-  monthly = false,
   resolve: MessageResolver = m,
 ): SubscriptionUsageSnapshot {
-  const usage = iosUsageSnapshot(collectLimitAccounts(presentations), resolve, monthly);
+  const usage = iosUsageSnapshot(collectLimitAccounts(presentations), resolve, true);
   return { ...usage, url, text: subscriptionUsageText(resolve, usage.paces.length) };
 }
 

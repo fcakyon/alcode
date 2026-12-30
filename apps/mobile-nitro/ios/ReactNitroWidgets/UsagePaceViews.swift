@@ -20,7 +20,8 @@ struct UsagePaceColors {
   }
 
   func tint(_ window: UsagePaceWindow?) -> Color {
-    guard let window, window.margin != nil else { return secondary }
+    guard let window else { return secondary }
+    guard window.margin != nil else { return window.remaining <= 0 ? behind : secondary }
     return window.over ? behind : onPace
   }
 }
@@ -47,6 +48,9 @@ struct ProviderLogo: View {
     case "claudeAgent": Image("UsageClaude").renderingMode(.template)
     case "opencode": Image("UsageOpenCode").renderingMode(.template)
     case "grok": Image("UsageGrok").renderingMode(.template)
+    case "cursor": Image("UsageCursor").renderingMode(.template)
+    case "githubCopilot": Image("UsageCopilot").renderingMode(.template)
+    case "muse": Image("UsageMuse").renderingMode(colors.monochrome ? .template : .original)
     case "antigravity":
       Image("UsageAntigravity").renderingMode(colors.monochrome ? .template : .original)
     default: Image(systemName: "terminal")
@@ -59,11 +63,12 @@ struct ProviderLogo: View {
 struct UsagePaceValue: View {
   let window: UsagePaceWindow?
   let period: UsagePacePeriod
+  var scope: String?
   let text: SubscriptionUsageText?
   let colors: UsagePaceColors
 
   var body: some View {
-    Text(window?.signedMargin ?? "–")
+    Text(window?.signedMargin ?? unpaced ?? "–")
       .fontWeight(.semibold)
       .monospacedDigit()
       .lineLimit(1)
@@ -72,11 +77,14 @@ struct UsagePaceValue: View {
       .accessibilityLabel(spoken)
   }
 
+  /// A monthly limit often has no reset time, and so no pace. It shows what is left instead.
+  private var unpaced: String? { period == .monthly ? window?.percentLeft(text) : nil }
+
   private var spoken: String {
     guard let window else {
-      return "\(period.label(text)), \(text?.notApplicable ?? "N/A")"
+      return "\(period.label(text, scope: scope)), \(text?.notApplicable ?? "N/A")"
     }
-    return [period.label(text), window.signedMargin, window.percentLeft(text), window.resetSpoken?.nilIfEmpty]
+    return [period.label(text, scope: scope), window.signedMargin, window.percentLeft(text), window.resetSpoken?.nilIfEmpty]
       .compactMap { $0 }
       .joined(separator: ", ")
   }
