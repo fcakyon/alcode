@@ -40,6 +40,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type { McpServer } from "effect-acp/compat";
 import * as AcpErrors from "effect-acp/errors";
 
 import {
@@ -54,6 +55,7 @@ import {
   AntigravityProviderCapabilities,
   antigravityServesT3Code,
   antigravitySessionMode,
+  antigravitySharesProcess,
   antigravitySkipsPermissions,
   isAntigravityTextGenerationAvailable,
   legacyAntigravityFamily,
@@ -74,10 +76,13 @@ import {
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
   resolveAntigravityInstanceDirectories,
+  splitSessionEnvironment,
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
 import type { AntigravityAcpRuntimeInput } from "../acp/AntigravityAcpSupport.ts";
+import { makeAntigravitySessionShell } from "../acp/AntigravitySessionShell.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
+import { makeSharedAcpProcesses } from "@t3tools/provider-acp/server/SharedAcpProcess";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import {
   removeAntigravitySessionFiles,
@@ -85,7 +90,10 @@ import {
 } from "../acp/AntigravitySessionFiles.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import type { AntigravityAdapterRuntimeInput } from "../../orchestration-v2/Adapters/AntigravityAdapter.ts";
+import type {
+  AntigravityAdapterOptions,
+  AntigravityAdapterRuntimeInput,
+} from "../../orchestration-v2/Adapters/AntigravityAdapter.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import {
   AntigravityProbeIncompatibility,
@@ -115,6 +123,35 @@ const isAntigravityHelperResourceError = Schema.is(AntigravityHelperResourceErro
 const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
 const isProviderSetupError = Schema.is(ProviderSetupError);
 const isAcpErrorDetails = Schema.is(Schema.Struct({ details: Schema.String }));
+/**
+ * Threads that agree on this share a process. While agy connects a session's HTTP MCP servers it
+ * starts no turn in any session, for up to 10 seconds, so a dead server only slows its own users.
+ * T3's own address for a server differs per worktree, so its name counts there.
+ * Launch flags (`--dangerously-skip-permissions`, `--add-dir`) also isolate distinct processes.
+ */
+export const sharedProcessKey = (
+  executable: Pick<AntigravityInstallation.AntigravityExecutable, "executablePath" | "version">,
+  { process, session }: ReturnType<typeof splitSessionEnvironment>,
+  mcpServers: ReadonlyArray<McpServer>,
+  launchPolicy: {
+    readonly skipPermissions: boolean;
+    readonly addDirs: ReadonlyArray<string>;
+  },
+) =>
+  JSON.stringify([
+    executable.executablePath,
+    executable.version,
+    process,
+    mcpServers
+      .map((server) => {
+        const url = "url" in server ? String(server.url) : "";
+        return url.startsWith(`${session.T3_ACP_MCP_ENDPOINT}/`) ? String(server.name) : url;
+      })
+      .toSorted(),
+    launchPolicy.skipPermissions,
+    [...new Set(launchPolicy.addDirs.filter((dir) => dir.trim().length > 0))].toSorted(),
+  ]);
+
 const RememberedRuntimeModes = Schema.fromJsonString(
   Schema.Struct({ authMethod: Schema.String, modes: Schema.Array(RuntimeMode) }),
 );
@@ -776,10 +813,43 @@ export const AntigravityDriver: ProviderDriver<
       | { readonly identity: ExternalExecutableIdentity; readonly version: string }
       | undefined;
 
+    const sharedProcesses = yield* makeSharedAcpProcesses<{
+      readonly shell: Effect.Success<ReturnType<typeof makeAntigravitySessionShell>>;
+      readonly logFile: string | undefined;
+    }>();
+
+    const startSharedProcess = Effect.fn("AntigravityDriver.startSharedProcess")(function* (
+      spawnAcpAgent: (typeof AcpSessionRuntime)["spawnAcpAgent"],
+      spawn: AcpSessionRuntime.AcpSpawnInput & { readonly env: NodeJS.ProcessEnv },
+      logFile: string | undefined,
+    ) {
+      const shell = yield* makeAntigravitySessionShell({
+        directory: directories.shells,
+        environment: spawn.env,
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        Effect.provideService(HostProcess.Platform, hostPlatform),
+        Effect.mapError(
+          (cause) =>
+            new AcpErrors.AcpTransportError({
+              detail: "Could not prepare the shell for Antigravity's commands.",
+              cause,
+            }),
+        ),
+      );
+      const agent = yield* spawnAcpAgent(
+        { ...spawn, env: { ...spawn.env, ...shell.environment } },
+        { shared: true },
+      ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+      return { launch: { shell, logFile }, agent };
+    });
+
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
       input: AntigravityAdapterRuntimeInput,
+      options?: { readonly shareProcess: boolean },
     ): Effect.fn.Return<
-      AcpSessionRuntime.AcpSessionRuntime["Service"],
+      Effect.Success<ReturnType<AntigravityAdapterOptions["makeRuntime"]>>,
       AcpErrors.AcpError | ProviderSetupError,
       Scope.Scope
     > {
@@ -791,22 +861,77 @@ export const AntigravityDriver: ProviderDriver<
         runtimePolicy,
         ...runtimeInput
       } = input;
+      const addDirs = [
+        ...new Set(
+          (runtimePolicy?.gitCommonDirs ?? []).filter(
+            (dir) => dir.trim().length > 0 && dir !== runtimeInput.cwd,
+          ),
+        ),
+      ];
+      const skipPermissions = antigravitySkipsPermissions(runtimePolicy);
       const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
         runtimeInput.cwd,
         threadEnvironment === undefined
           ? processEnvironment
           : { ...processEnvironment, ...threadEnvironment },
-        runtimePolicy?.gitCommonDirs,
+        addDirs,
         profileMcpLogFile,
-        antigravitySkipsPermissions(runtimePolicy),
+        skipPermissions,
       );
-      const { makeAntigravityAcpRuntime } = yield* loadAcpSupport;
+      const { makeAntigravityAcpRuntime, spawnAcpAgent } = yield* loadAcpSupport;
+      let sharedLogFile: string | undefined;
+      const mcpServers = (runtimeInput.httpMcpServers ?? []).filter(
+        (server) => !profileMcpNames.includes(String(server.name)),
+      );
+      const shared =
+        options?.shareProcess === true &&
+        antigravitySharesProcess({
+          platform: hostPlatform,
+          authMethod: auth.authMethod,
+          version: executable.version,
+          environment: processEnvironment,
+          mcpServers,
+        })
+          ? splitSessionEnvironment(spawn.env ?? {}, processEnvironment)
+          : undefined;
       const runtime = yield* makeAntigravityAcpRuntime({
         ...runtimeInput,
         authMethod: auth.authMethod,
         childProcessSpawner: spawner,
         spawn,
         profileMcpNames,
+        ...(shared === undefined
+          ? {}
+          : {
+              threadId: shared.session.T3CODE_THREAD_ID,
+              connect: sharedProcesses
+                .connect({
+                  key: sharedProcessKey(executable, shared, mcpServers, {
+                    skipPermissions,
+                    addDirs,
+                  }),
+                  start: startSharedProcess(
+                    spawnAcpAgent,
+                    // The process outlives this thread, so it must not hold on to its worktree.
+                    { ...spawn, cwd: profileDirectory, env: shared.process },
+                    profileMcpLogFile,
+                  ),
+                  onSession: ({ shell }, sessionId) =>
+                    shell.setSessionEnvironment(sessionId, shared.session).pipe(
+                      Effect.catch((cause) =>
+                        Effect.logWarning("Antigravity commands will lack their thread variables", {
+                          cause,
+                        }),
+                      ),
+                    ),
+                })
+                .pipe(
+                  Effect.map(({ launch, agent }) => {
+                    sharedLogFile = launch.logFile;
+                    return agent;
+                  }),
+                ),
+            }),
       });
       const startCompatible = Effect.fn("AntigravityDriver.startCompatible")(function* () {
         // A launcher can select a different runtime based on the thread's environment.
@@ -829,6 +954,7 @@ export const AntigravityDriver: ProviderDriver<
       });
       return {
         ...runtime,
+        profileMcpLogFile: sharedLogFile,
         setMode: (modeId: string) =>
           runtime.getModeState.pipe(
             Effect.flatMap((modeState) =>
@@ -1262,7 +1388,7 @@ export const AntigravityDriver: ProviderDriver<
           instanceId,
           selfInvocation,
           environment: processEnvironment,
-          makeRuntime,
+          makeRuntime: (input) => makeRuntime(input, { shareProcess: true }),
           withProcess: authFlow.withProcess,
           defaultModel,
           models,

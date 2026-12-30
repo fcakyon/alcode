@@ -352,19 +352,22 @@ export function beginNewChatInGroup(projectRef: ScopedProjectRef, group: ThreadG
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, pickedEnvironmentId, ...rest } = current;
   // A pull request belongs to the project it was opened on.
   const sameProject =
     (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
     (patch.projectId === undefined || patch.projectId === current.projectId);
+  const { pullRequestReference, pickedEnvironmentId, ...next } = {
+    ...current,
+    ...(sameProject ? {} : { pullRequestReference: undefined }),
+    ...patch,
+  };
+  // The saved draft's schema takes a missing key, not an undefined one.
   appAtomRegistry.set(newChatDraftAtom, {
-    ...rest,
-    ...(pickedEnvironmentId &&
-    (patch.environmentId ?? current.environmentId) === pickedEnvironmentId
+    ...next,
+    ...(pickedEnvironmentId && next.environmentId === pickedEnvironmentId
       ? { pickedEnvironmentId }
       : {}),
-    ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
-    ...patch,
+    ...(pullRequestReference !== undefined ? { pullRequestReference } : {}),
   });
 }
 

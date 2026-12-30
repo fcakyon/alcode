@@ -26,7 +26,9 @@ import {
   antigravityLoginResponse,
   parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
+  splitSessionEnvironment,
 } from "./antigravityAuthSupport.ts";
+import { sharedProcessKey } from "./Drivers/AntigravityDriver.ts";
 
 const authorizationUrl =
   "https://accounts.google.com/o/oauth2/v2/auth?response_type=code" +
@@ -184,6 +186,45 @@ describe("Antigravity process environment", () => {
     });
     expect(personal.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     expect(personal.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
+  });
+
+  it("keeps every T3 Code variable of a thread out of a process its siblings share", () => {
+    const instance = { PATH: "/bin", T3CODE_HOME: "/home/t3", T3CODE_THREAD_ID: "outer" };
+    const split = (thread: string) =>
+      splitSessionEnvironment(
+        {
+          ...instance,
+          PROJECT_VARIABLE: "same for the project",
+          T3CODE_THREAD_ID: thread,
+          T3CODE_ADDED_LATER: `owner ${thread}`,
+          T3_ACP_MCP_AUTHORIZATION: `Bearer ${thread}`,
+        },
+        instance,
+      );
+    expect(split("one").process).toEqual(split("two").process);
+    expect(split("one")).toEqual({
+      session: {
+        T3CODE_THREAD_ID: "one",
+        T3CODE_ADDED_LATER: "owner one",
+        T3_ACP_MCP_AUTHORIZATION: "Bearer one",
+      },
+      process: {
+        PATH: "/bin",
+        T3CODE_HOME: "/home/t3",
+        PROJECT_VARIABLE: "same for the project",
+      },
+    });
+  });
+
+  it("separates shared processes by skipPermissions and normalized addDirs", () => {
+    const executable = { executablePath: "/usr/bin/agy", version: "1.6.1" };
+    const env = { process: { PATH: "/bin" }, session: { T3_ACP_MCP_ENDPOINT: "http://127.0.0.1" } };
+    const key = (skipPermissions: boolean, addDirs: ReadonlyArray<string>) =>
+      sharedProcessKey(executable, env, [], { skipPermissions, addDirs });
+
+    expect(key(false, [])).not.toBe(key(true, []));
+    expect(key(false, ["/repo/.git"])).not.toBe(key(false, []));
+    expect(key(false, ["/a/.git", "/b/.git"])).toBe(key(false, ["/b/.git", "/a/.git", "/a/.git"]));
   });
 });
 
