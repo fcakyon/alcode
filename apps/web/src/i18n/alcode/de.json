@@ -6,6 +6,88 @@
   "641b013a698ebfe0": "Google Dev-Guthaben",
   "727b8d8e05c9038b": "API-Guthaben",
   "3f87caf2fe3d47b7": [["remaining"], " von ", ["granted"]],
+  "6351538593b051dd": "Agenten auf deinem Sperrbildschirm",
+  "e5b2ce68d0e03011": "Live-Aktivitäten auf dem iPhone starten auch bei geschlossener App. Android zeigt alle Threads in einer Live-Benachrichtigung.",
+  "2699c9a053c68bbb": "Nutzungstempo auf dem Startbildschirm",
+  "312dd70c878946f3": "Gleiche Widgets auf iPhone und Android zeigen, wie weit jedes Konto vor oder hinter seinen Limits liegt.",
+  "de51f282f24aa2ba": "Alle Threads in der Mac-Menüleiste",
+  "b6024d4d7e2b8f1b": "Sieh, was dich braucht, was läuft und was fertig ist, ohne die App zu öffnen.",
+  "d6ef938dc919827b": "Freigaben, die du lesen kannst",
+  "295f39a3ad79cf57": "Vor der Freigabe siehst du den ganzen Befehl und bei Dateiänderungen den Diff.",
+  "c57347eccfd39b43": "Guthaben neben deinen Limits",
+  "bda54da6b06c710a": "API-Guthaben und Google Dev-Guthaben stehen unter deinen Sitzungs- und Wochenlimits.",
+  "9990515f13a53fa8": "Antigravity-Plugins im $-Menü",
+  "5083a4293ac12c6e": "Einmal aktivierte Plugins funktionieren in jedem Antigravity-Profil.",
+  "f027f518cc7f0d8a": "Demos pausieren",
+  "e68a8d011d808678": "Vorherige Demo",
+  "95f3fce66c69f2d1": "Nächste Demo",
+  "6bd040b061666eb0": "Was AlCode ergänzt",
+  "222dccb78bddfc02": "AlCode herunterladen",
+  "3b5027192f9a223a": "Desktop",
+  "3b3b4b83b7d357b3": "iPhone und iPad",
+  "e8fc117dbcd5bf5e": "Bei TestFlight mitmachen",
+  "59f398f7206c4efb": "APK herunterladen",
+  "00f5cdd28a7ce4af": "Nutze deinen Computer in diesem Browser",
+  "de2cae90f769b546": [
+    "Installiere AlCode auf dem Computer mit deinem Code. Unter Linux nimmst du die ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Befehlszeilenversion"
+    },
+    "."
+  ],
+  "72f28416435bc4d4": [
+    "Öffne dort ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Einstellungen → Freigabe & Zugriff"
+    },
+    ", melde dich an und aktiviere ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "AlCode Connect"
+    },
+    ". In der Befehlszeile führst du ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "t3 connect"
+    },
+    " aus."
+  ],
+  "eaa90e67896fa121": "Melde dich hier mit demselben Konto an.",
+  "b8bb807c7aa39c08": [
+    "Kein Konto? ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Füge stattdessen einen Kopplungslink hinzu"
+    },
+    "."
+  ],
+  "2b0383ff765b97dd": "Für macOS herunterladen",
+  "c0fdfc11dcb8f157": "Für Windows herunterladen",
+  "139cc62a331672e6": "Alle Downloads ansehen",
+  "8a135e63b19b5636": "Einstellungen",
+  "8551cc3644b8c2aa": "Am Schreibtisch starten. Am Handy freigeben.",
+  "40a4d472a2c171fe": "AlCode führt Coding-Agenten auf deinem Computer aus, mit den Abos, die du schon hast.",
+  "d5fe19402f2e3068": "Computer verbinden",
+  "b2f46513c23b7689": [
+    "AlCode ist ein Fork von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Es ist unabhängig von ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "1e38c29b9949110c": "Versionshinweise",
   "29c6a4518620a3f6": "Hintergrundaufgaben",
   "70b968ba3ec22127": "Berechtigungen konnten nicht aktualisiert werden",
   "d4ff1d2c93dc9fc0": ["Berechtigungen wurden nicht gespeichert. ", ["detail"]],

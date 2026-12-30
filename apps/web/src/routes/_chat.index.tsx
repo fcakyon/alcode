@@ -5,9 +5,10 @@ import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
+import { useShowsHostedLanding } from "../components/alcode/useShowsHostedLanding";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
@@ -30,12 +31,22 @@ import {
 } from "../state/environments";
 import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../state/shell";
 
+const HostedLanding = lazy(() => import("../components/alcode/HostedLanding"));
+
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
   const { environments, isReady } = useEnvironments();
+  const showsHostedLanding = useShowsHostedLanding(authGateState.status === "hosted-static");
 
+  if (showsHostedLanding) {
+    return (
+      <Suspense fallback={null}>
+        <HostedLanding />
+      </Suspense>
+    );
+  }
   if (authGateState.status === "hosted-static") {
     if (!isReady) return null;
     if (environments.length === 0) return <HostedEmptyState />;

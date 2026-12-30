@@ -6,6 +6,93 @@
   "641b013a698ebfe0": "Google Dev credits",
   "727b8d8e05c9038b": "API credits",
   "3f87caf2fe3d47b7": [["remaining"], " of ", ["granted"]],
+  "6351538593b051dd": "Agents on your lock screen",
+  "e5b2ce68d0e03011": "Live Activities on iPhone start while the app is closed. Android lists each thread in one live notification.",
+  "2699c9a053c68bbb": "Usage pace on your home screen",
+  "312dd70c878946f3": "Matching widgets on iPhone and Android show how far each account is ahead of or behind its limits.",
+  "de51f282f24aa2ba": "Every thread in the Mac menu bar",
+  "b6024d4d7e2b8f1b": "See what needs you, what is running and what finished without opening the app.",
+  "d6ef938dc919827b": "Approvals you can read",
+  "295f39a3ad79cf57": "Commands show in full and file edits show as a diff before you allow them.",
+  "c57347eccfd39b43": "Credits beside your limits",
+  "bda54da6b06c710a": "API balances and Google Dev credits sit under your session and weekly limits.",
+  "9990515f13a53fa8": "Antigravity plugins in the $ menu",
+  "5083a4293ac12c6e": "Plugins you turn on once work in every Antigravity profile.",
+  "f027f518cc7f0d8a": "Pause demos",
+  "e68a8d011d808678": "Previous demo",
+  "95f3fce66c69f2d1": "Next demo",
+  "6bd040b061666eb0": "What AlCode adds",
+  "222dccb78bddfc02": "Get AlCode",
+  "3b5027192f9a223a": "Desktop",
+  "3b3b4b83b7d357b3": "iPhone and iPad",
+  "e8fc117dbcd5bf5e": "Join on TestFlight",
+  "59f398f7206c4efb": "Download APK",
+  "00f5cdd28a7ce4af": "Use your computer from this browser",
+  "de2cae90f769b546": [
+    "Install AlCode on the computer with your code. On Linux, use the",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "command line version"
+    },
+    "."
+  ],
+  "72f28416435bc4d4": [
+    "There, open ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Settings → Sharing & access"
+    },
+    ", sign in and turn on",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "AlCode Connect"
+    },
+    ". From the command line, run ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "t3 connect"
+    },
+    "."
+  ],
+  "eaa90e67896fa121": "Sign in here with the same account.",
+  "b8bb807c7aa39c08": [
+    "No account?",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Add a pairing link"
+    },
+    " ",
+    "instead."
+  ],
+  "2b0383ff765b97dd": "Download for macOS",
+  "c0fdfc11dcb8f157": "Download for Windows",
+  "139cc62a331672e6": "See all downloads",
+  "8a135e63b19b5636": "Settings",
+  "8551cc3644b8c2aa": "Start at your desk. Approve from your phone.",
+  "40a4d472a2c171fe": "AlCode runs coding agents on your computer with the subscriptions you already have.",
+  "d5fe19402f2e3068": "Connect a computer",
+  "b2f46513c23b7689": [
+    "AlCode is a fork of",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". It is independent of ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "1e38c29b9949110c": "Release notes",
   "29c6a4518620a3f6": "Background tasks",
   "70b968ba3ec22127": "Could not update permissions",
   "d4ff1d2c93dc9fc0": ["Permissions were not saved. ", ["detail"]],

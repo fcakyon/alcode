@@ -6,6 +6,88 @@
   "641b013a698ebfe0": "Google Dev-krediter",
   "727b8d8e05c9038b": "API-krediter",
   "3f87caf2fe3d47b7": [["remaining"], " av ", ["granted"]],
+  "6351538593b051dd": "Agenter på låsskärmen",
+  "e5b2ce68d0e03011": "Liveaktiviteter på iPhone startar även när appen är stängd. Android visar alla trådar i en enda liveavisering.",
+  "2699c9a053c68bbb": "Användningstakt på hemskärmen",
+  "312dd70c878946f3": "Samma widgetar på iPhone och Android visar hur långt före eller efter sina gränser varje konto ligger.",
+  "de51f282f24aa2ba": "Alla trådar i Macens menyrad",
+  "b6024d4d7e2b8f1b": "Se vad som behöver dig, vad som körs och vad som är klart utan att öppna appen.",
+  "d6ef938dc919827b": "Godkännanden du kan läsa",
+  "295f39a3ad79cf57": "Innan du tillåter ser du hela kommandot och en diff för filändringar.",
+  "c57347eccfd39b43": "Krediter bredvid dina gränser",
+  "bda54da6b06c710a": "API-saldon och Google Dev-krediter visas under dina sessions- och veckogränser.",
+  "9990515f13a53fa8": "Antigravity-plugin i $-menyn",
+  "5083a4293ac12c6e": "Plugin som du slår på en gång fungerar i alla Antigravity-profiler.",
+  "f027f518cc7f0d8a": "Pausa demor",
+  "e68a8d011d808678": "Föregående demo",
+  "95f3fce66c69f2d1": "Nästa demo",
+  "6bd040b061666eb0": "Det här lägger AlCode till",
+  "222dccb78bddfc02": "Hämta AlCode",
+  "3b5027192f9a223a": "Dator",
+  "3b3b4b83b7d357b3": "iPhone och iPad",
+  "e8fc117dbcd5bf5e": "Gå med via TestFlight",
+  "59f398f7206c4efb": "Ladda ner APK",
+  "00f5cdd28a7ce4af": "Använd din dator från den här webbläsaren",
+  "de2cae90f769b546": [
+    "Installera AlCode på datorn med din kod. På Linux använder du ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "kommandoradsversionen"
+    },
+    "."
+  ],
+  "72f28416435bc4d4": [
+    "Öppna ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Inställningar → Delning och åtkomst"
+    },
+    " där, logga in och aktivera ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "AlCode Connect"
+    },
+    ". På kommandoraden kör du ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "t3 connect"
+    },
+    "."
+  ],
+  "eaa90e67896fa121": "Logga in här med samma konto.",
+  "b8bb807c7aa39c08": [
+    "Inget konto? ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Lägg till en parkopplingslänk"
+    },
+    "."
+  ],
+  "2b0383ff765b97dd": "Ladda ner för macOS",
+  "c0fdfc11dcb8f157": "Ladda ner för Windows",
+  "139cc62a331672e6": "Se alla nedladdningar",
+  "8a135e63b19b5636": "Inställningar",
+  "8551cc3644b8c2aa": "Starta vid skrivbordet. Godkänn från mobilen.",
+  "40a4d472a2c171fe": "AlCode kör kodagenter på din dator med de abonnemang du redan har.",
+  "d5fe19402f2e3068": "Anslut en dator",
+  "b2f46513c23b7689": [
+    "AlCode är en fork av ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Den är fristående från ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "1e38c29b9949110c": "Versionsinformation",
   "29c6a4518620a3f6": "Bakgrundsuppgifter",
   "70b968ba3ec22127": "Det gick inte att uppdatera behörigheter",
   "d4ff1d2c93dc9fc0": ["Behörigheter sparades inte. ", ["detail"]],

@@ -6,6 +6,88 @@
   "641b013a698ebfe0": "Créditos do Google Dev",
   "727b8d8e05c9038b": "Créditos de API",
   "3f87caf2fe3d47b7": [["remaining"], " de ", ["granted"]],
+  "6351538593b051dd": "Agentes na tela de bloqueio",
+  "e5b2ce68d0e03011": "As Atividades ao Vivo no iPhone começam mesmo com o app fechado. O Android lista cada conversa em uma única notificação ao vivo.",
+  "2699c9a053c68bbb": "Ritmo de uso na tela inicial",
+  "312dd70c878946f3": "Os mesmos widgets no iPhone e no Android mostram quanto cada conta está à frente ou atrás dos limites.",
+  "de51f282f24aa2ba": "Todas as conversas na barra de menus do Mac",
+  "b6024d4d7e2b8f1b": "Veja o que precisa de você, o que está em execução e o que terminou sem abrir o app.",
+  "d6ef938dc919827b": "Aprovações que dá para ler",
+  "295f39a3ad79cf57": "Antes de permitir, você vê o comando completo e o diff das edições de arquivos.",
+  "c57347eccfd39b43": "Créditos ao lado dos limites",
+  "bda54da6b06c710a": "Os saldos de API e os créditos do Google Dev ficam abaixo dos limites de sessão e semanais.",
+  "9990515f13a53fa8": "Plugins do Antigravity no menu $",
+  "5083a4293ac12c6e": "Plugins ativados uma vez funcionam em todos os perfis do Antigravity.",
+  "f027f518cc7f0d8a": "Pausar demonstrações",
+  "e68a8d011d808678": "Demonstração anterior",
+  "95f3fce66c69f2d1": "Próxima demonstração",
+  "6bd040b061666eb0": "O que o AlCode acrescenta",
+  "222dccb78bddfc02": "Baixar o AlCode",
+  "3b5027192f9a223a": "Computador",
+  "3b3b4b83b7d357b3": "iPhone e iPad",
+  "e8fc117dbcd5bf5e": "Participar no TestFlight",
+  "59f398f7206c4efb": "Baixar APK",
+  "00f5cdd28a7ce4af": "Use seu computador neste navegador",
+  "de2cae90f769b546": [
+    "Instale o AlCode no computador com o seu código. No Linux, use a ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "versão de linha de comando"
+    },
+    "."
+  ],
+  "72f28416435bc4d4": [
+    "Nele, abra ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Configurações → Compartilhamento e acesso"
+    },
+    ", entre e ative o ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "AlCode Connect"
+    },
+    ". Na linha de comando, execute ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "t3 connect"
+    },
+    "."
+  ],
+  "eaa90e67896fa121": "Entre aqui com a mesma conta.",
+  "b8bb807c7aa39c08": [
+    "Sem conta? ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Adicione um link de pareamento"
+    },
+    "."
+  ],
+  "2b0383ff765b97dd": "Baixar para macOS",
+  "c0fdfc11dcb8f157": "Baixar para Windows",
+  "139cc62a331672e6": "Ver todos os downloads",
+  "8a135e63b19b5636": "Configurações",
+  "8551cc3644b8c2aa": "Comece na sua mesa. Aprove pelo celular.",
+  "40a4d472a2c171fe": "O AlCode executa agentes de programação no seu computador com as assinaturas que você já tem.",
+  "d5fe19402f2e3068": "Conectar um computador",
+  "b2f46513c23b7689": [
+    "O AlCode é um fork de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". É independente da ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "1e38c29b9949110c": "Notas da versão",
   "29c6a4518620a3f6": "Tarefas em segundo plano",
   "70b968ba3ec22127": "Não foi possível atualizar as permissões",
   "d4ff1d2c93dc9fc0": ["As permissões não foram salvas. ", ["detail"]],
