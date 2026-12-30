@@ -129,7 +129,6 @@ export interface DeviceRow {
   readonly device_id: string;
   readonly platform: "ios" | "android";
   readonly ios_major_version: number | null;
-  readonly app_version: string | null;
   readonly bundle_id: string | null;
   readonly aps_environment: "sandbox" | "production" | null;
   readonly push_token: string | null;
@@ -223,7 +222,6 @@ const targetColumns = {
   user_id: relayMobileDevices.userId,
   platform: relayMobileDevices.platform,
   ios_major_version: relayMobileDevices.iosMajorVersion,
-  app_version: relayMobileDevices.appVersion,
   bundle_id: relayMobileDevices.bundleId,
   aps_environment: relayMobileDevices.apsEnvironment,
   push_token: relayMobileDevices.pushToken,
