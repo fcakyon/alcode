@@ -3,7 +3,7 @@ import {
   parseMcpInstallLink,
 } from "@t3tools/client-runtime/mcp-server-form";
 import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
-import { ANDROID_APP_URL, CLI_RELEASES_PAGE_URL, IOS_APP_URL } from "@t3tools/shared/cliRelease";
+import { ANDROID_APP_URL, IOS_APP_URL, LATEST_RELEASE_PAGE_URL } from "@t3tools/shared/cliRelease";
 import {
   type LinkedPrompt,
   MCP_INSTALL_PATH,
@@ -273,7 +273,7 @@ function HostedPromptLinkLanding({
                   ? IOS_APP_URL
                   : os === "Android"
                     ? ANDROID_APP_URL
-                    : CLI_RELEASES_PAGE_URL
+                    : LATEST_RELEASE_PAGE_URL
               }
             />
           }

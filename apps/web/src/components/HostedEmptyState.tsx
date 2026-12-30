@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
+import { LATEST_RELEASE_PAGE_URL } from "@t3tools/shared/cliRelease";
 import { Link } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";
@@ -158,7 +158,7 @@ function RunOnComputer({ command }: { readonly command: string }) {
       <InstallT3Commands command={command} className="mt-2" />
       <a
         className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        href={CLI_RELEASES_PAGE_URL}
+        href={LATEST_RELEASE_PAGE_URL}
         target="_blank"
         rel="noreferrer noopener"
       >

@@ -104,7 +104,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" "AlCode-${TAG#v}-arm64.apk" --clobber
+          apk="AlCode-${TAG#v}-arm64.apk"
+          gh release upload "$TAG" "$apk" --clobber
           newest="$(gh release list --exclude-drafts --limit 30 --json tagName \
             --jq '[.[].tagName | select(contains("-nightly."))][0]')"
           if [[ "$TAG" != "$newest" ]]; then
@@ -115,3 +116,14 @@ jobs:
             gh release create android-nightly --prerelease --latest=false --title "AlCode for Android" \
               --notes "The newest nightly for Android phones and tablets. This page always holds the latest APK."
           gh release upload android-nightly AlCode-android.apk --clobber
+
+      # The release went public before this APK existed, so its download line gets the link now.
+      - name: Link the APK in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          link=" · [Android (arm64)](https://github.com/$GH_REPO/releases/download/$TAG/AlCode-${TAG#v}-arm64.apk)"
+          gh release view "$TAG" --json body --jq .body | sed "1{/\.apk)/!s|\$|$link|}" > notes.md
+          gh release edit "$TAG" --notes-file notes.md

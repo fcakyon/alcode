@@ -32,7 +32,7 @@ node apps/server/dist/bin.mjs
 
 ## Desktop app
 
-For macOS (Apple silicon) and Windows (x64), choose your installer in the first release on the [AlCode releases page](https://github.com/fcakyon/alcode/releases). AlCode has no Linux or Intel Mac desktop installer. For those, use upstream T3 Code from its [download page](https://t3.codes/download). The commands below also install upstream T3 Code:
+For macOS (Apple silicon) and Windows (x64), choose your installer at the top of the [latest AlCode release](https://github.com/fcakyon/alcode/releases/latest). AlCode has no Linux or Intel Mac desktop installer. For those, use upstream T3 Code from its [download page](https://t3.codes/download). The commands below also install upstream T3 Code:
 
 | Platform                | Command                                                          |
 | ----------------------- | ---------------------------------------------------------------- |
