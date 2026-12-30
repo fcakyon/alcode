@@ -106,7 +106,7 @@ private struct AgentActivityLiveModel {
     // are left out and the pace line names the time it was checked.
     self.usage = WidgetAppGroup.readJSON(SubscriptionUsagePayload.self, forKind: "SubscriptionUsage")
     let worst = context.isStale ? nil : usage?.freshPaces(at: Date()).first?.worstReading
-    self.worstPace = worst.flatMap { ($0.window.margin ?? 0) < -5 ? $0 : nil }
+    self.worstPace = worst.flatMap { $0.window.urgency < -5 ? $0 : nil }
 
     let rawActivities = decoded.activities ?? []
     let activities = context.isStale
@@ -341,7 +341,7 @@ private struct AgentActivityPaceLine: View {
   private func line(showsMeter: Bool) -> some View {
     HStack(spacing: 7) {
       ProviderLogo(driver: reading.pace.driver, size: 14, colors: colors)
-      Text(reading.pace.label)
+      Text(reading.pace.title)
         .foregroundStyle(.primary)
         .privacySensitive()
         .layoutPriority(1)

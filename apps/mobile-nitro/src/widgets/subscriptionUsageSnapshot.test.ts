@@ -105,12 +105,11 @@ describe("subscriptionUsageSnapshot", () => {
       ],
     ]) as never;
 
-    const [pace, ...others] = buildSubscriptionUsageSnapshot(presentations, "", true).paces;
+    const [pace, ...others] = buildSubscriptionUsageSnapshot(presentations, "").paces;
     expect(others).toEqual([]);
     expect(pace?.label).toBe("GitHub Copilot");
     expect(pace?.scope).toBe("chat");
     expect(pace?.monthly?.remaining).toBe(40);
-    expect(buildSubscriptionUsageSnapshot(presentations, "").paces).toEqual([]);
   });
 
   it("throttles refreshes per environment by WIDGET_REFRESH_INTERVAL", async () => {
