@@ -17,7 +17,7 @@
   <a href="https://testflight.apple.com/join/RPrt86Cp">iOS TestFlight</a> ·
   <a href="https://github.com/fcakyon/alcode/releases/download/android-nightly/AlCode-android.apk">Android APK</a> ·
   <a href="https://alcode.akyonlabs.com/">Web</a> ·
-  <a href="./docs/README.md">Docs</a>
+  <a href="./docs/user/README.md">Docs</a>
 </p>
 
 <p align="center">
@@ -29,6 +29,8 @@
 AlCode runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, AlCode can control it.
+
+Use your existing agent subscription or API key. AlCode is free and open source.
 
 ## What's extra in AlCode
 
@@ -45,16 +47,6 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 - **Antigravity background commands** surface directly inside Thread Details.
 - **Linked worktree and sandbox fixes** grant Antigravity access to verified linked Git worktrees and preserve Codex's workspace sandbox in Auto modes.
 - **Self-hosted AlCode Connect** replaces Clerk with PocketBase sign-in and a self-hosted relay while keeping Cloudflare Tunnel managed access.
-
-## What you get
-
-- **Your subscriptions.** AlCode does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. Join the iOS beta on TestFlight or install the Android APK.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [AlCode Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
 
 ## Install
 
@@ -84,25 +76,11 @@ For a standalone Linux or Windows install, open **Assets** in the [latest nightl
 
 ### Sign in to an agent
 
-AlCode needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
-
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent.
-
-## "Wait, what are you selling me?"
-
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
-
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+On the machine with your code, choose **Set up** on the Welcome page or open [Settings → Providers](./docs/user/install.md#providers). Sign in to one agent, open a folder and start a [new thread](./docs/user/thread-sidebar.md).
 
 ## Documentation
 
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
-
-[All docs](./docs/README.md) has the full list.
+[All user guides](./docs/user/README.md#documentation-index) · [Permissions](./docs/user/permission-modes.md) · [Source control](./docs/user/source-control.md) · [Outside agents](./docs/user/outside-agents.md) · [FAQ](./docs/user/faq.md) · [Contributor docs](./docs/README.md#working-on-t3-code)
 
 ## Contributing
 

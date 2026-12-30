@@ -1,3 +1,4 @@
+import { mayContainNativeAppLink } from "@t3tools/client-runtime/app-links";
 import { useAtomValue } from "@effect/atom-react";
 import type { AssetResource } from "@t3tools/contracts/assets";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -65,6 +66,7 @@ import {
 } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import {
+  assetEnvironment,
   refreshAssetUrl,
   useAssetUrlState,
   useImageAssetUrlState,
@@ -96,12 +98,13 @@ import { openImagePreview } from "../files/openImagePreview.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 import { forgeMediaUri } from "../forge/forgeMediaSource.ts";
 import { Markdown, type MarkdownImage, type MarkdownProps } from "../markdown/Markdown.tsx";
-import type { MarkdownStyleVariant } from "../markdown/markdownStyle.ts";
+import { fileLinkColor, type MarkdownStyleVariant } from "../markdown/markdownStyle.ts";
 import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import {
   extractInlineMarkdownImageUrls,
   inlineVideoLinks,
   joinLinksJson,
+  markdownAppLink,
   markdownLinkUrls,
   markdownParts,
   rewriteInlineMarkdownImageUrls,
@@ -1030,6 +1033,23 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   );
   const text = useMemo(() => renderCodexInlineDirectivesAsMarkdown(props.text), [props.text]);
 
+  const theme = useTheme();
+  const appIcons = useAtomValue(
+    assetEnvironment.appLinkIcons(
+      { environmentId: threadRef.environmentId, cwd: directory ?? workspaceRoot },
+      mayContainNativeAppLink(text) ? markdownLinkUrls(text) : [],
+    ),
+  );
+  const linksJson =
+    appIcons.size === 0
+      ? props.linksJson
+      : joinLinksJson(
+          props.linksJson ?? "",
+          JSON.stringify(
+            Array.from(appIcons, ([url, icon]) => markdownAppLink(url, fileLinkColor(theme), icon)),
+          ),
+        );
+
   const mediaContext = useMemo<MessageImageContext>(
     () => ({
       environmentId: threadRef.environmentId,
@@ -1232,7 +1252,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
         linkMenusJson={linkMenusJson}
         onCite={props.onCite}
         onLinkMenuAction={onLinkMenuAction}
-        linksJson={props.linksJson}
+        linksJson={linksJson}
         variant={props.variant}
         windowsDrivePaths={windowsDrivePaths}
         onImagePress={onImagePress}
@@ -1251,7 +1271,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
       linkMenusJson={linkMenusJson}
       onCite={props.onCite}
       onLinkMenuAction={onLinkMenuAction}
-      linksJson={props.linksJson}
+      linksJson={linksJson}
       variant={props.variant}
       windowsDrivePaths={windowsDrivePaths}
       onImagePress={onImagePress}
