@@ -1,5 +1,5 @@
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
-import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
+import { LATEST_RELEASE_PAGE_URL } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -213,7 +213,7 @@ export const listen: Effect.Effect<
         return;
       }
       case "releases":
-        yield* electronShell.openExternal(CLI_RELEASES_PAGE_URL);
+        yield* electronShell.openExternal(LATEST_RELEASE_PAGE_URL);
         return;
       case "copy": {
         const failure = yield* Ref.get(failureRef);

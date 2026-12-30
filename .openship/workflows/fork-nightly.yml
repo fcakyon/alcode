@@ -412,4 +412,5 @@ jobs:
             > release-cli/SHA256SUMS
           cat release-cli/SHA256SUMS
           gh release upload "$TAG" release-cli/SHA256SUMS --repo "$repo" --clobber
-          gh release edit "$TAG" --repo "$repo" --draft=false --prerelease
+          # GitHub never calls a prerelease "Latest" and would give that badge to AgentCore instead.
+          gh release edit "$TAG" --repo "$repo" --draft=false --prerelease=false --latest

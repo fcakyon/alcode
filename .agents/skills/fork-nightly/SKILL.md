@@ -53,6 +53,8 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
    - Dispatch only when `origin/nightly` also differs from that run's `revision`. Never re-dispatch a running or failed commit, and wait for the next commit after external failures.
    - If a dispatch is due and the last run failed, inspect its failing job via `get_actions_jobs_by_id_events` (`id: <JOB_ID>`) and check `gh run list --workflow fork-nightly.yml --repo fcakyon/alcode --limit 1`. Push a fix first if our code or workflow caused it.
    - Dispatch once via `post_actions_workflows_by_id_dispatch` (`id: <WORKFLOW_ID>`, `body: {ref: "nightly", idempotencyKey: "fork-nightly-<shortSha>-1"}`). Wait for `prepare` to succeed (creating the draft release), then check `gh run list --workflow fork-nightly.yml --repo fcakyon/alcode --limit 3`. If `prepare` did not trigger GitHub Actions automatically (e.g., `RELEASES_GITHUB_TOKEN` lacks `actions:write`), run `gh workflow run fork-nightly.yml --repo fcakyon/alcode --ref nightly -f sha="$(git rev-parse origin/nightly)"` (the workflow locates the draft release and derives `version` itself).
+   - Release notes list commit subjects, so write fork PR titles for users. To rewrite a published nightly's notes:
+     `GITHUB_REPOSITORY=fcakyon/alcode node .github/scripts/fork-release-notes.cjs "$TAG" > notes.md && gh release edit "$TAG" --repo fcakyon/alcode --notes-file notes.md`
 
 5. **Daily Nitro iOS TestFlight upload:**
    Upload at most once per 23 hours, only when `mobile-nitro-cd.yml`'s `paths` changed after the last `akyon-testflight` deployment:
