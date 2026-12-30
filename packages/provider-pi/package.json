@@ -7,6 +7,7 @@
     "./settings": "./src/settings.ts",
     "./server": "./src/server.ts",
     "./server/driver": "./src/server/driver.ts",
+    "./server/mcpExtensionSource": "./src/server/mcpExtensionSource.ts",
     "./server/usage": "./src/server/usage.ts"
   },
   "dependencies": {

@@ -43,6 +43,8 @@ const DEFAULT_EFFORT_OPTION_ID: Record<CoreProvider, string> = {
   claude: "effort",
   chatgpt: "reasoningEffort",
   antigravity: "thought_level",
+  pi: "thinking",
+  copilot: "reasoningEffort",
 };
 
 const KNOWN_EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(

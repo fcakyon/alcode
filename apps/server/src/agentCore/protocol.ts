@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import type { HostToolCall } from "./hostTools.ts";
 
-export const CoreProvider = Schema.Literals(["claude", "chatgpt", "antigravity"]);
+export const CoreProvider = Schema.Literals(["claude", "chatgpt", "antigravity", "pi", "copilot"]);
 export type CoreProvider = typeof CoreProvider.Type;
 
 export const ChatRuntimeMode = Schema.Literals([

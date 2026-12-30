@@ -42,6 +42,13 @@ export function hasBuiltInTools<T extends Pick<HostChat, "allowedTools">>(
   return chat !== undefined && chat.allowedTools !== undefined && chat.allowedTools.length > 0;
 }
 
+/** What Pi and Copilot chats refuse, because AgentCore cannot give it to them. */
+export const needsOwnToolsOrSchema = (chat: HostChat) =>
+  hasBuiltInTools(chat) || (chat.mcpServers?.length ?? 0) > 0 || chat.outputSchema !== undefined;
+
+/** What the adapters call the server of the host's tools. */
+export const HOST_MCP_SERVER_NAME = "t3-code";
+
 interface McpMessage {
   readonly id?: number | string;
   readonly method: string;

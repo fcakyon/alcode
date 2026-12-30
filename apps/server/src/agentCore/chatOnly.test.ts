@@ -2,8 +2,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  type CopilotClientHandle,
+  CopilotSdk,
+  type CopilotSessionOptions,
+} from "@t3tools/provider-copilot/server/sdk";
 import { AgentScopeThreadId } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { resolveSpawnCommand, SpawnExecutableResolution } from "@t3tools/shared/shell";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -21,11 +27,38 @@ import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterS
 import * as CodexFakeClient from "../orchestration-v2/Adapters/CodexFakeClient.ts";
 import { ANTIGRAVITY_AUTH_BROWSER_MARKER } from "../provider/antigravityAuthSupport.ts";
 import * as ChatOnly from "./chatOnly.ts";
+import { layerCopilot } from "./chatOnlyCopilot.ts";
+import { layerPi, PI_MARKER_ENV } from "./chatOnlyPi.ts";
 import * as HostTools from "./hostTools.ts";
 
 const threadId = ThreadId.make("chat");
 const tool = { name: "search", description: "Search", inputSchema: { type: "object" } };
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
+
+/** Records what a layer starts, and starts nothing. */
+const fakeSpawner = (onSpawn: (command: ChildProcess.StandardCommand) => void) =>
+  Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make((command) => {
+      if (command._tag === "StandardCommand") onSpawn(command);
+      return Effect.succeed(
+        ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(1),
+          exitCode: Effect.never,
+          exitStatus: Effect.never,
+          isRunning: Effect.succeed(true),
+          kill: () => Effect.void,
+          unref: Effect.succeed(Effect.void),
+          stdin: Sink.drain,
+          stdout: Stream.empty,
+          stderr: Stream.empty,
+          all: Stream.empty,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+        }),
+      );
+    }),
+  );
 
 it.effect("gives a ChatGPT chat the host's tools and no way back to the coding ones", () =>
   Effect.gen(function* () {
@@ -78,28 +111,7 @@ it.effect.each([
   Effect.gen(function* () {
     const windows = mode !== "symlink";
     const spawned: Array<ChildProcess.StandardCommand["args"]> = [];
-    const spawner = Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make((command) => {
-        if (command._tag === "StandardCommand") spawned.push(command.args);
-        return Effect.succeed(
-          ChildProcessSpawner.makeHandle({
-            pid: ChildProcessSpawner.ProcessId(1),
-            exitCode: Effect.never,
-            exitStatus: Effect.never,
-            isRunning: Effect.succeed(true),
-            kill: () => Effect.void,
-            unref: Effect.succeed(Effect.void),
-            stdin: Sink.drain,
-            stdout: Stream.empty,
-            stderr: Stream.empty,
-            all: Stream.empty,
-            getInputFd: () => Sink.drain,
-            getOutputFd: () => Stream.empty,
-          }),
-        );
-      }),
-    );
+    const spawner = fakeSpawner((command) => spawned.push(command.args));
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const profile = yield* fs.makeTempDirectoryScoped();
@@ -774,4 +786,142 @@ it.effect(
       assert.deepEqual(openHooks.workspace.PreToolUse, []);
       assert.isNull(ChatOnly.antigravityDenyOtherTools(["*"]));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("starts Pi with the host's prompt and tools, and without the user's additions", () =>
+  Effect.gen(function* () {
+    const spawned: Array<ChildProcess.StandardCommand> = [];
+    const host = yield* Effect.promise(() => HostTools.listen(() => {}));
+    const { endpoint } = host.open("chat", { system: "You are the host.", tools: [tool] });
+    const coding = host.open("coding", { system: "", tools: [], allowedTools: ["*"] });
+    const fs = yield* FileSystem.FileSystem;
+    const bare = [
+      "--no-extensions",
+      "--no-mcp",
+      "--no-skills",
+      "--no-context-files",
+      "--no-builtin-tools",
+    ];
+    const launch = (env: Record<string, string>) =>
+      Effect.gen(function* () {
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const args = [
+          "--mode",
+          "rpc",
+          "--session",
+          "/user/session.jsonl",
+          "--extension",
+          "/user.ts",
+        ];
+        yield* spawner.spawn(ChildProcess.make("pi", args, { env }));
+        return spawned.at(-1)!.args.map(String);
+      }).pipe(
+        Effect.provide(layerPi(host).pipe(Layer.provide(fakeSpawner((c) => spawned.push(c))))),
+      );
+
+    const probe = yield* launch({});
+    assert.includeMembers(probe, bare);
+
+    const env = { T3_MCP_URL: endpoint, T3_PI_MCP_EXTENSION_PATH: "/bridge.ts" };
+    const session = yield* Effect.gen(function* () {
+      const args = yield* launch(env);
+      assert.includeMembers(args, bare);
+      assert.notInclude(args, "/user.ts");
+      assert.notInclude(args, "/user/session.jsonl");
+      const extensions = args.filter((_arg, index) => args[index - 1] === "--extension");
+      assert.strictEqual(extensions[0], "/bridge.ts");
+      assert.isTrue(yield* fs.exists(extensions[1]!));
+      return args[args.indexOf("--session-dir") + 1]!;
+    }).pipe(Effect.scoped);
+    // The session file holds the host's private text.
+    assert.isFalse(yield* fs.exists(session));
+
+    const refused = yield* Effect.exit(launch({ ...env, T3_MCP_URL: coding.endpoint }));
+    assert.isTrue(Exit.isFailure(refused));
+
+    // A Windows shim is one shell string, so no argument can be found or added.
+    const count = spawned.length;
+    const shim = Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const { command, args, shell } = yield* resolveSpawnCommand("pi", ["--mode", "rpc"], {
+        env: { PATH: "C:\\npm", PATHEXT: ".CMD" },
+      });
+      yield* spawner.spawn(
+        ChildProcess.make(command, args, { shell, env: { ...env, [PI_MARKER_ENV]: "1" } }),
+      );
+    }).pipe(
+      Effect.provide(layerPi(host).pipe(Layer.provide(fakeSpawner((c) => spawned.push(c))))),
+      Effect.provideService(SpawnExecutableResolution, () => "C:\\npm\\pi.cmd"),
+      Effect.provideService(HostProcess.Platform, "win32"),
+    );
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(shim)));
+    assert.lengthOf(spawned, count);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("opens GitHub Copilot with the host's prompt and tools alone", () =>
+  Effect.gen(function* () {
+    const opened: Array<CopilotSessionOptions> = [];
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const saved = `${home}/session-state/s/events.jsonl`;
+    yield* fs.makeDirectory(`${home}/session-state/s`, { recursive: true });
+    yield* fs.writeFileString(saved, "private");
+    const sdk = Layer.succeed(CopilotSdk, {
+      open: () =>
+        Effect.succeed({
+          createSession: async (options: CopilotSessionOptions) => {
+            opened.push(options);
+            return { commandNames: async () => ["review"] };
+          },
+          resumeSession: async (_id: string, options: CopilotSessionOptions) =>
+            void opened.push(options),
+        } as Partial<Record<keyof CopilotClientHandle, unknown>> as CopilotClientHandle),
+    });
+    const host = yield* Effect.promise(() => HostTools.listen(() => {}));
+    host.open(threadId, { system: "You are the host.", tools: [tool] });
+    host.open("coding", { system: "", tools: [], allowedTools: ["*"] });
+    const server = { type: "http" as const, url: "http://127.0.0.1", tools: ["*"] };
+    const options: CopilotSessionOptions = {
+      enableConfigDiscovery: true,
+      extensions: { requireRepositoryTrust: true },
+      systemMessage: { mode: "append", content: "coding" },
+      mcp: { servers: { "t3-code": server, user: server } },
+      skills: { enabled: true },
+    };
+    const open = Effect.fnUntraced(function* (id: string) {
+      const { open } = yield* CopilotSdk;
+      return yield* open({
+        binaryPath: "copilot",
+        environment: { COPILOT_HOME: home },
+        cwd: "/",
+        threadId: ThreadId.make(id),
+      });
+    });
+    yield* Effect.gen(function* () {
+      const client = yield* open(threadId);
+      const session = yield* Effect.promise(() =>
+        client.createSession({ ...options, sessionId: "s" }),
+      );
+      assert.deepEqual(yield* Effect.promise(session.commandNames), []);
+      yield* Effect.promise(() => client.resumeSession("s", options));
+      assert.lengthOf(opened, 2);
+      for (const session of opened) {
+        assert.deepInclude(session, {
+          enableConfigDiscovery: false,
+          systemMessage: { mode: "replace", content: "You are the host." },
+          tools: { availableTools: ["mcp:*"] },
+        });
+        assert.deepEqual(Object.keys(session.mcp?.servers ?? {}), ["t3-code"]);
+        assert.isFalse(session.skills?.enabled);
+        assert.notProperty(session, "extensions");
+      }
+      const coding = yield* open("coding");
+      const refused = Effect.promise(() => coding.createSession({ ...options, sessionId: "c" }));
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(refused)));
+      assert.lengthOf(opened, 2);
+      assert.isTrue(yield* fs.exists(saved));
+    }).pipe(Effect.scoped, Effect.provide(layerCopilot(host).pipe(Layer.provide(sdk))));
+    assert.isFalse(yield* fs.exists(saved));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
