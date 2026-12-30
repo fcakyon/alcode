@@ -13,7 +13,7 @@ import { HOST_MCP_SERVER_NAME, type HostTools, needsOwnToolsOrSchema } from "./h
 
 /**
  * Copilot loads the user's own servers, hooks and skills from its home folder, so AgentCore gives it another
- * (`COPILOT_HOME` in main.ts) with a sign-in of its own. A chat then gets the host's prompt and tools alone.
+ * (`COPILOT_HOME` in main.ts). The sign-in is still the user's, because Copilot keeps it in the keychain. A chat then gets the host's prompt and tools alone.
  */
 const chatSession = (
   system: string,

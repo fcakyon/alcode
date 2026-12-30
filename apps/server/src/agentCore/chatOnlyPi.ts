@@ -41,7 +41,7 @@ const promptExtension = (systemPrompt: string) =>
  * Pi reads its launch arguments last to first in importance, so these replace the adapter's own. A chat keeps its
  * session file only while it is open, because it holds the host's private text.
  */
-export const layerPi = (host: Pick<HostTools, "chatOf" | "get">) =>
+export const layerPi = (host: Pick<HostTools, "chatOf" | "get">, baseDir: string) =>
   Layer.effect(
     ChildProcessSpawner.ChildProcessSpawner,
     Effect.gen(function* () {
@@ -79,7 +79,10 @@ export const layerPi = (host: Pick<HostTools, "chatOf" | "get">) =>
                 "AgentCore runs Pi with the host's tools only, and without an output schema.",
             });
           }
-          const session = yield* fs.makeTempDirectoryScoped({ prefix: "agent-core-pi-" });
+          // In the host's own folder, so it can clear what a crash leaves behind.
+          const directory = path.join(baseDir, "pi");
+          yield* fs.makeDirectory(directory, { recursive: true });
+          const session = yield* fs.makeTempDirectoryScoped({ directory, prefix: "chat-" });
           const prompt = path.join(session, PI_PROMPT_FILE);
           yield* fs.writeFileString(prompt, promptExtension(chat.system));
           return yield* spawner.spawn(

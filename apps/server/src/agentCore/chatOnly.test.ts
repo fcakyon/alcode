@@ -795,6 +795,7 @@ it.effect("starts Pi with the host's prompt and tools, and without the user's ad
     const { endpoint } = host.open("chat", { system: "You are the host.", tools: [tool] });
     const coding = host.open("coding", { system: "", tools: [], allowedTools: ["*"] });
     const fs = yield* FileSystem.FileSystem;
+    const baseDir = yield* fs.makeTempDirectoryScoped();
     const bare = [
       "--no-extensions",
       "--no-mcp",
@@ -816,7 +817,9 @@ it.effect("starts Pi with the host's prompt and tools, and without the user's ad
         yield* spawner.spawn(ChildProcess.make("pi", args, { env }));
         return spawned.at(-1)!.args.map(String);
       }).pipe(
-        Effect.provide(layerPi(host).pipe(Layer.provide(fakeSpawner((c) => spawned.push(c))))),
+        Effect.provide(
+          layerPi(host, baseDir).pipe(Layer.provide(fakeSpawner((c) => spawned.push(c)))),
+        ),
       );
 
     const probe = yield* launch({});
@@ -831,7 +834,9 @@ it.effect("starts Pi with the host's prompt and tools, and without the user's ad
       const extensions = args.filter((_arg, index) => args[index - 1] === "--extension");
       assert.strictEqual(extensions[0], "/bridge.ts");
       assert.isTrue(yield* fs.exists(extensions[1]!));
-      return args[args.indexOf("--session-dir") + 1]!;
+      const session = args[args.indexOf("--session-dir") + 1]!;
+      assert.isTrue(session.startsWith(baseDir));
+      return session;
     }).pipe(Effect.scoped);
     // The session file holds the host's private text.
     assert.isFalse(yield* fs.exists(session));
@@ -850,7 +855,9 @@ it.effect("starts Pi with the host's prompt and tools, and without the user's ad
         ChildProcess.make(command, args, { shell, env: { ...env, [PI_MARKER_ENV]: "1" } }),
       );
     }).pipe(
-      Effect.provide(layerPi(host).pipe(Layer.provide(fakeSpawner((c) => spawned.push(c))))),
+      Effect.provide(
+        layerPi(host, baseDir).pipe(Layer.provide(fakeSpawner((c) => spawned.push(c)))),
+      ),
       Effect.provideService(SpawnExecutableResolution, () => "C:\\npm\\pi.cmd"),
       Effect.provideService(HostProcess.Platform, "win32"),
     );

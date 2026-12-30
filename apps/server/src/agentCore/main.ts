@@ -91,6 +91,7 @@ import {
   cleanupAttachmentPaths,
   type DoneResult,
   handleProviderAdapterEvent,
+  isConnected,
   makeActiveTurnState,
   materializeChatImages,
   resolveChatRuntimePolicy,
@@ -214,7 +215,8 @@ const program = Effect.fn("AgentCore.program")(function* (
     }
     if (current.auth.status !== "authenticated") {
       if (provider === "pi") {
-        return yield* Effect.die(new Error(current.message));
+        // The adapter names its own app, and the user knows only the host.
+        return yield* Effect.die(new Error(current.message?.replaceAll("T3 Code", "this app")));
       }
       const auth = yield* Effect.fromNullishOr(instance.auth);
       // The browser is on this machine, so the page can answer the CLI. Antigravity's still shows a code.
@@ -258,6 +260,7 @@ const program = Effect.fn("AgentCore.program")(function* (
         );
       }
     }
+    if (!isConnected(provider, current)) return yield* Effect.die(new Error(current.message));
     emit({ event: "connection", provider, phase: "connected" });
   });
 
@@ -683,7 +686,7 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
         ChatOnly.layerCodex(tools).pipe(
           Layer.provide(CodexAdapterSupport.layerAppServerClientFactory),
         ),
-        ChatOnly.layerAntigravity(tools).pipe(Layer.provide(layerPi(tools))),
+        ChatOnly.layerAntigravity(tools).pipe(Layer.provide(layerPi(tools, baseDir))),
         layerCopilot(tools),
       ),
     ),

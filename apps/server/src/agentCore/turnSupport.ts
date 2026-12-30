@@ -75,15 +75,24 @@ function extractModelEfforts(model: ServerProviderModel): {
   return { efforts, defaultEffort };
 }
 
+/** Copilot also names an account that may not use it, and reports that as an error. */
+export const isConnected = (
+  provider: CoreProvider,
+  { auth, status }: Pick<ServerProvider, "auth" | "status">,
+) => auth.status === "authenticated" && !(provider === "copilot" && status === "error");
+
 export function buildStatusEvent(
   provider: CoreProvider,
-  snapshot: Pick<ServerProvider, "installed" | "version" | "auth" | "usageLimits" | "models">,
+  snapshot: Pick<
+    ServerProvider,
+    "installed" | "version" | "auth" | "status" | "usageLimits" | "models"
+  >,
 ): Extract<AgentCoreEvent, { readonly event: "status" }> {
   return {
     event: "status",
     provider,
     installed: snapshot.installed,
-    connected: snapshot.auth.status === "authenticated",
+    connected: isConnected(provider, snapshot),
     version: snapshot.version ?? null,
     plan: snapshot.auth.label ?? null,
     email: snapshot.auth.email ?? null,
@@ -94,7 +103,8 @@ export function buildStatusEvent(
     })),
     models: newestModels(snapshot.models).map((model) => ({
       id: model.slug,
-      name: model.name,
+      // Pi lists one model under every provider that has it.
+      name: model.subProvider ? `${model.name} (${model.subProvider})` : model.name,
       isDefault: model.isDefault === true,
       ...extractModelEfforts(model),
     })),
