@@ -458,7 +458,7 @@ function Downloads({
 
 function SignInButton({
   size,
-  children = <T>Sign in</T>,
+  children,
 }: {
   readonly size: "default" | "touch";
   readonly children?: ReactNode;
@@ -471,7 +471,7 @@ function SignInButton({
       disabled={!isLoaded && !loadFailed}
       onClick={openSignIn}
     >
-      {loadFailed ? <T>Retry sign-in</T> : children}
+      {loadFailed ? <T>Retry sign-in</T> : (children ?? <T>Sign in</T>)}
     </Button>
   );
 }

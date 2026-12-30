@@ -305,7 +305,24 @@ jobs:
             fi
           fi
 
+          previous=$({
+            gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/agent-core-v" --jq '.[].ref | ltrimstr("refs/tags/")'
+            echo "$RELEASE_TAG"
+          } | sort -uV | awk -v tag="$RELEASE_TAG" '$0 == tag { print last } { last = $0 }')
+          changes=
+          if [[ -n "$previous" ]]; then
+            read -r previous_sha since < <(gh api "repos/$GITHUB_REPOSITORY/commits/$previous" \
+              --jq '"\(.sha) \(.commit.committer.date)"')
+            changes=$(PREVIOUS_SHA=$previous_sha gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/commits" \
+              -f sha="$GITHUB_SHA" -f path=apps/server/src/agentCore -f since="$since" -F per_page=100 \
+              --jq '.[] | select((.parents | length) == 1 and .sha != env.PREVIOUS_SHA) | "- " + (.commit.message | split("\n")[0])')
+          fi
+
           {
+            printf 'AgentCore is the standalone agent runtime. Looking for the AlCode app? [Download AlCode](%s/releases/latest).\n\n' "$repository"
+            if [[ -n "$changes" ]]; then
+              printf '### Changes since %s\n\n%s\n\n### Downloads\n\n' "$previous" "$changes"
+            fi
             printf 'Built from commit [%s](%s/commit/%s).\n\n' "$GITHUB_SHA" "$repository" "$GITHUB_SHA"
             for archive in "${archives[@]}"; do
               printf -- '- [%s](%s/%s)\n' "$archive" "$download" "$archive"

@@ -13,7 +13,7 @@
 <p align="center">The open-source control plane for coding agents.</p>
 
 <p align="center">
-  <a href="https://github.com/fcakyon/alcode/releases"><strong>Download for macOS and Windows</strong></a> ·
+  <a href="https://github.com/fcakyon/alcode/releases/latest"><strong>Download for macOS and Windows</strong></a> ·
   <a href="https://testflight.apple.com/join/RPrt86Cp">iOS TestFlight</a> ·
   <a href="https://github.com/fcakyon/alcode/releases/download/android-nightly/AlCode-android.apk">Android APK</a> ·
   <a href="https://alcode.akyonlabs.com/">Web</a> ·
@@ -52,7 +52,7 @@ Use your existing agent subscription or API key. AlCode is free and open source.
 
 ### Desktop
 
-Open the [latest AlCode nightly](https://github.com/fcakyon/alcode/releases) and choose the installer in the first release.
+Open the [latest AlCode nightly](https://github.com/fcakyon/alcode/releases/latest) and choose your installer at the top.
 
 - **macOS (Apple silicon)** · Open the `.dmg` and drag AlCode to Applications.
 - **Windows (x64)** · Run the `.exe` installer.
@@ -69,7 +69,7 @@ Open the [latest AlCode nightly](https://github.com/fcakyon/alcode/releases) and
 
 On macOS, use the signed desktop app to install the `t3` command from Settings.
 
-For a standalone Linux or Windows install, open **Assets** in the [latest nightly](https://github.com/fcakyon/alcode/releases). Extract the archive and open a terminal in the extracted folder.
+For a standalone Linux or Windows install, open **Assets** in the [latest nightly](https://github.com/fcakyon/alcode/releases/latest). Extract the archive and open a terminal in the extracted folder.
 
 - **Linux (x64)** · Download `t3-…-linux-x64.tar.gz` and run `./t3`.
 - **Windows (x64)** · Download `t3-…-win32-x64.zip` and run `.\t3.exe` in PowerShell.
