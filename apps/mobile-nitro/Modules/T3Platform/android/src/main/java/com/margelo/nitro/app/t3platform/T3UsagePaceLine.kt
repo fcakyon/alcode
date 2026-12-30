@@ -17,7 +17,7 @@ internal fun usagePaceLine(context: Context): String? {
   // The app sorts the accounts worst first.
   val pace = (0 until paces.length()).mapNotNull { paces.optJSONObject(it) }
     .firstOrNull { it.optLong("expiresAt") > now } ?: return null
-  val (period, margin) = listOf("session", "weekly")
+  val (period, margin) = listOf("session", "weekly", "monthly")
     .mapNotNull { key -> pace.optJSONObject(key)?.optDouble("margin")?.let { key to it } }
     .filterNot { it.second.isNaN() }
     .minByOrNull { it.second } ?: return null
@@ -29,5 +29,6 @@ internal fun usagePaceLine(context: Context): String? {
   // The widgets show the margin beside a meter. Alone it would read as a mystery number.
   val left = (widgetText(snapshot, "windowPercentLeft") ?: "{window} · {remaining}% left")
     .replace("{window}", label).replace("{remaining}", "$remaining")
-  return "${pace.optString("label")} · $left · $asOf"
+  return listOf(pace.optString("label"), pace.optString("scope"), left, asOf)
+    .filter { it.isNotBlank() }.joinToString(" · ")
 }

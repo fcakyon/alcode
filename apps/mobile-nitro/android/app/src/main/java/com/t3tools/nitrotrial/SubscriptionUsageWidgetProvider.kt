@@ -51,17 +51,25 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
     val over: Boolean,
     val reset: String,
     val resetSpoken: String,
-  )
+    /** A monthly limit often has no reset time, and so no pace. It shows what is left instead. */
+    val monthly: Boolean,
+  ) {
+    /** Lower comes first, as `urgency` in packages/client-runtime/src/usagePaces.ts. */
+    val urgency get() = margin ?: if (remaining <= 0) -100.0 else 101.0
+  }
 
   private data class Pace(
     val driver: String,
     val label: String,
     val session: Window?,
     val weekly: Window?,
+    /** Set only for an account that reports no session or weekly limit. */
+    val monthly: Window?,
+    val scope: String?,
     val checkedAt: Long,
     val expiresAt: Long,
   ) {
-    val worstMargin get() = listOfNotNull(session?.margin, weekly?.margin).minOrNull() ?: Double.MAX_VALUE
+    val urgency get() = listOfNotNull(session, weekly, monthly).minOfOrNull { it.urgency } ?: 101.0
   }
 
   /** One drawing of the widget at one size. */
@@ -78,6 +86,7 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
 
     private val session = text("session", "Session")
     private val weekly = text("weekly", "Weekly")
+    private val monthly = text("monthly", "Monthly")
 
     fun draw(): RemoteViews {
       views.tint(context, R.id.widget_background, palette.background)
@@ -99,8 +108,8 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
       val all = paces(snapshot)
       val fresh = all?.filter { it.expiresAt > System.currentTimeMillis() }.orEmpty()
       val shown = fresh.map(::chosenPeriods)
-        .filter { it.session != null || it.weekly != null }
-        .sortedBy { it.worstMargin }
+        .filter { it.session != null || it.weekly != null || it.monthly != null }
+        .sortedBy { it.urgency }
       when {
         shown.isEmpty() -> message(
           when {
@@ -143,19 +152,19 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
       var room = contentSize(size).height
       val shown = ArrayList<Pace>()
       for (pace in paces) {
-        val windows = listOf(session to pace.session, weekly to pace.weekly).filter { it.second != null }
+        val windows = listOf(session to pace.session, weekly to pace.weekly, monthly to pace.monthly)
+          .filter { it.second != null }
         val height =
           lineHeight(context, 13f) + 6 + windows.size * (lineHeight(context, 14f) + METER_DP + 4)
         if (shown.isNotEmpty() && room - height < footerHeight) break
         room -= height
         shown.add(pace)
-        views.addView(R.id.widget_rows, label(pace))
+        views.addView(R.id.widget_rows, label(pace, listOfNotNull(pace.label, pace.scope).joinToString(" · ")))
         for ((name, window) in windows) {
-          val view = RemoteViews(context.packageName, R.layout.widget_subscription_usage_period)
-          view.text(context, R.id.usage_period, name, palette.secondary)
-          reading(view, window)
-          view.setContentDescription(R.id.usage_cell, spoken(name, window))
-          views.addView(R.id.widget_rows, view)
+          views.addView(
+            R.id.widget_rows,
+            namedPeriod(R.layout.widget_subscription_usage_period, name, window),
+          )
         }
       }
       if (room >= footerHeight) footer(asOf(shown))
@@ -164,16 +173,29 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
     /** Wide: a row per account, worst first, as many as fit whole. */
     private fun table(paces: List<Pace>) {
       views.text(context, R.id.widget_as_of, asOf(paces), palette.secondary)
-      views.text(context, R.id.widget_heading_session, session, palette.secondary)
-      views.text(context, R.id.widget_heading_weekly, weekly, palette.secondary)
 
       val line = lineHeight(context, 11f)
       val room = contentSize(size).height - maxOf(MARK_DP, line) - 4
       val row = lineHeight(context, 13f) + METER_DP + 6
       val fitting = (room / row).toInt()
       val count = if (paces.size <= fitting) paces.size else ((room - line) / row).toInt().coerceAtLeast(1)
-      for (pace in paces.take(count)) {
-        val view = label(pace)
+      val shown = paces.take(count)
+      if (shown.any { it.monthly == null }) {
+        views.text(context, R.id.widget_heading_session, session, palette.secondary)
+        views.text(context, R.id.widget_heading_weekly, weekly, palette.secondary)
+      }
+      for (pace in shown) {
+        val view = label(pace, pace.label)
+        if (pace.monthly != null) {
+          // A monthly limit has no column of its own, so it spans both and names itself.
+          val name = listOfNotNull(monthly, pace.scope).joinToString(" · ")
+          view.addView(
+            R.id.usage_row,
+            namedPeriod(R.layout.widget_subscription_usage_cell_named, name, pace.monthly),
+          )
+          views.addView(R.id.widget_rows, view)
+          continue
+        }
         for ((name, window) in listOf(session to pace.session, weekly to pace.weekly)) {
           val cell = RemoteViews(context.packageName, R.layout.widget_subscription_usage_cell)
           reading(cell, window)
@@ -196,21 +218,30 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
       views.text(context, R.id.widget_footer, text, palette.secondary)
     }
 
-    private fun label(pace: Pace): RemoteViews {
+    private fun label(pace: Pace, name: String): RemoteViews {
       val view = RemoteViews(context.packageName, R.layout.widget_subscription_usage_row)
-      view.text(context, R.id.usage_label, pace.label, palette.foreground)
+      view.text(context, R.id.usage_label, name, palette.foreground)
       view.setImageViewResource(R.id.usage_logo, logo(pace.driver))
       logoTint(pace.driver, palette.foreground)?.let { view.tint(context, R.id.usage_logo, it) }
       return view
     }
 
+    private fun namedPeriod(layout: Int, name: String, window: Window?): RemoteViews {
+      val view = RemoteViews(context.packageName, layout)
+      view.text(context, R.id.usage_period, name, palette.secondary)
+      reading(view, window)
+      view.setContentDescription(R.id.usage_cell, spoken(name, window))
+      return view
+    }
+
     private fun reading(view: RemoteViews, window: Window?) {
       val color = when {
-        window?.margin == null -> palette.secondary
+        window == null -> palette.secondary
+        window.margin == null -> if (window.remaining <= 0) palette.attention else palette.secondary
         window.over -> palette.attention
         else -> palette.success
       }
-      view.text(context, R.id.usage_value, margin(window) ?: "–", color)
+      view.text(context, R.id.usage_value, margin(window) ?: window?.takeIf { it.monthly }?.let(::left) ?: "–", color)
       val resets = if (window?.reset.isNullOrBlank()) View.GONE else View.VISIBLE
       view.setViewVisibility(R.id.usage_reset_icon, resets)
       view.setViewVisibility(R.id.usage_reset, resets)
@@ -225,11 +256,12 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
 
     private fun spoken(period: String, window: Window?): String {
       if (window == null) return "$period, ${text("notApplicable", "N/A")}"
-      val left = text("percentLeft", "{remaining}% left")
-        .replace("{remaining}", "${window.remaining.roundToInt()}")
-      return listOfNotNull(period, margin(window), left, window.resetSpoken.takeIf { it.isNotBlank() })
+      return listOfNotNull(period, margin(window), left(window), window.resetSpoken.takeIf { it.isNotBlank() })
         .joinToString()
     }
+
+    private fun left(window: Window) = text("percentLeft", "{remaining}% left")
+      .replace("{remaining}", "${window.remaining.roundToInt()}")
 
     /** What remains minus an even pace: negative is behind. */
     private fun margin(window: Window?): String? {
@@ -282,13 +314,15 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
           label = it.optString("label"),
           session = window(it.optJSONObject("session")),
           weekly = window(it.optJSONObject("weekly")),
+          monthly = window(it.optJSONObject("monthly"), monthly = true),
+          scope = it.optString("scope").ifBlank { null },
           checkedAt = it.optLong("checkedAt"),
           expiresAt = it.optLong("expiresAt"),
         )
       }
     }
 
-    private fun window(json: JSONObject?): Window? = json?.let {
+    private fun window(json: JSONObject?, monthly: Boolean = false): Window? = json?.let {
       Window(
         remaining = it.optDouble("remaining", 0.0),
         target = it.optDouble("target").takeUnless(Double::isNaN),
@@ -296,12 +330,13 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
         over = it.optBoolean("over"),
         reset = it.optString("reset"),
         resetSpoken = it.optString("resetSpoken"),
+        monthly = monthly,
       )
     }
 
     /** Null for a logo with colors of its own. */
     fun logoTint(driver: String, foreground: DayNight): DayNight? = when (driver) {
-      "antigravity" -> null
+      "antigravity", "muse" -> null
       "claudeAgent" -> CLAUDE
       else -> foreground
     }
@@ -311,6 +346,9 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
       "claudeAgent" -> R.drawable.widget_provider_claude
       "opencode" -> R.drawable.widget_provider_opencode
       "grok" -> R.drawable.widget_provider_grok
+      "cursor" -> R.drawable.widget_provider_cursor
+      "githubCopilot" -> R.drawable.widget_provider_copilot
+      "muse" -> R.drawable.widget_provider_muse
       "antigravity" -> R.drawable.widget_provider_antigravity
       else -> R.drawable.ic_pierre_squircle_terminal
     }

@@ -8,6 +8,7 @@ import type { WidgetTheme } from "./widgetTheme.ts";
 export interface SubscriptionUsageText {
   readonly session: string;
   readonly weekly: string;
+  readonly monthly: string;
   readonly bothPeriods: string;
   readonly choosePeriods: string;
   readonly choosePeriodsDetail: string;
@@ -68,6 +69,7 @@ function subscriptionUsageText(resolve: MessageResolver, maxHidden: number): Sub
   return {
     session: resolve(msg({ context: "usage limit window" })`Session`),
     weekly: resolve(msg({ context: "usage limit window" })`Weekly`),
+    monthly: resolve(msg({ context: "usage limit window" })`Monthly`),
     bothPeriods: resolve(msg({ context: "the session and the weekly usage limit" })`Both`),
     choosePeriods: resolve(msg("Choose usage periods")),
     choosePeriodsDetail: resolve(msg("Pick the limits this widget shows for each provider.")),
@@ -114,9 +116,10 @@ function subscriptionUsageText(resolve: MessageResolver, maxHidden: number): Sub
 export function buildSubscriptionUsageSnapshot(
   presentations: LimitPresentations,
   url: string,
+  monthly = false,
   resolve: MessageResolver = m,
 ): SubscriptionUsageSnapshot {
-  const usage = iosUsageSnapshot(collectLimitAccounts(presentations), resolve);
+  const usage = iosUsageSnapshot(collectLimitAccounts(presentations), resolve, monthly);
   return { ...usage, url, text: subscriptionUsageText(resolve, usage.paces.length) };
 }
 
