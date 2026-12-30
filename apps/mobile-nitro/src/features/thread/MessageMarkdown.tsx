@@ -6,6 +6,7 @@ import type {
   OrchestrationV2MessageMediaSizes,
   OrchestrationV2ProjectedTurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import { markdownImageSizeKey } from "@t3tools/shared/markdownLinks";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
@@ -851,6 +852,7 @@ export function InlineResolvedMarkdown(props: {
   readonly onTaskListItemPress?: MarkdownProps["onTaskListItemPress"];
   readonly onImagePress: (url: string, signed: boolean) => void;
   readonly renderImage: (image: MarkdownImage, index: number) => React.ReactNode;
+  readonly renderTemplate?: MessageMarkdownProps["renderTemplate"];
 }) {
   const [signedByHref, setSignedByHref] = useState<ReadonlyMap<string, string>>(() => new Map());
   const onResolved = useCallback((href: string, signedUrl: string | null) => {
@@ -915,6 +917,7 @@ export function InlineResolvedMarkdown(props: {
         onTaskListItemPress={props.onTaskListItemPress}
         onImagePress={pressImage}
         renderImage={drawImage}
+        renderTemplate={props.renderTemplate}
       />
     </>
   );
@@ -934,6 +937,8 @@ interface MessageMarkdownProps {
   readonly mediaSizes?: OrchestrationV2MessageMediaSizes | undefined;
   /** Optional workspace root from TimelineContext to avoid redundant atom subscriptions per cell. */
   readonly workspaceRoot?: string | null;
+  /** Draws the templates Codex saved, in text an agent wrote. Keep its identity across renders. */
+  readonly renderTemplate?: ((template: CodexArtifactTemplate) => React.ReactNode) | undefined;
 }
 
 const EMPTY_MEDIA_STATE = {
@@ -1048,7 +1053,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
     for (const part of parts) {
       if (part.kind === "image") {
         images.push(part.image);
-      } else {
+      } else if (part.kind === "markdown") {
         for (const href of extractInlineMarkdownImageUrls(part.text)) {
           if (seenNested.has(href)) continue;
           seenNested.add(href);
@@ -1232,6 +1237,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
         windowsDrivePaths={windowsDrivePaths}
         onImagePress={onImagePress}
         renderImage={renderImage}
+        renderTemplate={props.renderTemplate}
       />
     );
   }
@@ -1250,6 +1256,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
       windowsDrivePaths={windowsDrivePaths}
       onImagePress={onImagePress}
       renderImage={renderImage}
+      renderTemplate={props.renderTemplate}
     />
   );
 });

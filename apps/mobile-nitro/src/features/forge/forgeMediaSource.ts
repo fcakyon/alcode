@@ -48,7 +48,7 @@ export function forgeInlineAssets(
   linked: boolean,
 ): ReadonlyArray<InlineAssetEntry> {
   const hrefs = markdownParts(text).flatMap((part) =>
-    part.kind === "image" ? [] : extractInlineMarkdownImageUrls(part.text, linked),
+    part.kind === "markdown" ? extractInlineMarkdownImageUrls(part.text, linked) : [],
   );
   return [...new Set(hrefs)].flatMap((href) => {
     const source = forgeMediaSource(resolveUrl(href), location);
