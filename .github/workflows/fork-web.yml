@@ -2,6 +2,43 @@ name: Akyon hosted web
 
 on:
   workflow_dispatch:
+  push:
+    branches: [nightly]
+    paths:
+      - apps/web/**
+      - apps/desktop/package.json
+      - apps/server/package.json
+      - apps/server/src/device/deviceToolVersions.json
+      - packages/**
+      - "!packages/audio-cpp/**"
+      - "!packages/effect-codex-app-server/**"
+      - assets/alcode/mark.svg
+      - assets/nightly/nightly-web-*
+      - assets/prod/t3-black-web-apple-touch-180.png
+      - native/libghostty-vt/LICENSE
+      - patches/**
+      - scripts/apply-alcode-brand.ts
+      - scripts/apply-web-brand-assets.ts
+      - scripts/install.sh
+      - scripts/install.ps1
+      - scripts/lib/brand-assets.ts
+      - scripts/lib/cli-test-files.ts
+      - scripts/lib/public-config.ts
+      - scripts/lib/tagged-source-version.ts
+      - scripts/lib/third-party-licenses.ts
+      - scripts/package.json
+      - package.json
+      - .pnpmfile.cjs
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - third-party-licenses.config.json
+      - third-party-licenses/**
+      - tsconfig.base.json
+      - vite.config.ts
+      - .github/actions/setup-ci-deps/**
+      - .github/workflows/fork-web.yml
+      - "!**/*.md"
+      - "!**/*.test.*"
 
 permissions:
   contents: read
@@ -19,6 +56,8 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          # A delayed run or retry must not republish an older commit.
+          ref: nightly
           persist-credentials: false
           sparse-checkout: |
             /*
