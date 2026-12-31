@@ -6,10 +6,11 @@ apk="$1"
 evidence="$2"
 package=com.akyonlabs.alcode
 
+# On a slow runner System UI can hang, and its "isn't responding" popup would hide the app from the dump.
+# This only stops new popups, so it runs before the slow install.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$apk"
 adb logcat -c
-# On a slow runner System UI can hang, and its "isn't responding" popup would hide the app from the dump.
-adb shell settings put global hide_error_dialogs 1
 adb shell am start -W -n "$package/com.t3tools.nitrotrial.MainActivity"
 
 for _ in $(seq 30); do
