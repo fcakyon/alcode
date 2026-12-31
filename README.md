@@ -32,21 +32,26 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 Use your existing agent subscription or API key. AlCode is free and open source.
 
-## What's extra in AlCode
+## What AlCode adds
 
 <p align="center">
-  <img src="./.github/readme/alcode-walkthrough.gif" width="100%" alt="Walkthrough of AlCode features: Antigravity global plugin skills in the $ picker, Kalan API and monthly-paced Google Dev credits in Usage Limits, and approval cards with expandable details, inline diffs, and formatted MCP arguments" />
+  <img src="./.github/readme/alcode-features.webp" width="100%" alt="Six AlCode features in turn: agent status on iPhone and Android lock screens, usage pace widgets, the Mac menu bar panel, approvals with full commands and diffs, API and Google Dev credits, and Antigravity plugins in the $ menu" />
 </p>
 
-1. **Antigravity global plugins and skills.** Enabled global plugins from `~/.gemini/config/plugins` link into every Antigravity profile so plugin skills and MCP servers show up right in `$`.
-2. **Subscription API and Google Dev credits.** [Kalan](https://github.com/fcakyon/kalan) API balances and monthly-paced Google Dev credits appear below your subscription rate limits across desktop, mobile, and `t3 usage limits`.
-3. **Clearer approvals with inline diffs and summaries.** Shell approvals lead with a readable summary and expandable command details, Antigravity and Claude edit approvals show proposed unified diffs inline before you approve, and MCP approvals format `<server>.<tool>` and its arguments cleanly.
+- **Agents on your lock screen.** [Live Activities](./docs/user/remote-access.md#mobile-notifications) on iPhone start while the app is closed. Android shows up to five threads in one live notification.
+- **Usage pace on your home screen.** Matching widgets on iPhone and Android show how far each account is ahead of or behind its session and weekly limits.
+- **Threads in the Mac menu bar.** See what needs you, what is running and what finished, then click a thread to open it.
+- **Approvals you can read.** Claude and Antigravity edits show as a diff before you allow them. Antigravity commands and MCP calls start with a plain summary.
+- **Credits beside your limits.** API balances and Google Dev credits read by [Kalan](https://github.com/fcakyon/kalan) sit under your subscription limits, and in `t3 usage limits`.
+- **Antigravity plugins in the `$` menu.** [Plugins](./docs/user/providers-antigravity.md) you turn on once work in every Antigravity profile.
 
 **Also in AlCode:**
 
-- **Antigravity background commands** surface directly inside Thread Details.
-- **Linked worktree and sandbox fixes** grant Antigravity access to verified linked Git worktrees and preserve Codex's workspace sandbox in Auto modes.
-- **Self-hosted AlCode Connect** replaces Clerk with PocketBase sign-in and a self-hosted relay while keeping Cloudflare Tunnel managed access.
+- **[AlCode Connect](https://connect.akyonlabs.com)** reaches your computers from anywhere. Sign in with email, Google, GitHub, Apple or Hugging Face. The sign-in service and relay can be [self-hosted](./docs/operations/02_connect-setup.md).
+- **[AgentCore](https://github.com/fcakyon/alcode/releases?q=agent-core)** runs Claude, ChatGPT, Antigravity, Pi and GitHub Copilot chats inside your own app, as one program for Apple silicon Macs, Linux and Windows.
+- **MCP servers from a link.** An [install link](./docs/user/tools.md#add-a-server-from-a-link) opens the server's details filled in, and nothing is saved until you add it.
+- **Webhooks that continue a thread.** Deliveries with the same `threadKey` go to the same open thread.
+- **More for Antigravity.** Background commands show in Thread Details on web and desktop, linked Git worktrees work, and most permission changes apply mid-turn.
 
 ## Install
 
