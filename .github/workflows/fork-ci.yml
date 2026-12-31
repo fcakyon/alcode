@@ -161,7 +161,7 @@ jobs:
   test_agent_core_windows:
     name: AgentCore Windows
     needs: changes
-    if: ${{ !cancelled() && github.repository == 'fcakyon/alcode' && (needs.changes.outputs.test_server != 'false' || needs.changes.outputs.build != 'false') }}
+    if: ${{ !cancelled() && github.repository == 'fcakyon/alcode' && needs.changes.outputs.test_server != 'false' }}
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
