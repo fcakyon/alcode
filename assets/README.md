@@ -49,6 +49,8 @@ Verify every result is 1024×1024 and has the classic macOS safe area: an 824×8
 
 Do not edit the generated PNG or ICO files directly.
 
+AlCode's `nightly/nightly-web-*` files are the exception. They are rendered from `alcode/mark.svg`, so restore them after `icons:export`, which would draw them from `nightly/app-icon.icon`.
+
 The desktop app also ships `nightly/Assets.car` or `prod/Assets.car`, which macOS 26 and newer use instead of the `.icns`. After changing an Icon Composer project, recompile its catalog with Xcode 26 or newer (shown for `nightly`):
 
 ```sh
