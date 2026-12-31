@@ -115,6 +115,7 @@ function antigravityUsageOutputToLimits(
     };
   }
   const windows: ServerProviderUsageWindow[] = [];
+  let skipped = false;
   for (const group of groups) {
     const name = group.name?.trim().replace(/^(gemini|claude and gpt)\s+models$/i, "$1");
     for (const bucket of group.buckets ?? []) {
@@ -131,9 +132,15 @@ function antigravityUsageOutputToLimits(
       const reset = DateTime.make(bucket.reset_time ?? "");
       // An untouched bucket reports the Unix epoch: its window has not started.
       const resetsAt =
-        fraction < 1 && Option.isSome(reset) && DateTime.toEpochMillis(reset.value) > 0
+        Option.isSome(reset) && DateTime.toEpochMillis(reset.value) > 0
           ? DateTime.formatIso(reset.value)
           : undefined;
+      // Accounts without pooled quota, such as Pay-as-you-go, get a full per-model bucket with
+      // no window or reset for every model. Those rows measure nothing.
+      if (!bucket.window && !resetsAt && fraction >= 1) {
+        skipped = true;
+        continue;
+      }
       windows.push({
         id: bucket.id,
         kind: window?.kind ?? "other",
@@ -142,18 +149,20 @@ function antigravityUsageOutputToLimits(
             ? window.label
             : `${family} ${window?.kind ?? (bucket.name?.trim() || "quota")}`,
         usedPercent: clampPercent((1 - fraction) * 100),
-        ...(resetsAt ? { resetsAt } : {}),
+        ...(fraction < 1 && resetsAt ? { resetsAt } : {}),
         ...(window ? { windowDurationMins: window.mins } : {}),
       });
     }
   }
   return windows.length > 0
     ? { checkedAt, windows: sortUsageWindows(ProviderDriverKind.make("antigravity"), windows) }
-    : makeUnavailableUsageLimits({
-        checkedAt,
-        reason: "probeFailed",
-        message: "Antigravity did not return usable quota information.",
-      });
+    : skipped
+      ? makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" })
+      : makeUnavailableUsageLimits({
+          checkedAt,
+          reason: "probeFailed",
+          message: "Antigravity did not return usable quota information.",
+        });
 }
 
 export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(function* (input: {
@@ -280,7 +289,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     }
     if (Number(exitCode) === 0) {
       const limits = antigravityUsageOutputToLimits(stdout.text, checkedAt);
-      if (!limits.windows.length) return limits;
+      if (limits.unavailable?.reason === "probeFailed") return limits;
 
       // The JSON omits identity; prefer this invocation's auth log over a token file without an email.
       const log = yield* collectUint8StreamText({
