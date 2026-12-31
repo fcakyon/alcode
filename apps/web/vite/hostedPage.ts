@@ -11,7 +11,7 @@ import { DATABASE_NAME } from "../src/connection/databaseName";
 
 const TITLE = "AlCode: run coding agents, approve from your phone";
 const DESCRIPTION =
-  "Run Claude Code, Codex and Antigravity on your computer with your own subscriptions. Approve their work from iPhone, Android or the web.";
+  "Run Codex, Claude Code and Antigravity on your computer with your own subscriptions. Approve their work from iPhone, Android or the web.";
 
 const HEADLINE = "Go touch grass.";
 const INTRO =

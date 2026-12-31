@@ -59,8 +59,8 @@ const WindowsIcon: Icon = (props) => (
 );
 
 const AGENTS: ReadonlyArray<readonly [string, Icon]> = [
-  ["Claude Code", ClaudeAI],
   ["Codex", OpenAI],
+  ["Claude Code", ClaudeAI],
   ["Antigravity", AntigravityIcon],
 ];
 

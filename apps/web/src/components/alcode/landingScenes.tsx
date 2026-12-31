@@ -144,7 +144,7 @@ const TERRIBLE_IDEAS = ["rm -rf ~/prod", "sudo rm -rf ~/prod", "git push -f # fr
 /** Milliseconds each step stays up: every idea is read, then declined, and the agent gives in. */
 export const TERRIBLE_IDEA_STEPS = [...TERRIBLE_IDEAS.flatMap(() => [3200, 1000]), 5000];
 
-/** A lock screen where Claude keeps asking. Real notifications open the app to answer. */
+/** A lock screen where Codex keeps asking. Real notifications open the app to answer. */
 function TerribleIdeasPhone({
   platform,
   step,
@@ -166,7 +166,7 @@ function TerribleIdeasPhone({
           </div>
           {idea ? (
             <>
-              <strong>Claude would like to run</strong>
+              <strong>Codex would like to run</strong>
               <code>{idea}</code>
               <div className="al-answers">
                 <div data-pressed={step % 2 === 1 || undefined}>hell no</div>
