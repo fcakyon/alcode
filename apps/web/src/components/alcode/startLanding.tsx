@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import "@fontsource-variable/inter";
-import "../../index.css";
+import "./startLanding.css";
 
 import { DEFAULT_LOCALE, resolveWebLocaleSelection } from "../../i18n/locales";
 import { HostedLanding, type HostedLandingProps } from "./HostedLanding";

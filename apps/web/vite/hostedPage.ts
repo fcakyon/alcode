@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a build plugin that reads one image
 import * as NodeFS from "node:fs";
+import * as NodeURL from "node:url";
 import type { Plugin, Rolldown } from "vite-plus";
 
 import { CLI_RELEASE_REPOSITORY } from "@t3tools/shared/releasePages";
@@ -125,6 +126,22 @@ function landingFiles(bundle: Rolldown.OutputBundle) {
   };
 }
 
+/** startLanding.css names the files it takes classes from. Any other component would show unstyled. */
+function checkLandingStyles(context: Rolldown.PluginContext) {
+  const folder = new URL("../src/components/alcode/", import.meta.url);
+  const resolve = (file: string) => NodeURL.fileURLToPath(new URL(file, folder));
+  const styles = NodeFS.readFileSync(resolve("startLanding.css"), "utf8");
+  const styled = Array.from(styles.matchAll(/@source "(.+)"/g), ([, file]) => resolve(file!));
+  const imports = (id: string) => context.getModuleInfo(id)?.importedIds ?? [];
+  // A set also visits what is added while it is walked.
+  const used = new Set(imports(resolve("startLanding.tsx")));
+  for (const id of used) imports(id).forEach((next) => used.add(next));
+  const missing = [...used].filter((id) => /\/src\/.+\.tsx$/.test(id) && !styled.includes(id));
+  if (missing.length > 0) {
+    throw new Error(`Add an @source for ${missing.join(", ")} to startLanding.css.`);
+  }
+}
+
 /** What search engines and link previews read of the hosted site, before any script runs. */
 export function hostedPagePlugin(siteUrl: string | undefined): Plugin | undefined {
   if (!siteUrl) return undefined;
@@ -176,6 +193,7 @@ export function hostedPagePlugin(siteUrl: string | undefined): Plugin | undefine
       },
     },
     generateBundle() {
+      checkLandingStyles(this);
       const emit = (fileName: string, source: string | Uint8Array) =>
         this.emitFile({ type: "asset", fileName, source });
       emit(
