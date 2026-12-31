@@ -78,19 +78,6 @@
   "d35e393daf410baa": "Go touch grass.",
   "7d17ef34b5ecfb42": "AlCode runs your coding agents on your computer. Your phone buzzes when one of them has a terrible idea.",
   "85d2182c2ee97fa3": "You're still inside.",
-  "b2f46513c23b7689": [
-    "AlCode is a fork of",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". It is independent of ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "1e38c29b9949110c": "Release notes",
   "29c6a4518620a3f6": "Background tasks",
   "70b968ba3ec22127": "Could not update permissions",

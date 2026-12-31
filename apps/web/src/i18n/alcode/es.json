@@ -74,18 +74,6 @@
   "d35e393daf410baa": "Vete a tocar césped.",
   "7d17ef34b5ecfb42": "AlCode ejecuta tus agentes de programación en tu ordenador. Tu móvil vibra cuando uno de ellos tiene una idea terrible.",
   "85d2182c2ee97fa3": "Sigues en casa.",
-  "b2f46513c23b7689": [
-    "AlCode es un fork de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Es independiente de ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "1e38c29b9949110c": "Notas de la versión",
   "29c6a4518620a3f6": "Tareas en segundo plano",
   "70b968ba3ec22127": "No se pudieron actualizar los permisos",

@@ -74,18 +74,6 @@
   "d35e393daf410baa": "Idź dotknąć trawy.",
   "7d17ef34b5ecfb42": "AlCode uruchamia twoich agentów na twoim komputerze. Telefon zabrzęczy, gdy któryś wpadnie na fatalny pomysł.",
   "85d2182c2ee97fa3": "Nadal siedzisz w domu.",
-  "b2f46513c23b7689": [
-    "AlCode to fork ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Jest niezależny od ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "1e38c29b9949110c": "Informacje o wydaniu",
   "29c6a4518620a3f6": "Zadania w tle",
   "70b968ba3ec22127": "Nie udało się zaktualizować uprawnień",

@@ -74,18 +74,6 @@
   "d35e393daf410baa": "Vá tocar na grama.",
   "7d17ef34b5ecfb42": "O AlCode roda seus agentes de código no seu computador. Seu celular vibra quando um deles tem uma péssima ideia.",
   "85d2182c2ee97fa3": "Você ainda está aí dentro.",
-  "b2f46513c23b7689": [
-    "O AlCode é um fork de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". É independente da ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "1e38c29b9949110c": "Notas da versão",
   "29c6a4518620a3f6": "Tarefas em segundo plano",
   "70b968ba3ec22127": "Não foi possível atualizar as permissões",

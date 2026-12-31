@@ -74,18 +74,6 @@
   "d35e393daf410baa": "Touchez de l’herbe.",
   "7d17ef34b5ecfb42": "AlCode exécute vos agents de code sur votre ordinateur. Votre téléphone vibre quand l’un d’eux a une très mauvaise idée.",
   "85d2182c2ee97fa3": "Vous êtes encore à l’intérieur.",
-  "b2f46513c23b7689": [
-    "AlCode est un fork de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Il est indépendant de ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "1e38c29b9949110c": "Notes de version",
   "29c6a4518620a3f6": "Tâches en arrière-plan",
   "70b968ba3ec22127": "Impossible de mettre à jour les autorisations",

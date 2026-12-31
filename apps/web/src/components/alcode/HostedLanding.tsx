@@ -6,7 +6,7 @@ import {
   IOS_APP_URL,
 } from "@t3tools/shared/releasePages";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -40,10 +40,10 @@ import PROVIDER_MARKS from "virtual:provider-marks";
 import { Button } from "../ui/button";
 import {
   ActivityScene,
-  APPROVAL_STEPS,
   HeroScene,
   MenuBarScene,
   PhoneScene,
+  TERRIBLE_IDEA_STEPS,
   WidgetScene,
 } from "./landingScenes";
 
@@ -396,7 +396,7 @@ function Downloads({
   readonly still: boolean;
 }) {
   const [ref, onScreen] = useOnScreen();
-  const step = useSteps(APPROVAL_STEPS, onScreen && !still);
+  const step = useSteps(TERRIBLE_IDEA_STEPS, onScreen && !still);
   return (
     <section ref={ref} id="download" aria-labelledby="landing-download" className="scroll-mt-20">
       <h2 id="landing-download" className="text-3xl font-semibold tracking-tight">
@@ -429,22 +429,13 @@ function Downloads({
             Windows
           </Button>
         </Download>
-        {/* The phones tell the same story half a loop apart, so only one of them asks at a time. */}
-        <Download
-          title={<T>iPhone and iPad</T>}
-          demo={<PhoneScene platform="ios" step={still ? 2 : step} />}
-        >
+        <Download title={<T>iPhone and iPad</T>} demo={<PhoneScene platform="ios" step={step} />}>
           <Button size="touch" variant="outline" render={<a href={IOS_APP_URL} />}>
             <AppleIcon />
             <T>Join on TestFlight</T>
           </Button>
         </Download>
-        <Download
-          title="Android"
-          demo={
-            <PhoneScene platform="android" step={still ? 5 : (step + 3) % APPROVAL_STEPS.length} />
-          }
-        >
+        <Download title="Android" demo={<PhoneScene platform="android" step={step} />}>
           <Button size="touch" variant="outline" render={<a href={ANDROID_APP_URL} />}>
             <AndroidIcon />
             <T>Download APK</T>
@@ -565,7 +556,7 @@ export function HostedLanding(props: HostedLandingProps) {
   const installers = useInstallers();
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [heroRef, heroOnScreen] = useOnScreen();
-  const step = useSteps(APPROVAL_STEPS, heroOnScreen && !still);
+  const step = useSteps(TERRIBLE_IDEA_STEPS, heroOnScreen && !still);
 
   return (
     <main className="al-night dark h-dvh w-full overflow-x-hidden overflow-y-scroll bg-background text-foreground">
@@ -616,7 +607,7 @@ export function HostedLanding(props: HostedLandingProps) {
             </div>
           </div>
           <div className="mx-auto w-full max-w-sm sm:max-w-md lg:max-w-none">
-            <HeroScene step={still ? 5 : step} />
+            <HeroScene step={step} />
           </div>
         </section>
         <div className="al-grass" />
@@ -634,18 +625,7 @@ export function HostedLanding(props: HostedLandingProps) {
         <p className="relative px-5 text-center text-4xl font-bold tracking-tighter text-balance sm:text-6xl">
           <T>You're still inside.</T>
         </p>
-        <div className="relative mx-auto mt-14 flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 text-sm text-muted-foreground sm:px-8">
-          <p className="flex-1 basis-72">
-            <T>
-              AlCode is a fork of{" "}
-              <Var>
-                <a className="hover:text-foreground" href="https://github.com/pingdotgg/t3code">
-                  pingdotgg/t3code
-                </a>
-              </Var>
-              . It is independent of <Var>T3 Tools, Inc.</Var>
-            </T>
-          </p>
+        <div className="relative mx-auto mt-14 flex max-w-6xl flex-wrap justify-center gap-x-6 gap-y-2 px-5 text-sm text-muted-foreground sm:px-8">
           <a
             className="hover:text-foreground"
             href={`${REPOSITORY_URL}/blob/nightly/docs/user/README.md`}

@@ -74,18 +74,6 @@
   "d35e393daf410baa": "Gå ut och rör gräs.",
   "7d17ef34b5ecfb42": "AlCode kör dina kodagenter på din dator. Telefonen surrar när någon av dem får en usel idé.",
   "85d2182c2ee97fa3": "Du är fortfarande inne.",
-  "b2f46513c23b7689": [
-    "AlCode är en fork av ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Den är fristående från ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "1e38c29b9949110c": "Versionsinformation",
   "29c6a4518620a3f6": "Bakgrundsuppgifter",
   "70b968ba3ec22127": "Det gick inte att uppdatera behörigheter",
