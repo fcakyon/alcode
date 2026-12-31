@@ -1,5 +1,9 @@
 # Security policy
 
+For AlCode and AlCode Connect, use **Contact** on [Akyon Labs](https://akyonlabs.com/). See [AlCode security](https://alcode.akyonlabs.com/legal#security) for what to include.
+
+## Upstream T3 Code
+
 Report security vulnerabilities affecting T3 Code or T3 Tools-operated infrastructure to
 [security@t3.codes](mailto:security@t3.codes). Please do not disclose them publicly until we have had
 a reasonable opportunity to investigate and remediate them.

@@ -1,53 +1,38 @@
-# Install T3 Code
+# Install AlCode
 
-[Download the desktop app](https://t3.codes/download) or install the CLI below on the computer with your code. For local use, choose **Skip for now** at T3 Connect sign-in. On the Welcome page choose **Set up** for one [provider](#providers), install it if needed and sign in. Choose **Start**, open a folder and select [New thread](./thread-sidebar.md#start-a-thread).
+[Download the desktop app](#desktop-app) or install the CLI below on the computer with your code. For local use, choose **Skip for now** at T3 Connect sign-in. On the Welcome page choose **Set up** for one [provider](#providers), install it if needed and sign in. Choose **Start**, open a folder and select [New thread](./thread-sidebar.md#start-a-thread).
 
 ## Command line
 
 Install the `t3` command to `~/.local/bin`:
 
 ```bash
-# macOS / Linux
-curl -fsSL https://t3.codes/install.sh | sh
+# macOS (Apple silicon) or Linux (x64)
+curl -fsSL https://alcode.akyonlabs.com/install.sh | sh
 ```
 
 ```powershell
-# Windows (PowerShell)
-irm https://t3.codes/install.ps1 | iex
+# Windows (x64, PowerShell)
+irm https://alcode.akyonlabs.com/install.ps1 | iex
 ```
 
-Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. On macOS and Linux, if the desktop app already set up a newer `t3`, the script keeps it unless you set one of these. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
+The default is the latest AlCode nightly. Set `T3CODE_VERSION=<ver>` to pin a version. On macOS and Linux the script keeps a newer desktop launcher unless you explicitly set the version or channel.
 
 Run `t3` to open the web app, `t3 serve` for a headless server or [`t3 up`](./remote-access.md) for remote access. If a server already owns this data directory, use `t3 pair` to connect. See the [CLI reference](./cli.md).
 
 ### Intel Macs
 
-Use the [desktop app](https://t3.codes/download). There is no standalone `t3` binary for Intel Macs. To run a server from source, [set up Node and Vite+](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout), then run:
+There is no standalone `t3` binary for Intel Macs. To run a server from source, [set up Node and Vite+](https://github.com/fcakyon/alcode/blob/nightly/docs/operations/00_development.md#first-checkout), then run:
 
 ```sh
-git clone https://github.com/pingdotgg/t3code
-cd t3code && vp i && vp run build:desktop
+git clone https://github.com/fcakyon/alcode
+cd alcode && vp i && vp run build:desktop
 node apps/server/dist/bin.mjs
 ```
 
 ## Desktop app
 
-For macOS (Apple silicon) and Windows (x64), choose your installer at the top of the [latest AlCode release](https://github.com/fcakyon/alcode/releases/latest). AlCode has no Linux or Intel Mac desktop installer. For those, use upstream T3 Code from its [download page](https://t3.codes/download). The commands below also install upstream T3 Code:
-
-| Platform                | Command                                                          |
-| ----------------------- | ---------------------------------------------------------------- |
-| macOS                   | `brew install --cask t3-code`                                    |
-| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
-| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |
-| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
-| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
-
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
-
-- **Ubuntu and Debian**: Install the `.deb` package. T3 Code asks for your password when it installs an update.
-- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
-- **Arch Linux**: Update AUR packages with your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
+For macOS (Apple silicon) and Windows (x64), choose your installer at the top of the [latest AlCode release](https://github.com/fcakyon/alcode/releases/latest). On Linux (x64), use the [command line](#command-line). On [Intel Macs](#intel-macs), run a server from source.
 
 ### The `t3` command
 

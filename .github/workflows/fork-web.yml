@@ -38,6 +38,7 @@ jobs:
           vp run --filter @t3tools/web build
           test -s apps/web/dist/index.html
           node scripts/apply-web-brand-assets.ts --channel nightly
+          cp scripts/install.sh scripts/install.ps1 apps/web/dist/
           cp apps/web/dist/.well-known/apple-app-site-association.json apps/web/dist/.well-known/apple-app-site-association
       - name: Publish static assets
         working-directory: apps/web
@@ -56,5 +57,16 @@ jobs:
             done
             return 1
           }
-          matches /.well-known/apple-app-site-association dist/.well-known/apple-app-site-association
+          matches /.well-known/apple-app-site-association dist/.well-known/apple-app-site-association &
+          apple=$!
+          matches /legal dist/legal.html &
+          legal=$!
+          matches /install.sh dist/install.sh &
+          shell=$!
+          matches /install.ps1 dist/install.ps1 &
+          powershell=$!
           matches /connect dist/index.html
+          wait "$apple"
+          wait "$legal"
+          wait "$shell"
+          wait "$powershell"

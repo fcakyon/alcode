@@ -30,10 +30,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
       if (failures-- > 0) return response.writeHead(504).end();
       const url = new URL(request.url ?? "/", "http://fixture");
       const body =
-        url.pathname === "/pingdotgg/t3code/releases/latest" &&
+        url.pathname === "/fcakyon/alcode/releases/latest" &&
         request.headers.accept === "application/json"
-          ? { tag_name: "v1.2.3" }
-          : url.pathname === "/repos/pingdotgg/t3code/releases"
+          ? nightlies[0]
+          : url.pathname === "/repos/fcakyon/alcode/releases"
             ? {
                 "1": nightlies,
                 "2": [{ tag_name: "v1.2.4-preview.20261019.50" }, { tag_name: "v1.2.3" }],
@@ -79,7 +79,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
         },
       );
       expect(code, output).toBe(0);
-      expect(output).toContain(`Installed T3 Code ${version}`);
+      expect(output).toContain(`Installed AlCode ${version}`);
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -90,15 +90,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
 
 /** Runs an installer for a version that is already unpacked, so only the t3 command step runs. */
 async function installOver(input: {
+  readonly version?: string;
   readonly script: "install.sh" | "install.ps1";
   readonly home: string;
   readonly binDir: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly cwd?: string;
 }) {
-  const target = NodePath.join(input.home, "runtime", "versions", "1.2.3");
+  const version = input.version ?? "1.2.3";
+  const target = NodePath.join(input.home, "runtime", "versions", version);
   await NodeFSP.mkdir(target, { recursive: true });
-  await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3\n");
+  await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), version + "\n");
   const binary = input.script === "install.sh" ? "t3" : "t3.exe";
   await NodeFSP.writeFile(NodePath.join(target, binary), "", { mode: 0o755 });
   const installer = NodePath.resolve(import.meta.dirname, input.script);
@@ -200,7 +202,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
         env: { HOME: root, PATH: `${binDir}/:/usr/bin:/bin` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("Run t3 to use T3 Code here");
+      expect(slashed.output).toContain("Run t3 to use AlCode here");
 
       // A relative folder is made absolute, so the PATH command never follows the working directory.
       const relative = await installOver({
@@ -271,17 +273,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       // Like the real CLI, FORCE_COLOR styles the version even through a pipe.
       const desktop = `#!/bin/sh
 if [ -n "$FORCE_COLOR" ] && [ -z "$NO_COLOR" ]; then printf '\\033[1mt3\\033[0m '; else printf 't3 '; fi
-echo 'v1.2.4-nightly.20261226.1'
+echo 'v1.2.3-nightly.20261226.11'
 `;
       for (const dir of [binDir, tools, NodePath.join(home, "bin")]) {
         await NodeFSP.mkdir(dir, { recursive: true });
       }
       await NodeFSP.writeFile(NodePath.join(home, "bin/t3"), desktop, { mode: 0o755 });
       await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
-      // Answers the latest stable release lookup; the output file is curl's last argument.
+      const version = "1.2.3-nightly.20261226.10";
       await NodeFSP.writeFile(
         NodePath.join(tools, "curl"),
-        `#!/bin/sh\nfor out; do :; done\necho '{"tag_name": "v1.2.3"}' > "$out"\nprintf 200\n`,
+        `#!/bin/sh\nfor out; do :; done\necho '{"tag_name": "v${version}"}' > "$out"\nprintf 200\n`,
         { mode: 0o755 },
       );
 
@@ -292,29 +294,32 @@ echo 'v1.2.4-nightly.20261226.1'
         FORCE_COLOR: "1",
         NO_COLOR: "",
       };
-      const result = await installOver({ script: "install.sh", home, binDir, env });
+      const result = await installOver({ script: "install.sh", home, binDir, version, env });
       expect(await NodeFSP.readFile(link, "utf8"), result.output).toBe(desktop);
       expect(result.code, result.output).toBe(0);
-      expect(result.output).toContain("it runs 1.2.4-nightly.20261226.1, newer than 1.2.3");
+      expect(result.output).toContain(
+        "it runs 1.2.3-nightly.20261226.11, newer than 1.2.3-nightly.20261226.10",
+      );
 
       const chosen = await installOver({
         script: "install.sh",
         home,
         binDir,
-        env: { ...env, T3CODE_CHANNEL: "stable" },
+        version,
+        env: { ...env, T3CODE_CHANNEL: "nightly" },
       });
       expect(await NodeFSP.readFile(link, "utf8"), chosen.output).toBe(
         launcherScript(NodePath.join(chosen.target, "t3")),
       );
 
-      // A stable release is newer than its own nightlies.
+      // Compare build numbers numerically within the same day.
       await NodeFSP.writeFile(
         NodePath.join(home, "bin/t3"),
-        "#!/bin/sh\necho 't3 v1.2.3-nightly.20261226.1'\n",
+        "#!/bin/sh\necho 't3 v1.2.3-nightly.20261226.9'\n",
       );
       await NodeFSP.rm(link);
       await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
-      const upgrade = await installOver({ script: "install.sh", home, binDir, env });
+      const upgrade = await installOver({ script: "install.sh", home, binDir, version, env });
       expect(await NodeFSP.readFile(link, "utf8"), upgrade.output).toBe(
         launcherScript(NodePath.join(upgrade.target, "t3")),
       );
@@ -359,7 +364,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
       const shim = NodePath.join(binDir, "t3.cmd");
       await NodeFSP.mkdir(binDir, { recursive: true });
 
-      const desktopShim = '@echo off\r\n"C:\\Program Files\\T3 Code\\T3 Code.exe" "x" %*\r\n';
+      const desktopShim = '@echo off\r\n"C:\\Program Files\\AlCode\\AlCode.exe" "x" %*\r\n';
       await NodeFSP.writeFile(shim, desktopShim);
       const foreign = await installOver({ script: "install.ps1", home, binDir });
       expect(foreign.code).not.toBe(0);
@@ -416,7 +421,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
         env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("to use T3 Code here");
+      expect(slashed.output).toContain("to use AlCode here");
       // The same when the install folder itself is given with a trailing separator.
       const bothSlashed = await installOver({
         script: "install.ps1",
@@ -425,7 +430,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
         env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
       });
       expect(bothSlashed.code, bothSlashed.output).toBe(0);
-      expect(bothSlashed.output).toContain("to use T3 Code here");
+      expect(bothSlashed.output).toContain("to use AlCode here");
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
@@ -549,7 +554,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer arch
           } else {
             expect(code).not.toBe(0);
             expect(output).toContain("checksum mismatch");
-            expect(output).not.toContain("Installed T3 Code");
+            expect(output).not.toContain("Installed AlCode");
             expect(await NodeFSP.readdir(versions)).toEqual([]);
           }
         } finally {

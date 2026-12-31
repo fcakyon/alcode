@@ -1,6 +1,6 @@
 # Custom frontends on desktop
 
-> **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk. See the [limits on T3 Tools’ liability](https://t3.codes/terms-of-service#liability).
+> **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk. See the [AlCode license disclaimer](https://alcode.akyonlabs.com/legal#liability).
 
 Save drafts before switching. The window reloads while your agents keep running.
 

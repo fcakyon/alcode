@@ -1,3 +1,5 @@
+import { LEGAL_URL } from "@t3tools/shared/legalLinks";
+import { isLegalDocumentUrl } from "@t3tools/client-runtime/legal-document";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -367,22 +369,7 @@ export function LicenseDetailScreen() {
   );
 }
 
-const LEGAL_URL = "https://t3.codes/legal";
-
-// apps/mobile's legal-document-url allow list: the legal index and the pages it links to.
-const LEGAL_DOCUMENT_URLS = [
-  LEGAL_URL,
-  "https://t3.codes/privacy-policy",
-  "https://t3.codes/terms-of-service",
-  "https://t3.codes/security-policy",
-];
-
-function isLegalDocumentUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  const identity = `${url.origin}${url.pathname.replace(/\/+$/, "") || "/"}`;
-  return LEGAL_DOCUMENT_URLS.includes(identity);
-}
+const LEGAL_DOCUMENT_URLS = [LEGAL_URL];
 
 /**
  * apps/mobile's legal web view: the legal pages without scripts, cookies or storage; links that

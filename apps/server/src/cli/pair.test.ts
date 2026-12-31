@@ -561,7 +561,10 @@ describe("t3 pair", () => {
           });
 
           const exit = yield* provideCliTestLayers(
-            runCli(["pair", "--base-dir", baseDir]).pipe(Effect.exit),
+            runCli(["pair", "--base-dir", baseDir]).pipe(
+              Effect.provideService(HostProcess.Platform, "linux"),
+              Effect.exit,
+            ),
           );
 
           assert.deepEqual(NodeFS.readdirSync(NodePath.join(baseDir, "userdata")), [
@@ -571,7 +574,7 @@ describe("t3 pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `t3@0.0.45 pair --base-dir ${baseDir}`,
+              `https://github.com/fcakyon/alcode/releases/tag/v0.0.45 and run \`./t3 pair --base-dir ${baseDir}`,
             );
           }
         }),

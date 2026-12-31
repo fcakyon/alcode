@@ -17,7 +17,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { useClientSettingsHydrationStatus } from "~/hooks/useSettings";
 import { primaryTelemetryLockAtom, telemetryFleet } from "~/lib/telemetryFleet";
-import { PRIVACY_POLICY_URL } from "../../legalLinks";
+import { PRIVACY_POLICY_URL } from "@t3tools/shared/legalLinks";
 import {
   AlertDialog,
   AlertDialogClose,

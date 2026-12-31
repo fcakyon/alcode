@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>AlCode legal: privacy, terms and security</title>
+    <meta name="description" content="AlCode privacy, license and security reporting." />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #fff;
+        --ink: #18181b;
+        --muted: #5b5b66;
+        --line: #e4e4e7;
+        --inset: #f7f7f8;
+        --link: #2447c8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #0f1018;
+          --ink: #f4f4f5;
+          --muted: #b3b5c4;
+          --line: #2b2d3d;
+          --inset: #171824;
+          --link: #9db2ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          16px/1.65 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        overflow-wrap: break-word;
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 3px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+        border-radius: 3px;
+      }
+      .page {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 0 20px 64px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        margin: 12px 0 28px;
+        color: inherit;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .brand svg {
+        flex: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+      }
+      h1,
+      h2 {
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 32px;
+      }
+      h2 {
+        margin: 0 0 16px;
+        font-size: 24px;
+      }
+      p,
+      dl {
+        margin: 0 0 16px;
+      }
+      .date {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .contents {
+        margin: 28px 0 40px;
+        padding: 8px 0;
+        border-block: 1px solid var(--line);
+      }
+      .contents ul {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 16px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .contents a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      main {
+        min-width: 0;
+        max-width: 42rem;
+      }
+      section {
+        scroll-margin-top: 24px;
+      }
+      section + section {
+        margin-top: 48px;
+        padding-top: 40px;
+        border-top: 1px solid var(--line);
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 2px 0 14px;
+      }
+      code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.875em;
+        overflow-wrap: anywhere;
+      }
+      .license {
+        margin: 20px 0;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--inset);
+        font-size: 14px;
+      }
+      .license p:last-child {
+        margin-bottom: 0;
+      }
+      @media (min-width: 52rem) {
+        .page {
+          padding-inline: 32px;
+        }
+        .layout {
+          display: grid;
+          grid-template-columns: 10rem minmax(0, 42rem);
+          gap: 56px;
+          margin-top: 48px;
+        }
+        .contents {
+          position: sticky;
+          top: 24px;
+          align-self: start;
+          margin: 0;
+          padding: 0;
+          border: 0;
+        }
+        .contents ul {
+          display: block;
+        }
+      }
+      @media print {
+        .contents {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="brand" href="/" translate="no">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" fill="#161724" />
+            <path
+              transform="translate(6 13) scale(.18)"
+              d="M8 198 103 12h44L49 198Z M158 12h8v186h-38v-38H83l19-38h26V71Z M184 12h39v186h-39Z M235 161h51v37h-51Z"
+              fill="#f4f4f5"
+            />
+          </svg>
+          AlCode
+        </a>
+        <h1>Legal</h1>
+        <p class="date">Updated <time datetime="2026-12-31">December 31, 2026</time></p>
+      </header>
+
+      <div class="layout">
+        <nav class="contents" aria-label="On this page">
+          <ul>
+            <li><a href="#privacy">Privacy</a></li>
+            <li><a href="#terms">Terms</a></li>
+            <li><a href="#liability">Liability</a></li>
+            <li><a href="#security">Security</a></li>
+          </ul>
+        </nav>
+
+        <main>
+          <section id="privacy" aria-labelledby="privacy-title">
+            <h2 id="privacy-title">Privacy</h2>
+            <dl>
+              <dt>Local storage</dt>
+              <dd>
+                AlCode stores threads, settings and logs in <code>~/.t3</code> by default.
+                Uninstalling can leave this folder behind. Web and mobile clients cache drafts,
+                recent threads and connection details.
+              </dd>
+              <dt>AI providers</dt>
+              <dd>
+                Your providers receive prompts, attachments and relevant project files under their
+                own terms. Optional features can send recordings, transcripts, drafts and staged Git
+                changes to selected providers.
+              </dd>
+              <dt>Telemetry</dt>
+              <dd>
+                Telemetry requires a configured server destination. Usage events can include device,
+                model, tool, timing and token data, but exclude prompts, replies and file contents.
+                Full telemetry adds error reports. Feedback can include conversations you approve.
+                On web and desktop, choose Off, Minimal or Full in
+                <strong>Settings → General → Privacy &amp; telemetry</strong>.
+              </dd>
+              <dt>AlCode Connect</dt>
+              <dd>
+                Akyon Labs processes account, device, connection and notification data. Enabling
+                <strong>Publish agent activity</strong> shares project and thread titles, model
+                names and status. Opt-in webhook storage lasts up to 24 hours.
+              </dd>
+              <dt>Network services</dt>
+              <dd>
+                Netcup hosts Connect. Cloudflare serves the web app and relays tunneled traffic.
+                Amazon SES delivers email. Apple and Google deliver notifications. Google receives
+                site hostnames for icons. Updates and remote images contact external hosts.
+              </dd>
+              <dt>Guest links</dt>
+              <dd>
+                Anyone with the link can read the thread, including files, reasoning and command
+                output.
+              </dd>
+              <dt>Deletion</dt>
+              <dd>
+                Request Connect account deletion through
+                <a href="https://akyonlabs.com/">Akyon Labs</a> → <strong>Contact</strong>. The
+                relay retains the account ID and deletion dates. Delete local data separately.
+                Contact your providers about data they hold.
+              </dd>
+            </dl>
+          </section>
+
+          <section id="terms" aria-labelledby="terms-title">
+            <h2 id="terms-title">Terms</h2>
+            <div class="license">
+              <p><strong>MIT License</strong></p>
+              <p>Copyright (c) 2026 T3 Tools Inc.</p>
+              <p>
+                Permission is hereby granted, free of charge, to any person obtaining a copy of this
+                software and associated documentation files (the "Software"), to deal in the
+                Software without restriction, including without limitation the rights to use, copy,
+                modify, merge, publish, distribute, sublicense, and/or sell copies of the Software,
+                and to permit persons to whom the Software is furnished to do so, subject to the
+                following conditions:
+              </p>
+              <p>
+                The above copyright notice and this permission notice shall be included in all
+                copies or substantial portions of the Software.
+              </p>
+            </div>
+            <p>AlCode is unofficial and unaffiliated with T3 Tools Inc.</p>
+          </section>
+
+          <section id="liability" aria-labelledby="liability-title">
+            <h2 id="liability-title">MIT License disclaimer</h2>
+            <div class="license">
+              <p>
+                THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+                INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+                PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+                HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+                CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+                OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+              </p>
+            </div>
+          </section>
+
+          <section id="security" aria-labelledby="security-title">
+            <h2 id="security-title">Security</h2>
+            <p>
+              Report vulnerabilities privately through
+              <a href="https://akyonlabs.com/">Akyon Labs</a> → <strong>Contact</strong>. Include
+              the AlCode version, platform, steps to reproduce and impact. Omit credentials and
+              personal data.
+            </p>
+            <p>Revoke lost devices in <strong>Settings → Sharing &amp; access</strong>.</p>
+          </section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

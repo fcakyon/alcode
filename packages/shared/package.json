@@ -166,6 +166,7 @@
     "./hostClassification": "./src/hostClassification.ts",
     "./cliRelease": "./src/cliRelease.ts",
     "./releasePages": "./src/releasePages.ts",
+    "./legalLinks": "./src/legalLinks.ts",
     "./diffCutLines": "./src/diffCutLines.ts",
     "./gitPatchPath": "./src/gitPatchPath.ts",
     "./providerAuthReturnUrl": "./src/providerAuthReturnUrl.ts",
