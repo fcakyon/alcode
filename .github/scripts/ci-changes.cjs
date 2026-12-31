@@ -10,6 +10,8 @@ const INERT = [
   /^\.(agents|cursor|vscode|devcontainer|macroscope|repos)\//,
   /^[^/]+\.md$/,
   /^LICENSE$/,
+  // The hosted web deploy is started by hand, and no PR check runs it.
+  /^\.github\/workflows\/fork-web\.yml$/,
 ];
 
 // Shared test setup and vendored mobile dependencies affect every package.
