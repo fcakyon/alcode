@@ -5,11 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>AlCode legal: privacy, terms and security</title>
-    <meta
-      name="description"
-      content="How AlCode handles your data, the license it ships under, its warranty disclaimer and how to report a security problem."
-    />
-    <!-- The release build turns the upstream product name into AlCode. Its &nbsp; keeps the name as written. -->
+    <meta name="description" content="AlCode privacy, license and security reporting." />
     <style>
       :root {
         color-scheme: light dark;
@@ -82,8 +78,7 @@
         border-radius: 6px;
       }
       h1,
-      h2,
-      h3 {
+      h2 {
         line-height: 1.25;
         letter-spacing: -0.015em;
         text-wrap: balance;
@@ -96,23 +91,9 @@
         margin: 0 0 16px;
         font-size: 24px;
       }
-      h3 {
-        margin: 32px 0 8px;
-        font-size: 17px;
-      }
       p,
-      ul,
       dl {
         margin: 0 0 16px;
-      }
-      ul {
-        padding-left: 20px;
-      }
-      li + li {
-        margin-top: 6px;
-      }
-      .intro {
-        max-width: 42rem;
       }
       .date {
         color: var(--muted);
@@ -130,9 +111,6 @@
         margin: 0;
         padding: 0;
         list-style: none;
-      }
-      .contents li {
-        margin: 0;
       }
       .contents a {
         display: flex;
@@ -172,13 +150,6 @@
       }
       .license p:last-child {
         margin-bottom: 0;
-      }
-      footer {
-        margin-top: 56px;
-        padding-top: 20px;
-        border-top: 1px solid var(--line);
-        color: var(--muted);
-        font-size: 14px;
       }
       @media (min-width: 52rem) {
         .page {
@@ -223,15 +194,8 @@
           </svg>
           AlCode
         </a>
-        <div class="intro">
-          <h1>Legal</h1>
-          <p>
-            AlCode is an open source app from Akyon Labs that runs coding agents on your own
-            computer. This page explains where your data goes, what the license allows and how to
-            report a security problem.
-          </p>
-          <p class="date">Updated <time datetime="2026-12-31">December 31, 2026</time></p>
-        </div>
+        <h1>Legal</h1>
+        <p class="date">Updated <time datetime="2026-12-31">December 31, 2026</time></p>
       </header>
 
       <div class="layout">
@@ -247,134 +211,56 @@
         <main>
           <section id="privacy" aria-labelledby="privacy-title">
             <h2 id="privacy-title">Privacy</h2>
-            <p>
-              Your threads and projects live on the computer that runs AlCode. Data leaves it when
-              an agent contacts its provider, when you connect from another device and when you use
-              the online features below.
-            </p>
-
-            <h3>On your devices</h3>
-            <p>
-              The computer running AlCode stores threads, settings and logs, by default in the
-              <code>.t3</code> folder in your home folder. The web and mobile apps keep connection
-              details, drafts and copies of recent threads on the device you use.
-            </p>
-
-            <h3>Agents and AI providers</h3>
-            <p>
-              The agent you choose sends your prompts, attachments and the project content it reads
-              to its AI provider. This happens through your own account or API key, and that
-              provider’s terms and privacy policy apply.
-            </p>
-            <p>Some optional features also send content to a provider:</p>
-            <ul>
-              <li>
-                Generated titles, branch names, commit messages and pull request text use the text
-                generation model selected in Settings.
-              </li>
-              <li>
-                Cloud transcription sends your recording to the service you set up. Transcript
-                cleanup sends the transcript and the surrounding draft to a text model.
-              </li>
-            </ul>
-
-            <h3>Analytics</h3>
-            <p>
-              AlCode has no default analytics destination. Usage events and agent feedback are sent
-              only if the person running the server sets both a telemetry host and a key. They then
-              go to that host, whose operator decides how long to keep them.
-            </p>
-            <p>
-              Usage events leave out prompts, replies, file contents and repository names. They can
-              include device and app details, provider and model, tool names, timings and token
-              counts. The Full level adds more, including custom model names and error reports.
-              Agent feedback is separate and can include conversation text that you review and
-              approve.
-            </p>
-            <p>
-              The Connect relay does not accept mobile crash reports and does not forward connection
-              traces to an analytics service.
-            </p>
-            <p>
-              Choose Off, Minimal or Full in
-              <strong>Settings → General → Privacy &amp; telemetry</strong> on web or desktop.
-            </p>
-
-            <h3>AlCode Connect</h3>
-            <p>
-              Connect is optional. It lets you reach your computers from other devices. Akyon Labs
-              runs its sign-in service and relay, which handle:
-            </p>
             <dl>
-              <dt>Your account</dt>
+              <dt>Local storage</dt>
               <dd>
-                Your email address, sign-in methods and approved devices. You can sign in with
-                email, Google, GitHub, Apple or Hugging Face.
+                AlCode stores threads, settings and logs in <code>~/.t3</code> by default.
+                Uninstalling can leave this folder behind. Web and mobile clients cache drafts,
+                recent threads and connection details.
               </dd>
-              <dt>Your computers and phones</dt>
+              <dt>AI providers</dt>
               <dd>
-                Computer names, public keys, connection addresses, notification preferences and the
-                tokens needed to deliver notifications.
+                Your providers receive prompts, attachments and relevant project files under their
+                own terms. Optional transcription and text generation send recordings, transcripts
+                or draft text to the selected services.
               </dd>
-              <dt>Agent activity</dt>
+              <dt>Telemetry</dt>
               <dd>
-                Project and thread titles, model names and status, when
-                <strong>Publish agent activity</strong> is on. Turn it off for each computer in
-                <strong>Settings → Sharing &amp; access</strong>.
+                Telemetry requires a configured server destination. Usage events can include device,
+                model, tool, timing and token data, but exclude prompts, replies and file contents.
+                Full telemetry adds error reports. Feedback can include conversations you approve.
+                Choose Off, Minimal or Full in
+                <strong>Settings → General → Privacy &amp; telemetry</strong>.
               </dd>
-              <dt>Webhooks</dt>
+              <dt>AlCode Connect</dt>
               <dd>
-                Requests for your automations pass through the relay. If you turn on offline
-                holding, it can keep them for up to 24 hours.
+                Akyon Labs processes account, device, connection and notification data. Enabling
+                <strong>Publish agent activity</strong> shares project and thread titles, model
+                names and status. Opt-in webhook storage lasts up to 24 hours.
+              </dd>
+              <dt>Network services</dt>
+              <dd>
+                Netcup hosts Connect. Cloudflare serves the web app and relays tunneled traffic.
+                Amazon SES delivers email. Apple and Google deliver notifications. Updates, icons
+                and remote images contact external hosts.
+              </dd>
+              <dt>Guest links</dt>
+              <dd>
+                Anyone with the link can read the thread, including files, reasoning and command
+                output.
+              </dd>
+              <dt>Deletion</dt>
+              <dd>
+                Request Connect account deletion through
+                <a href="https://akyonlabs.com/">Akyon Labs</a> → <strong>Contact</strong>. The
+                relay retains the account ID and deletion dates. Delete local data separately.
+                Contact your providers about data they hold.
               </dd>
             </dl>
-            <p>
-              Connect runs on servers at Netcup. When a direct connection is unavailable, traffic
-              between your devices passes through a Cloudflare tunnel. Amazon SES sends account
-              emails. Apple and Google deliver phone notifications.
-            </p>
-
-            <h3>Other connections</h3>
-            <ul>
-              <li>
-                Cloudflare serves the hosted web app and receives the requests your browser makes.
-              </li>
-              <li>
-                Update checks contact release services such as GitHub and npm, which receive your IP
-                address.
-              </li>
-              <li>
-                AlCode can load icons for public websites from Google, which receives the site’s
-                hostname. Images in messages load from the site that hosts them.
-              </li>
-              <li>
-                Anyone you give a guest link to can read that thread, including its files, reasoning
-                and command output.
-              </li>
-            </ul>
-
-            <h3>Removing your data</h3>
-            <p>
-              Data on your devices is yours to delete. Uninstalling the desktop app can leave the
-              <code>.t3</code> folder behind. To remove a computer from Connect, run
-              <code>t3 connect unlink</code> on it.
-            </p>
-            <p>
-              To ask about your Connect data or request its deletion, open
-              <a href="https://akyonlabs.com/">akyonlabs.com</a> and choose
-              <strong>Contact</strong>. Deleting a Connect account removes its linked computers and
-              phone registrations from the relay. The relay keeps the account ID and deletion dates
-              as a record. For data held by an AI provider, contact that provider.
-            </p>
           </section>
 
           <section id="terms" aria-labelledby="terms-title">
             <h2 id="terms-title">Terms</h2>
-            <p>
-              AlCode’s source code is available under the MIT License. You may use, copy, change,
-              share and sell it, as long as you keep the copyright and permission notice with copies
-              or substantial portions of the software.
-            </p>
             <div class="license">
               <p><strong>MIT License</strong></p>
               <p>Copyright (c) 2026 T3 Tools Inc.</p>
@@ -391,27 +277,11 @@
                 copies or substantial portions of the Software.
               </p>
             </div>
-            <p>
-              The license continues with the disclaimer under <a href="#liability">Liability</a>.
-              Agents, AI providers and other services you connect have their own terms.
-            </p>
-            <p>
-              AlCode is an unofficial fork based on the T3&nbsp;Code source code. It is not
-              affiliated with, endorsed by or maintained by T3 Tools, Inc. The MIT License does not
-              grant rights to that company’s names, logos or branding.
-            </p>
-            <p>
-              <a href="https://github.com/fcakyon/alcode">View the source code on GitHub</a>
-            </p>
+            <p>AlCode is unofficial and unaffiliated with T3 Tools Inc.</p>
           </section>
 
           <section id="liability" aria-labelledby="liability-title">
-            <h2 id="liability-title">Liability</h2>
-            <p>
-              AlCode comes without a warranty. Agents can change files and run commands on your
-              computer, so review their work and choose permissions that suit the project.
-            </p>
-            <p>This is the disclaimer from the MIT License:</p>
+            <h2 id="liability-title">MIT License disclaimer</h2>
             <div class="license">
               <p>
                 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
@@ -427,31 +297,15 @@
           <section id="security" aria-labelledby="security-title">
             <h2 id="security-title">Security</h2>
             <p>
-              Report a vulnerability privately. Open
-              <a href="https://akyonlabs.com/">akyonlabs.com</a>, choose
-              <strong>Contact</strong> and say that your message is a security report for AlCode.
-              Please don’t post the details in a public GitHub issue. Private vulnerability
-              reporting is not enabled on the GitHub repository.
+              Report vulnerabilities privately through
+              <a href="https://akyonlabs.com/">Akyon Labs</a> → <strong>Contact</strong>. Include
+              the AlCode version, platform, steps to reproduce and impact. Omit credentials and
+              personal data.
             </p>
-            <p>A useful report includes:</p>
-            <ul>
-              <li>the AlCode version and the platform you used</li>
-              <li>the steps that reproduce the problem</li>
-              <li>what someone could access or change</li>
-            </ul>
-            <p>Leave out passwords, tokens and other people’s data.</p>
-
-            <h3>If you lose a device</h3>
-            <p>
-              A device with full access can do anything your user account can do on the connected
-              computer. Revoke a lost device in
-              <strong>Settings → Sharing &amp; access</strong>.
-            </p>
+            <p>Revoke lost devices in <strong>Settings → Sharing &amp; access</strong>.</p>
           </section>
         </main>
       </div>
-
-      <footer>AlCode is made by <a href="https://akyonlabs.com/">Akyon Labs</a>.</footer>
     </div>
   </body>
 </html>
