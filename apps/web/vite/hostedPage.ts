@@ -5,39 +5,38 @@ import type { Plugin, Rolldown } from "vite-plus";
 
 import { CLI_RELEASE_REPOSITORY } from "@t3tools/shared/releasePages";
 
+import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import gtConfig from "../gt.config.json" with { type: "json" };
 import { DATABASE_NAME } from "../src/connection/databaseName";
 
 const TITLE = "AlCode: run coding agents, approve from your phone";
 const DESCRIPTION =
-  "Run Claude Code, Codex and Antigravity on your computer with your own subscriptions. Approve their work from iPhone, Android or the web.";
+  "Run Codex, Claude Code and Antigravity on your computer with your own subscriptions. Approve their work from iPhone, Android or the web.";
 
-const HEADLINE = "Start at your desk. Approve from your phone.";
-const INTRO = "AlCode runs coding agents on your computer with the subscriptions you already have.";
+const HEADLINE = "Go touch grass.";
+const INTRO =
+  "AlCode runs your coding agents on your computer. Your phone buzzes when one of them has a terrible idea.";
 
 /**
  * The top of the landing page, on screen while its scripts load. Text, sizes and positions repeat
  * HostedLanding.tsx, so nothing moves when React takes over.
  */
-const HERO = `<div id="landing-shell"><header>${NodeFS.readFileSync(new URL("../../../assets/alcode/mark.svg", import.meta.url), "utf8")}AlCode</header><section><div><h1>${HEADLINE}</h1><p>${INTRO}</p></div><i></i></section></div>`;
+const HERO = `<div id="landing-shell"><header>${NodeFS.readFileSync(new URL("../../../assets/alcode/mark.svg", import.meta.url), "utf8")}AlCode</header><section><h1>${HEADLINE}</h1><p>${INTRO}</p></section></div>`;
 
 const heroStyle = (font: string) => `
 @font-face{font-family:"Inter Variable";font-display:swap;font-weight:100 900;src:url(${font}) format("woff2-variations")}
-#landing-shell{display:none}
+#landing-shell{display:none;background:#161724;color:#f4f4f5}
 html[data-landing]:not(:has(#boot-error-reload)) #boot-shell{display:none}
-html[data-landing]:not(:has(#boot-error-reload)) #landing-shell{display:block;position:fixed;inset:0;padding:0 6px;overflow:hidden;font-family:"Inter Variable",system-ui,sans-serif;line-height:1.5;background:#fcfcfc;color:#18181b}
-html.dark #landing-shell{background:#000!important;color:#f5f5f5!important}
+html[data-landing]:not(:has(#boot-error-reload)) #landing-shell{display:block;position:fixed;inset:0;padding-right:6px;overflow:hidden;font-family:"Inter Variable",system-ui,sans-serif;line-height:1.5}
 #landing-shell header,#landing-shell section{box-sizing:border-box;max-width:72rem;margin:0 auto;padding:0 1.25rem}
 #landing-shell header{display:flex;align-items:center;gap:.625rem;height:68px;font-size:1.125rem;font-weight:600}
 #landing-shell svg{width:28px;height:28px;border-radius:6px}
-#landing-shell section{display:grid;align-items:center;gap:2.5rem;padding-top:2rem}
-#landing-shell section div{padding-bottom:72px}
-#landing-shell h1{margin:0;font-size:2.25rem;line-height:1;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
-#landing-shell p{margin:1.25rem 0 0;max-width:28rem;font-size:1.125rem;line-height:1.75rem;color:#71717b}
-html.dark #landing-shell p{color:#a1a1a1}
-#landing-shell i{aspect-ratio:100/70;border-radius:1rem;background:#dbe5ff}
-@media (min-width:40rem){#landing-shell header,#landing-shell section{padding-inline:2rem}#landing-shell header{height:64px}#landing-shell h1{font-size:3rem}}
-@media (min-width:64rem){#landing-shell section{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3rem;padding-top:4rem}}
+#landing-shell section{padding-top:2.5rem}
+#landing-shell h1{margin:0;font-size:3.75rem;line-height:1;font-weight:700;letter-spacing:-.05em;text-wrap:balance}
+#landing-shell p{margin:1.5rem 0 0;max-width:28rem;font-size:1.125rem;line-height:1.75rem;color:#c9cad6}
+@media (min-width:40rem){#landing-shell header,#landing-shell section{padding-inline:2rem}#landing-shell header{height:64px}#landing-shell h1{font-size:4.5rem}#landing-shell p{font-size:1.25rem}}
+@media (min-width:64rem){#landing-shell section{padding-top:4rem}#landing-shell h1{max-width:calc(50% - 1.5rem)}}
+@media (min-width:80rem){#landing-shell h1{font-size:6rem}}
 `;
 
 /**
@@ -82,7 +81,7 @@ function landingFiles(bundle: Rolldown.OutputBundle) {
     new URL("../src/components/alcode/HostedLanding.tsx", import.meta.url),
     "utf8",
   );
-  if (!page.includes(HEADLINE) || !page.includes(INTRO)) {
+  if (![HEADLINE, INTRO].every((text) => page.replace(/\s+/g, " ").includes(text))) {
     throw new Error("The landing page's headline or intro changed. Update HERO to match.");
   }
   // Keyed by language, "pt" for pt-BR.
@@ -142,6 +141,24 @@ function checkLandingStyles(context: Rolldown.PluginContext) {
   }
 }
 
+const PROVIDER_MARKS = "virtual:provider-marks";
+
+/** Names and logos of the packaged providers, without the settings schemas in their definitions. */
+export function providerMarksPlugin(): Plugin {
+  return {
+    name: "alcode:provider-marks",
+    resolveId: (id) => (id === PROVIDER_MARKS ? `\0${PROVIDER_MARKS}` : undefined),
+    load(id) {
+      if (id !== `\0${PROVIDER_MARKS}`) return undefined;
+      const marks = providerClients.definitions.flatMap(({ driverKind, label, icon }) =>
+        // The registry is where agents are found, not an agent.
+        icon && driverKind !== "acpRegistry" ? [{ label, icon }] : [],
+      );
+      return `export default ${JSON.stringify(marks)}`;
+    },
+  };
+}
+
 /** What search engines and link previews read of the hosted site, before any script runs. */
 export function hostedPagePlugin(siteUrl: string | undefined): Plugin | undefined {
   if (!siteUrl) return undefined;
@@ -178,13 +195,14 @@ export function hostedPagePlugin(siteUrl: string | undefined): Plugin | undefine
             meta({ property: "og:image:height", content: "630" }),
             meta({
               property: "og:image:alt",
-              content: "An AlCode thread on a desktop, waiting for approval on a phone",
+              content:
+                "Go touch grass. A phone in tall grass at night, asking to approve rm -rf ~/prod",
             }),
             meta({ name: "twitter:card", content: "summary_large_image" }),
             {
               tag: "noscript",
               injectTo: "body-prepend",
-              children: `<style>#landing-shell{display:block!important}#boot-shell{display:none!important}</style><p>${DESCRIPTION}</p><p><a href="https://github.com/${CLI_RELEASE_REPOSITORY}#readme">Download AlCode for macOS, Windows, iPhone and Android</a></p>`,
+              children: `<style>body{background:#161724;color:#f4f4f5;font-family:system-ui,sans-serif}a{color:inherit}#landing-shell{display:block!important}#boot-shell{display:none!important}</style><p>${DESCRIPTION}</p><p><a href="https://github.com/${CLI_RELEASE_REPOSITORY}#readme">Download AlCode for macOS, Windows, iPhone and Android</a></p>`,
             },
             { tag: "style", children: heroStyle(files.font), injectTo: "head" },
             { tag: "script", children: firstVisitScript(files), injectTo: "head" },

@@ -6,8 +6,8 @@ import {
   IOS_APP_URL,
 } from "@t3tools/shared/releasePages";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
 import approvalsUrl from "../../assets/alcode/approvals.mp4";
@@ -25,6 +25,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { isPageInView, subscribePageInView } from "~/lib/documentActivity";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/cn";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import {
   AndroidIcon,
   AntigravityIcon,
@@ -32,16 +33,17 @@ import {
   ClaudeAI,
   GitHubIcon,
   type Icon,
-  KiroIcon,
   OpenAI,
 } from "../Icons";
+import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
+import PROVIDER_MARKS from "virtual:provider-marks";
 import { Button } from "../ui/button";
 import {
   ActivityScene,
-  APPROVAL_STEPS,
   HeroScene,
   MenuBarScene,
   PhoneScene,
+  TERRIBLE_IDEA_STEPS,
   WidgetScene,
 } from "./landingScenes";
 
@@ -57,11 +59,9 @@ const WindowsIcon: Icon = (props) => (
 );
 
 const AGENTS: ReadonlyArray<readonly [string, Icon]> = [
-  ["Claude Code", ClaudeAI],
   ["Codex", OpenAI],
+  ["Claude Code", ClaudeAI],
   ["Antigravity", AntigravityIcon],
-  ["GitHub Copilot", GitHubIcon],
-  ["Kiro", KiroIcon],
 ];
 
 interface Clip {
@@ -88,7 +88,7 @@ const CHAPTERS: ReadonlyArray<Chapter> = [
     id: "activity",
     title: msg("Agents on your lock screen"),
     copy: msg(
-      "Live Activities on iPhone start while the app is closed. Android lists each thread in one live notification.",
+      "Live Activities on iPhone start while the app is closed. Android shows up to five threads in one live notification.",
     ),
     field: "bg-[#bcd0ff]",
     steps: [1500, 2200, 1500, 1800, 2400],
@@ -98,7 +98,7 @@ const CHAPTERS: ReadonlyArray<Chapter> = [
     id: "widgets",
     title: msg("Usage pace on your home screen"),
     copy: msg(
-      "Matching widgets on iPhone and Android show how far each account is ahead of or behind its limits.",
+      "See how far each account is ahead of or behind its limits on iPhone and Android. Panic accordingly.",
     ),
     field: "bg-[#ffd9a8]",
     steps: [500, 900, 4600],
@@ -106,23 +106,27 @@ const CHAPTERS: ReadonlyArray<Chapter> = [
   },
   {
     id: "menu-bar",
-    title: msg("Every thread in the Mac menu bar"),
-    copy: msg("See what needs you, what is running and what finished without opening the app."),
+    title: msg("Threads in the Mac menu bar"),
+    copy: msg("See what needs you, what is running and what finished. One less window to lose."),
     field: "bg-[#2f6bff]",
     steps: [1100, 5600],
     scene: MenuBarScene,
   },
   {
     id: "approvals",
-    title: msg("Approvals you can read"),
-    copy: msg("Commands show in full and file edits show as a diff before you allow them."),
+    title: msg("Read it before you say lgtm"),
+    copy: msg(
+      "Claude and Antigravity edits show as a diff before you allow them. Antigravity commands start with a plain summary.",
+    ),
     field: "bg-[#ffc6bd]",
     clip: { src: approvalsUrl, poster: approvalsPosterUrl },
   },
   {
     id: "credits",
     title: msg("Credits beside your limits"),
-    copy: msg("API balances and Google Dev credits sit under your session and weekly limits."),
+    copy: msg(
+      "API balances and Google Dev credits sit under your session and weekly limits. Watch them go.",
+    ),
     field: "bg-[#d9ccff]",
     clip: { src: creditsUrl, poster: creditsPosterUrl },
   },
@@ -209,27 +213,27 @@ function useInstallers() {
   return installers;
 }
 
-/** How the page's demos move. One pause holds all of them. */
-interface Motion {
-  /** The visitor asked for reduced motion, so scenes rest on a finished frame. */
-  readonly still: boolean;
-  readonly paused: boolean;
-  readonly togglePaused: () => void;
-}
-
-function PauseButton({ motion }: { readonly motion: Motion }) {
-  const gt = useGT();
-  if (motion.still) return null;
+/** Every agent AlCode runs. The second copy follows the first, so the slide has no end. */
+function AgentStrip() {
   return (
-    <Button
-      size="icon-xl"
-      variant="outline"
-      aria-label={gt`Pause demos`}
-      aria-pressed={motion.paused}
-      onClick={motion.togglePaused}
-    >
-      {motion.paused ? <PlayIcon /> : <PauseIcon />}
-    </Button>
+    <div ref={observeVisibleAnimation} className="al-strip">
+      {[false, true].map((copy) => (
+        <ul key={String(copy)} aria-hidden={copy}>
+          {AGENTS.map(([name, AgentIcon]) => (
+            <li key={name}>
+              <AgentIcon className="size-5" />
+              {name}
+            </li>
+          ))}
+          {PROVIDER_MARKS.map(({ label, icon }) => (
+            <li key={label}>
+              <ProviderPackageIcon icon={icon} className="size-5" />
+              {label}
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
   );
 }
 
@@ -280,7 +284,7 @@ interface StageProps {
   readonly onEnd: () => void;
 }
 
-function Additions({ motion }: { readonly motion: Motion }) {
+function Additions({ still }: { readonly still: boolean }) {
   const gt = useGT();
   const m = useMessages();
   const [ref, onScreen] = useOnScreen();
@@ -292,8 +296,8 @@ function Additions({ motion }: { readonly motion: Motion }) {
   };
   const chapter = CHAPTERS[index]!;
   const stage = {
-    playing: onScreen && !motion.paused && !motion.still,
-    still: motion.still,
+    playing: onScreen && !still,
+    still,
     onEnd: () => open(index + 1),
   };
 
@@ -328,7 +332,6 @@ function Additions({ motion }: { readonly motion: Motion }) {
             ))}
           </ol>
           <div className="mt-4 flex gap-2">
-            <PauseButton motion={motion} />
             <Button
               size="icon-xl"
               variant="outline"
@@ -387,22 +390,18 @@ function Download({
 
 function Downloads({
   installers,
-  motion,
+  still,
 }: {
   readonly installers: Installers;
-  readonly motion: Motion;
+  readonly still: boolean;
 }) {
   const [ref, onScreen] = useOnScreen();
-  const { still, paused } = motion;
-  const step = useSteps(APPROVAL_STEPS, onScreen && !still && !paused);
+  const step = useSteps(TERRIBLE_IDEA_STEPS, onScreen && !still);
   return (
     <section ref={ref} id="download" aria-labelledby="landing-download" className="scroll-mt-20">
-      <div className="flex items-center justify-between gap-4">
-        <h2 id="landing-download" className="text-3xl font-semibold tracking-tight">
-          <T>Get AlCode</T>
-        </h2>
-        <PauseButton motion={motion} />
-      </div>
+      <h2 id="landing-download" className="text-3xl font-semibold tracking-tight">
+        <T>Install it, then go outside</T>
+      </h2>
       <ul className="mt-8 grid gap-10 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
         <Download
           title={<T>Desktop</T>}
@@ -430,22 +429,13 @@ function Downloads({
             Windows
           </Button>
         </Download>
-        {/* The phones tell the same story half a loop apart, so only one of them asks at a time. */}
-        <Download
-          title={<T>iPhone and iPad</T>}
-          demo={<PhoneScene platform="ios" step={still ? 2 : step} />}
-        >
+        <Download title={<T>iPhone and iPad</T>} demo={<PhoneScene platform="ios" step={step} />}>
           <Button size="touch" variant="outline" render={<a href={IOS_APP_URL} />}>
             <AppleIcon />
             <T>Join on TestFlight</T>
           </Button>
         </Download>
-        <Download
-          title="Android"
-          demo={
-            <PhoneScene platform="android" step={still ? 5 : (step + 3) % APPROVAL_STEPS.length} />
-          }
-        >
+        <Download title="Android" demo={<PhoneScene platform="android" step={step} />}>
           <Button size="touch" variant="outline" render={<a href={ANDROID_APP_URL} />}>
             <AndroidIcon />
             <T>Download APK</T>
@@ -566,90 +556,76 @@ export function HostedLanding(props: HostedLandingProps) {
   const installers = useInstallers();
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [heroRef, heroOnScreen] = useOnScreen();
-  const [paused, setPaused] = useState(false);
-  const step = useSteps(APPROVAL_STEPS, heroOnScreen && !still && !paused);
-  const motion: Motion = { still, paused, togglePaused: () => setPaused(!paused) };
+  const step = useSteps(TERRIBLE_IDEA_STEPS, heroOnScreen && !still);
 
   return (
-    <main className="h-dvh w-full scrollbar-gutter-both overflow-x-hidden overflow-y-auto bg-background text-foreground">
-      <header className="mx-auto flex max-w-6xl items-center gap-2 px-5 py-4 sm:px-8">
-        <span className="flex flex-1 items-center gap-2.5 text-lg font-semibold">
-          <img alt="" className="size-7 rounded-md" src={markUrl} width={28} height={28} />
-          AlCode
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label="GitHub"
-          render={<a href={REPOSITORY_URL} />}
-        >
-          <GitHubIcon />
-        </Button>
-        {auth.isSignedIn ? (
-          <Button variant="outline" render={<SettingsLink />}>
-            <T>Settings</T>
+    <main className="al-night dark h-dvh w-full overflow-x-hidden overflow-y-scroll bg-background text-foreground">
+      <div className="al-meadow">
+        <div className="al-grass" data-behind="" />
+        <header className="relative mx-auto flex max-w-6xl items-center gap-2 px-5 py-4 sm:px-8">
+          <span className="flex flex-1 items-center gap-2.5 text-lg font-semibold">
+            <img alt="" className="size-7 rounded-md" src={markUrl} width={28} height={28} />
+            AlCode
+          </span>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="GitHub"
+            render={<a href={REPOSITORY_URL} />}
+          >
+            <GitHubIcon />
           </Button>
-        ) : (
-          <SignInButton auth={auth} size="default">
-            <T>Open web app</T>
-          </SignInButton>
-        )}
-      </header>
-
-      <div className="mx-auto max-w-6xl space-y-24 px-5 pb-20 sm:px-8 lg:space-y-32">
+          {auth.isSignedIn ? (
+            <Button variant="outline" render={<SettingsLink />}>
+              <T>Settings</T>
+            </Button>
+          ) : (
+            <SignInButton auth={auth} size="default">
+              <T>Open web app</T>
+            </SignInButton>
+          )}
+        </header>
         <section
           ref={heroRef}
-          className="grid items-center gap-10 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:pt-16"
+          className="relative mx-auto grid max-w-6xl gap-10 px-5 pt-10 sm:px-8 lg:h-[38rem] lg:grid-cols-2 lg:gap-12 lg:pt-16"
         >
           <div>
-            <h1 className="text-4xl leading-none font-semibold tracking-tight text-balance sm:text-5xl">
-              <T>Start at your desk. Approve from your phone.</T>
+            <h1 className="text-6xl leading-none font-bold tracking-tighter text-balance sm:text-7xl xl:text-8xl">
+              <T>Go touch grass.</T>
             </h1>
-            <p className="mt-5 max-w-md text-lg text-muted-foreground">
+            <p className="mt-6 max-w-md text-lg text-muted-foreground sm:text-xl">
               <T>
-                AlCode runs coding agents on your computer with the subscriptions you already have.
+                AlCode runs your coding agents on your computer. Your phone buzzes when one of them
+                has a terrible idea.
               </T>
             </p>
-            <div className="mt-7 flex flex-wrap gap-2">
+            <div className="mt-8 flex flex-wrap gap-2">
               <PrimaryDownload installers={installers} />
               <Button size="touch" variant="outline" render={<a href={CONNECT_URL} />}>
                 AlCode Connect
               </Button>
             </div>
           </div>
-          <div className="relative">
-            <HeroScene step={still ? 5 : step} />
-            <div className="mt-3 w-fit rounded-lg bg-background sm:absolute sm:bottom-3 sm:left-3 sm:mt-0">
-              <PauseButton motion={motion} />
-            </div>
+          <div className="mx-auto w-full max-w-sm sm:max-w-md lg:max-w-none">
+            <HeroScene step={step} />
           </div>
-          <ul className="flex flex-wrap gap-x-7 gap-y-3 text-sm text-muted-foreground lg:col-span-2">
-            {AGENTS.map(([name, AgentIcon]) => (
-              <li key={name} className="flex items-center gap-2">
-                <AgentIcon className="size-4 shrink-0 text-foreground" />
-                {name}
-              </li>
-            ))}
-          </ul>
         </section>
-        <Additions motion={motion} />
-        <Downloads installers={installers} motion={motion} />
+        <div className="al-grass" />
+      </div>
+
+      <div className="mx-auto max-w-6xl space-y-24 px-5 py-12 sm:px-8 lg:space-y-32">
+        <AgentStrip />
+        <Additions still={still} />
+        <Downloads installers={installers} still={still} />
         <Connect {...props} />
       </div>
 
-      <footer className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border py-8 text-sm text-muted-foreground">
-          <p className="flex-1 basis-72">
-            <T>
-              AlCode is a fork of{" "}
-              <Var>
-                <a className="hover:text-foreground" href="https://github.com/pingdotgg/t3code">
-                  pingdotgg/t3code
-                </a>
-              </Var>
-              . It is independent of <Var>T3 Tools, Inc.</Var>
-            </T>
-          </p>
+      <footer className="al-meadow pt-16 pb-48">
+        <div className="al-grass" data-behind="" />
+        <p className="relative px-5 text-center text-4xl font-bold tracking-tighter text-balance sm:text-6xl">
+          <T>You're still inside.</T>
+        </p>
+        <div className="relative mx-auto mt-14 flex max-w-6xl flex-wrap justify-center gap-x-6 gap-y-2 px-5 text-sm text-muted-foreground sm:px-8">
           <a
             className="hover:text-foreground"
             href={`${REPOSITORY_URL}/blob/nightly/docs/user/README.md`}
@@ -663,6 +639,7 @@ export function HostedLanding(props: HostedLandingProps) {
             <T>Release notes</T>
           </a>
         </div>
+        <div className="al-grass" />
       </footer>
     </main>
   );

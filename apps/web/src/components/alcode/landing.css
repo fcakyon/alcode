@@ -1,8 +1,77 @@
+/* The page is a night outside in every theme. */
+.al-night {
+  color-scheme: dark;
+  --appearance-contrast-target: white;
+  --background: #0f1018;
+  --foreground: #f4f4f5;
+  --popover: #1b1d2c;
+  --popover-foreground: #f4f4f5;
+  --muted-foreground: #c9cad6;
+  --accent: rgb(255 255 255 / 8%);
+  --accent-foreground: #f4f4f5;
+  --border: rgb(255 255 255 / 12%);
+  --input: #3f4259;
+  --primary: oklch(0.571 0.21 264);
+  --primary-foreground: #fff;
+  --ring: #8ea6ff;
+}
+.al-meadow {
+  position: relative;
+  overflow: hidden;
+  background: #161724 url("../../assets/alcode/stars.svg") top center;
+}
+.al-grass {
+  position: absolute;
+  inset: auto 0 0;
+  height: 170px;
+  pointer-events: none;
+  background:
+    url("../../assets/alcode/grass-front.svg") bottom left repeat-x,
+    url("../../assets/alcode/grass-mid.svg") bottom left repeat-x;
+}
+.al-grass[data-behind] {
+  background: url("../../assets/alcode/grass-back.svg") bottom left repeat-x;
+}
+@media (width < 64rem) {
+  .al-grass {
+    background-size: auto 5rem;
+  }
+  .al-grass[data-behind] {
+    background-size: auto 7rem;
+  }
+}
+
+/* Agent logos sliding past. Only the transform moves, so nothing repaints. */
+.al-strip {
+  display: flex;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 4rem calc(100% - 4rem), transparent);
+}
+.al-strip ul {
+  display: flex;
+  flex-shrink: 0;
+  min-width: 100%;
+  justify-content: space-between;
+  gap: 2.5rem;
+  padding-right: 2.5rem;
+  animation: al-slide 45s linear infinite var(--visible-animation-state, paused);
+}
+.al-strip li {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  white-space: nowrap;
+}
+@keyframes al-slide {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
 /* Scenes of the hosted landing page. Each one is drawn on a canvas 100em wide, so it scales with its box. */
 .al-scene {
   container-type: inline-size;
   position: relative;
-  overflow: hidden;
   user-select: none;
 }
 .al-canvas {
@@ -19,65 +88,107 @@
 .al-phone {
   position: absolute;
   width: 27em;
-  height: 56em;
-  border-radius: 4.4em;
-  background: #050507;
-  border: 0.45em solid #22232e;
+  height: 56.3em;
+  border-radius: 3.4em;
+  background: #2b2d38;
   box-shadow: 0 2.4em 5em rgb(8 10 24 / 0.38);
+}
+.al-phone[data-platform="ios"] {
+  border-radius: 4.7em;
+  background: linear-gradient(100deg, #f4f5f7, #a9adb5 12%, #d9dbe0 50%, #a4a8b0 90%, #eceef1);
+}
+/* Side buttons: action and volume on the left, power on the right. */
+.al-phone[data-platform="ios"]::before,
+.al-phone[data-platform="ios"]::after {
+  content: "";
+  position: absolute;
+  top: 10em;
+  left: -0.2em;
+  width: 0.2em;
+  height: 1.9em;
+  border-radius: 0.2em 0 0 0.2em;
+  background: #b9bcc4;
+  box-shadow:
+    0 3.6em #b9bcc4,
+    0 5.4em #b9bcc4,
+    0 7.8em #b9bcc4,
+    0 9.6em #b9bcc4;
+}
+.al-phone[data-platform="ios"]::after {
+  top: 15em;
+  left: 100%;
+  height: 6em;
+  border-radius: 0 0.2em 0.2em 0;
+  box-shadow: none;
+}
+.al-glass {
+  background: #000;
+  position: absolute;
+  inset: 0.25em;
   overflow: hidden;
+  border: 0.42em solid #000;
+  border-radius: calc(3.4em - 0.25em);
 }
-.al-phone[data-platform="android"] {
-  border-radius: 3.2em;
+.al-phone[data-platform="ios"] .al-glass {
+  border-radius: calc(4.7em - 0.25em);
 }
-:where(.al-phone, .al-window) :where(p) {
+.al-camera {
+  position: absolute;
+  top: 1.1em;
+  left: 50%;
+  width: 1.3em;
+  height: 1.3em;
+  translate: -50%;
+  border-radius: 2em;
+  background: #000;
+}
+.al-phone[data-platform="ios"] .al-camera {
+  width: 5.8em;
+  height: 2em;
+}
+.al-phone :where(p) {
   margin: 0;
 }
 .al-status {
   position: absolute;
-  inset: 1.3em 2em auto;
+  inset: 1.05em 1.7em auto;
   display: flex;
-  justify-content: space-between;
-  font-size: 1.25em;
-  font-weight: 600;
-  z-index: 3;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 1.2em;
+}
+.al-status svg {
+  height: 0.85em;
 }
 .al-lock {
   position: absolute;
   inset: 0;
-  background: #1d3fbb;
-  transition:
-    transform 0.7s,
-    opacity 0.4s;
+  background: linear-gradient(165deg, #7aa2ff, #2447e6 45%, #0c1a66);
 }
 .al-phone[data-platform="android"] .al-lock {
   background: #16624f;
 }
-.al-lock[data-away] {
-  transform: translateY(-100%);
-}
-.al-clock {
-  margin-top: 1.05em;
-  text-align: center;
-  font-size: 6.4em;
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
 .al-date {
-  margin-top: 6.6em;
-  margin-bottom: -5.6em;
+  padding-top: 4.4em;
   text-align: center;
   font-size: 1.35em;
-  font-weight: 500;
+  font-weight: 600;
+}
+.al-clock {
+  text-align: center;
+  font-size: 7.4em;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
 }
 .al-card {
   background: #17181f;
   border-radius: 2em;
   padding: 1.3em 1.4em;
 }
-.al-lock > div {
+.al-notice {
   position: absolute;
-  inset: auto 1.1em 5em;
+  inset: 17em 1.1em auto;
 }
 .al-row {
   display: flex;
@@ -168,55 +279,34 @@
   flex: none;
 }
 
-/* The phone app */
-.al-app {
-  position: absolute;
-  inset: 0;
-  padding: 4.6em 1.4em 1.4em;
-  background: #050507;
-  display: flex;
-  flex-direction: column;
+/* A notification that asks to run something terrible. */
+.al-ask {
+  background: rgb(16 17 27 / 95%);
 }
-.al-app h4 {
-  margin: 0;
-  font-size: 1.7em;
-  font-weight: 600;
-}
-.al-bubble {
-  align-self: flex-end;
-  max-width: 88%;
-  margin-top: 1.6em;
-  padding: 0.75em 1em;
-  border-radius: 1.2em;
-  background: #24252d;
-  font-size: 1.3em;
-}
-.al-reply {
-  margin-top: 1.4em;
-  font-size: 1.3em;
-}
-.al-sheet {
-  margin-top: auto;
-  background: #17181f;
-  border-radius: 1.8em;
-  padding: 1.4em;
-  transition:
-    transform 0.6s,
-    opacity 0.35s;
-}
-.al-sheet[data-away] {
-  transform: translateY(115%);
-  opacity: 0;
-}
-.al-sheet code {
+.al-ask strong {
   display: block;
-  margin: 0.5em 0 1em;
-  font-size: 1.25em;
-  color: #a1a1aa;
+  margin-top: 0.6em;
+  font-size: 1.6em;
+  line-height: 1.25;
 }
-.al-allow {
+.al-ask code {
+  display: block;
+  margin: 0.6em 0;
+  padding: 0.6em 0.7em;
+  border-radius: 0.7em;
+  background: #24263a;
+  font-size: 1.35em;
+  font-weight: 600;
+  color: #ffb35c;
+}
+.al-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8em;
+}
+.al-answers > div {
   border-radius: 99em;
-  background: #2f6bff;
+  background: #303349;
   padding: 0.75em;
   text-align: center;
   font-size: 1.35em;
@@ -225,58 +315,14 @@
     transform 0.2s,
     background-color 0.2s;
 }
-.al-allow[data-pressed] {
-  transform: scale(0.95);
-  background: #1d4fd0;
+.al-answers > div + div {
+  background: #f4f4f5;
+  color: #161724;
 }
-.al-line {
-  transition:
-    opacity 0.4s,
-    transform 0.5s;
+.al-answers > [data-pressed] {
+  transform: scale(0.94);
+  background: #dc2646;
 }
-.al-line[data-off] {
-  opacity: 0;
-  transform: translateY(0.6em);
-}
-
-/* The desktop window in the opening scene */
-.al-window {
-  position: absolute;
-  background: #0b0b0f;
-  border: 0.12em solid #2b2c37;
-  border-radius: 1.4em;
-  box-shadow: 0 2.4em 5em rgb(8 10 24 / 0.38);
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 20em 1fr;
-}
-.al-side {
-  border-right: 0.1em solid #22232c;
-  padding: 1.6em 1em;
-}
-.al-thread {
-  padding: 0.9em 1em;
-  border-radius: 0.9em;
-}
-.al-thread[data-open] {
-  background: #1e1f27;
-}
-.al-thread .al-row {
-  font-size: 1.15em;
-}
-.al-main {
-  padding: 1.8em 2.2em;
-}
-.al-term {
-  margin-top: 1.4em;
-  border-radius: 1em;
-  background: #15161c;
-  padding: 1.1em 1.3em;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 1.15em;
-  line-height: 1.7;
-}
-
 /* Widgets */
 .al-bar {
   position: relative;
@@ -369,6 +415,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .al-strip {
+    mask-image: none;
+  }
+  .al-strip ul {
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 1rem 2.5rem;
+    animation: none;
+  }
+  .al-strip ul[aria-hidden="true"] {
+    display: none;
+  }
   .al-scene *,
   .al-field {
     animation: none;
