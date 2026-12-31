@@ -5,3 +5,8 @@ export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITOR
 export const LATEST_RELEASE_PAGE_URL = `${CLI_RELEASES_PAGE_URL}/latest`;
 export const IOS_APP_URL = "https://testflight.apple.com/join/RPrt86Cp";
 export const ANDROID_APP_URL = `${CLI_RELEASES_PAGE_URL}/download/android-nightly/AlCode-android.apk`;
+
+const INSTALLER = "https://alcode.akyonlabs.com/install";
+export const CLI_INSTALL_SCRIPT = `${INSTALLER}.sh`;
+export const CLI_INSTALL_COMMAND = `curl -fsSL ${CLI_INSTALL_SCRIPT} | sh`;
+export const WINDOWS_INSTALL_COMMAND = `irm ${INSTALLER}.ps1 | iex`;

@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>AlCode legal: privacy, terms and security</title>
+    <meta
+      name="description"
+      content="How AlCode handles your data, the license it ships under, its warranty disclaimer and how to report a security problem."
+    />
+    <!-- The release build turns the upstream product name into AlCode. Its &nbsp; keeps the name as written. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #fff;
+        --ink: #18181b;
+        --muted: #5b5b66;
+        --line: #e4e4e7;
+        --inset: #f7f7f8;
+        --link: #2447c8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #0f1018;
+          --ink: #f4f4f5;
+          --muted: #b3b5c4;
+          --line: #2b2d3d;
+          --inset: #171824;
+          --link: #9db2ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          16px/1.65 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        overflow-wrap: break-word;
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 3px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+        border-radius: 3px;
+      }
+      .page {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 0 20px 64px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        margin: 12px 0 28px;
+        color: inherit;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .brand svg {
+        flex: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 32px;
+      }
+      h2 {
+        margin: 0 0 16px;
+        font-size: 24px;
+      }
+      h3 {
+        margin: 32px 0 8px;
+        font-size: 17px;
+      }
+      p,
+      ul,
+      dl {
+        margin: 0 0 16px;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      li + li {
+        margin-top: 6px;
+      }
+      .intro {
+        max-width: 42rem;
+      }
+      .date {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .contents {
+        margin: 28px 0 40px;
+        padding: 8px 0;
+        border-block: 1px solid var(--line);
+      }
+      .contents ul {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 16px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .contents li {
+        margin: 0;
+      }
+      .contents a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      main {
+        min-width: 0;
+        max-width: 42rem;
+      }
+      section {
+        scroll-margin-top: 24px;
+      }
+      section + section {
+        margin-top: 48px;
+        padding-top: 40px;
+        border-top: 1px solid var(--line);
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 2px 0 14px;
+      }
+      code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.875em;
+        overflow-wrap: anywhere;
+      }
+      .license {
+        margin: 20px 0;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--inset);
+        font-size: 14px;
+      }
+      .license p:last-child {
+        margin-bottom: 0;
+      }
+      footer {
+        margin-top: 56px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 14px;
+      }
+      @media (min-width: 52rem) {
+        .page {
+          padding-inline: 32px;
+        }
+        .layout {
+          display: grid;
+          grid-template-columns: 10rem minmax(0, 42rem);
+          gap: 56px;
+          margin-top: 48px;
+        }
+        .contents {
+          position: sticky;
+          top: 24px;
+          align-self: start;
+          margin: 0;
+          padding: 0;
+          border: 0;
+        }
+        .contents ul {
+          display: block;
+        }
+      }
+      @media print {
+        .contents {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="brand" href="/" translate="no">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" fill="#161724" />
+            <path
+              transform="translate(6 13) scale(.18)"
+              d="M8 198 103 12h44L49 198Z M158 12h8v186h-38v-38H83l19-38h26V71Z M184 12h39v186h-39Z M235 161h51v37h-51Z"
+              fill="#f4f4f5"
+            />
+          </svg>
+          AlCode
+        </a>
+        <div class="intro">
+          <h1>Legal</h1>
+          <p>
+            AlCode is an open source app from Akyon Labs that runs coding agents on your own
+            computer. This page explains where your data goes, what the license allows and how to
+            report a security problem.
+          </p>
+          <p class="date">Updated <time datetime="2026-12-31">December 31, 2026</time></p>
+        </div>
+      </header>
+
+      <div class="layout">
+        <nav class="contents" aria-label="On this page">
+          <ul>
+            <li><a href="#privacy">Privacy</a></li>
+            <li><a href="#terms">Terms</a></li>
+            <li><a href="#liability">Liability</a></li>
+            <li><a href="#security">Security</a></li>
+          </ul>
+        </nav>
+
+        <main>
+          <section id="privacy" aria-labelledby="privacy-title">
+            <h2 id="privacy-title">Privacy</h2>
+            <p>
+              Your threads and projects live on the computer that runs AlCode. Data leaves it when
+              an agent contacts its provider, when you connect from another device and when you use
+              the online features below.
+            </p>
+
+            <h3>On your devices</h3>
+            <p>
+              The computer running AlCode stores threads, settings and logs, by default in the
+              <code>.t3</code> folder in your home folder. The web and mobile apps keep connection
+              details, drafts and copies of recent threads on the device you use.
+            </p>
+
+            <h3>Agents and AI providers</h3>
+            <p>
+              The agent you choose sends your prompts, attachments and the project content it reads
+              to its AI provider. This happens through your own account or API key, and that
+              provider’s terms and privacy policy apply.
+            </p>
+            <p>Some optional features also send content to a provider:</p>
+            <ul>
+              <li>
+                Generated titles, branch names, commit messages and pull request text use the text
+                generation model selected in Settings.
+              </li>
+              <li>
+                Cloud transcription sends your recording to the service you set up. Transcript
+                cleanup sends the transcript and the surrounding draft to a text model.
+              </li>
+            </ul>
+
+            <h3>Analytics</h3>
+            <p>
+              AlCode has no default analytics destination. Usage events and agent feedback are sent
+              only if the person running the server sets both a telemetry host and a key. They then
+              go to that host, whose operator decides how long to keep them.
+            </p>
+            <p>
+              Usage events leave out prompts, replies, file contents and repository names. They can
+              include device and app details, provider and model, tool names, timings and token
+              counts. The Full level adds more, including custom model names and error reports.
+              Agent feedback is separate and can include conversation text that you review and
+              approve.
+            </p>
+            <p>
+              The Connect relay does not accept mobile crash reports and does not forward connection
+              traces to an analytics service.
+            </p>
+            <p>
+              Choose Off, Minimal or Full in
+              <strong>Settings → General → Privacy &amp; telemetry</strong> on web or desktop.
+            </p>
+
+            <h3>AlCode Connect</h3>
+            <p>
+              Connect is optional. It lets you reach your computers from other devices. Akyon Labs
+              runs its sign-in service and relay, which handle:
+            </p>
+            <dl>
+              <dt>Your account</dt>
+              <dd>
+                Your email address, sign-in methods and approved devices. You can sign in with
+                email, Google, GitHub, Apple or Hugging Face.
+              </dd>
+              <dt>Your computers and phones</dt>
+              <dd>
+                Computer names, public keys, connection addresses, notification preferences and the
+                tokens needed to deliver notifications.
+              </dd>
+              <dt>Agent activity</dt>
+              <dd>
+                Project and thread titles, model names and status, when
+                <strong>Publish agent activity</strong> is on. Turn it off for each computer in
+                <strong>Settings → Sharing &amp; access</strong>.
+              </dd>
+              <dt>Webhooks</dt>
+              <dd>
+                Requests for your automations pass through the relay. If you turn on offline
+                holding, it can keep them for up to 24 hours.
+              </dd>
+            </dl>
+            <p>
+              Connect runs on servers at Netcup. When a direct connection is unavailable, traffic
+              between your devices passes through a Cloudflare tunnel. Amazon SES sends account
+              emails. Apple and Google deliver phone notifications.
+            </p>
+
+            <h3>Other connections</h3>
+            <ul>
+              <li>
+                Cloudflare serves the hosted web app and receives the requests your browser makes.
+              </li>
+              <li>
+                Update checks contact release services such as GitHub and npm, which receive your IP
+                address.
+              </li>
+              <li>
+                AlCode can load icons for public websites from Google, which receives the site’s
+                hostname. Images in messages load from the site that hosts them.
+              </li>
+              <li>
+                Anyone you give a guest link to can read that thread, including its files, reasoning
+                and command output.
+              </li>
+            </ul>
+
+            <h3>Removing your data</h3>
+            <p>
+              Data on your devices is yours to delete. Uninstalling the desktop app can leave the
+              <code>.t3</code> folder behind. To remove a computer from Connect, run
+              <code>t3 connect unlink</code> on it.
+            </p>
+            <p>
+              To ask about your Connect data or request its deletion, open
+              <a href="https://akyonlabs.com/">akyonlabs.com</a> and choose
+              <strong>Contact</strong>. Deleting a Connect account removes its linked computers and
+              phone registrations from the relay. The relay keeps the account ID and deletion dates
+              as a record. For data held by an AI provider, contact that provider.
+            </p>
+          </section>
+
+          <section id="terms" aria-labelledby="terms-title">
+            <h2 id="terms-title">Terms</h2>
+            <p>
+              AlCode’s source code is available under the MIT License. You may use, copy, change,
+              share and sell it, as long as you keep the copyright and permission notice with copies
+              or substantial portions of the software.
+            </p>
+            <div class="license">
+              <p><strong>MIT License</strong></p>
+              <p>Copyright (c) 2026 T3 Tools Inc.</p>
+              <p>
+                Permission is hereby granted, free of charge, to any person obtaining a copy of this
+                software and associated documentation files (the "Software"), to deal in the
+                Software without restriction, including without limitation the rights to use, copy,
+                modify, merge, publish, distribute, sublicense, and/or sell copies of the Software,
+                and to permit persons to whom the Software is furnished to do so, subject to the
+                following conditions:
+              </p>
+              <p>
+                The above copyright notice and this permission notice shall be included in all
+                copies or substantial portions of the Software.
+              </p>
+            </div>
+            <p>
+              The license continues with the disclaimer under <a href="#liability">Liability</a>.
+              Agents, AI providers and other services you connect have their own terms.
+            </p>
+            <p>
+              AlCode is an unofficial fork based on the T3&nbsp;Code source code. It is not
+              affiliated with, endorsed by or maintained by T3 Tools, Inc. The MIT License does not
+              grant rights to that company’s names, logos or branding.
+            </p>
+            <p>
+              <a href="https://github.com/fcakyon/alcode">View the source code on GitHub</a>
+            </p>
+          </section>
+
+          <section id="liability" aria-labelledby="liability-title">
+            <h2 id="liability-title">Liability</h2>
+            <p>
+              AlCode comes without a warranty. Agents can change files and run commands on your
+              computer, so review their work and choose permissions that suit the project.
+            </p>
+            <p>This is the disclaimer from the MIT License:</p>
+            <div class="license">
+              <p>
+                THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+                INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+                PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+                HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+                CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+                OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+              </p>
+            </div>
+          </section>
+
+          <section id="security" aria-labelledby="security-title">
+            <h2 id="security-title">Security</h2>
+            <p>
+              Report a vulnerability privately. Open
+              <a href="https://akyonlabs.com/">akyonlabs.com</a>, choose
+              <strong>Contact</strong> and say that your message is a security report for AlCode.
+              Please don’t post the details in a public GitHub issue. Private vulnerability
+              reporting is not enabled on the GitHub repository.
+            </p>
+            <p>A useful report includes:</p>
+            <ul>
+              <li>the AlCode version and the platform you used</li>
+              <li>the steps that reproduce the problem</li>
+              <li>what someone could access or change</li>
+            </ul>
+            <p>Leave out passwords, tokens and other people’s data.</p>
+
+            <h3>If you lose a device</h3>
+            <p>
+              A device with full access can do anything your user account can do on the connected
+              computer. Revoke a lost device in
+              <strong>Settings → Sharing &amp; access</strong>.
+            </p>
+          </section>
+        </main>
+      </div>
+
+      <footer>AlCode is made by <a href="https://akyonlabs.com/">Akyon Labs</a>.</footer>
+    </div>
+  </body>
+</html>
