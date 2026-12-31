@@ -47,5 +47,13 @@ jobs:
       - name: Verify the hosted application and Apple association
         working-directory: apps/web
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-all-errors https://alcode.akyonlabs.com/.well-known/apple-app-site-association | cmp - dist/.well-known/apple-app-site-association
-          curl --fail --silent --show-error --retry 5 --retry-all-errors -H 'Sec-Fetch-Mode: navigate' https://alcode.akyonlabs.com/connect | cmp - dist/index.html
+          # Cloudflare can serve the previous deploy for some seconds after publishing.
+          matches() {
+            for wait in 5 10 20 30 0; do
+              if curl --fail --silent --show-error -H 'Sec-Fetch-Mode: navigate' "https://alcode.akyonlabs.com$1" | cmp - "$2"; then return 0; fi
+              sleep "$wait"
+            done
+            return 1
+          }
+          matches /.well-known/apple-app-site-association dist/.well-known/apple-app-site-association
+          matches /connect dist/index.html

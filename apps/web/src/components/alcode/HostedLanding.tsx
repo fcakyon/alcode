@@ -1,11 +1,10 @@
 /* oxlint-disable shadcn/no-arbitrary-values, shadcn/no-unknown-classes -- the demo stages share the palette and stylesheet of landing.css */
 import {
   ANDROID_APP_URL,
-  cliReleaseIndexPageUrl,
   CLI_RELEASE_REPOSITORY,
   CLI_RELEASES_PAGE_URL,
   IOS_APP_URL,
-} from "@t3tools/shared/cliRelease";
+} from "@t3tools/shared/releasePages";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "lucide-react";
@@ -15,6 +14,7 @@ import approvalsUrl from "../../assets/alcode/approvals.mp4";
 import approvalsPosterUrl from "../../assets/alcode/approvals.webp";
 import creditsUrl from "../../assets/alcode/credits.mp4";
 import creditsPosterUrl from "../../assets/alcode/credits.webp";
+import desktopSmallUrl from "../../assets/alcode/desktop-800.webp";
 import desktopUrl from "../../assets/alcode/desktop.webp";
 import pluginsUrl from "../../assets/alcode/plugins.mp4";
 import pluginsPosterUrl from "../../assets/alcode/plugins.webp";
@@ -189,14 +189,14 @@ function useInstallers() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the current installer addresses once from GitHub
   useEffect(() => {
     const controller = new AbortController();
-    fetch(cliReleaseIndexPageUrl(1, 20), { signal: controller.signal })
+    fetch(`https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases/latest`, {
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) return;
-        const releases = (await response.json()) as ReadonlyArray<{
+        const { assets } = (await response.json()) as {
           assets: ReadonlyArray<{ name: string; browser_download_url: string }>;
-        }>;
-        // AgentCore and Android have releases of their own, without installers.
-        const assets = releases.flatMap((release) => release.assets);
+        };
         const find = (suffix: string) =>
           assets.find(({ name }) => name.endsWith(suffix))?.browser_download_url ??
           CLI_RELEASES_PAGE_URL;
@@ -412,6 +412,8 @@ function Downloads({
                 alt=""
                 className="h-full w-auto max-w-none rounded-tl-lg"
                 src={desktopUrl}
+                srcSet={`${desktopSmallUrl} 800w, ${desktopUrl} 1488w`}
+                sizes="454px"
                 width={1488}
                 height={1204}
                 loading="lazy"
@@ -529,27 +531,17 @@ function Connect({ auth, computers, SettingsLink }: HostedLandingProps) {
   );
 }
 
-/** The download for the visitor's own device, or the list of all of them. */
+/** The desktop app, which runs the agents. Phones get their apps from the downloads below. */
 function PrimaryDownload({ installers }: { readonly installers: Installers }) {
-  const downloads: Record<string, readonly [string, Icon, ReactNode]> = {
-    iOS: [IOS_APP_URL, AppleIcon, <T key="iOS">Join on TestFlight</T>],
-    Android: [ANDROID_APP_URL, AndroidIcon, <T key="Android">Download APK</T>],
-    macOS: [installers.macOS, AppleIcon, <T key="macOS">Download for macOS</T>],
-    Windows: [installers.Windows, WindowsIcon, <T key="Windows">Download for Windows</T>],
-  };
-  const own = downloads[browserClientOs(navigator) ?? ""];
-  if (own === undefined) {
-    return (
-      <Button size="touch" render={<a href="#download" />}>
-        <T>See all downloads</T>
-      </Button>
-    );
-  }
-  const [href, OsIcon, label] = own;
-  return (
-    <Button size="touch" render={<a href={href} />}>
-      <OsIcon />
-      {label}
+  return browserClientOs(navigator) === "Windows" ? (
+    <Button size="touch" render={<a href={installers.Windows} />}>
+      <WindowsIcon />
+      <T>Download for Windows</T>
+    </Button>
+  ) : (
+    <Button size="touch" render={<a href={installers.macOS} />}>
+      <AppleIcon />
+      <T>Download for macOS</T>
     </Button>
   );
 }
@@ -593,9 +585,6 @@ export function HostedLanding(props: HostedLandingProps) {
         >
           <GitHubIcon />
         </Button>
-        <Button variant="ghost" className="max-sm:hidden" render={<a href={CONNECT_URL} />}>
-          AlCode Connect
-        </Button>
         {auth.isSignedIn ? (
           <Button variant="outline" render={<SettingsLink />}>
             <T>Settings</T>
@@ -623,8 +612,8 @@ export function HostedLanding(props: HostedLandingProps) {
             </p>
             <div className="mt-7 flex flex-wrap gap-2">
               <PrimaryDownload installers={installers} />
-              <Button size="touch" variant="outline" render={<a href="#connect" />}>
-                <T>Connect a computer</T>
+              <Button size="touch" variant="outline" render={<a href={CONNECT_URL} />}>
+                AlCode Connect
               </Button>
             </div>
           </div>

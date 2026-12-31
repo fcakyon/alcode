@@ -439,7 +439,11 @@ export default defineConfig(({ command, mode }) => {
     assetsInclude: ["**/*.wasm"],
     plugins: [
       bootstrapTitlePlugin(),
-      hostedPagePlugin(configuredHostedAppChannel ? configuredHostedAppUrl : undefined),
+      hostedPagePlugin(
+        configuredHostedAppChannel && configuredRelayUrl && !configuredClerkPublishableKey
+          ? configuredHostedAppUrl
+          : undefined,
+      ),
       devCompressionPlugin(),
       desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),

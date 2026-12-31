@@ -1,6 +1,7 @@
 import "../../i18n/initializeI18n";
 import { GTProvider, setLocale } from "gt-react";
 import { StrictMode, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import "@fontsource-variable/inter";
@@ -58,11 +59,14 @@ export async function startLanding(): Promise<void> {
     await restoreAkyonSession();
     startAkyonSignIn();
   };
-  root.render(
-    <StrictMode>
-      <GTProvider>
-        <StandaloneLanding openApp={openApp} />
-      </GTProvider>
-    </StrictMode>,
+  flushSync(() =>
+    root.render(
+      <StrictMode>
+        <GTProvider>
+          <StandaloneLanding openApp={openApp} />
+        </GTProvider>
+      </StrictMode>,
+    ),
   );
+  delete document.documentElement.dataset.landing;
 }
