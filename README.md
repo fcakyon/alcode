@@ -35,7 +35,7 @@ Use your existing agent subscription or API key. AlCode is free and open source.
 ## What AlCode adds
 
 <p align="center">
-  <img src="./.github/readme/alcode-features.webp" width="100%" alt="Six AlCode features in turn: agent status on iPhone and Android lock screens, usage pace widgets, the Mac menu bar panel, approvals with full commands and diffs, API and Google Dev credits, and Antigravity plugins in the $ menu" />
+  <img src="./.github/readme/alcode-features.webp" width="100%" alt="Six AlCode features in turn: agent status on iPhone and Android lock screens, usage pace widgets, the Mac menu bar panel, approvals with diffs for Claude and Antigravity edits, API and Google Dev credits, and Antigravity plugins in the $ menu" />
 </p>
 
 - **Agents on your lock screen.** [Live Activities](./docs/user/remote-access.md#mobile-notifications) on iPhone start while the app is closed. Android shows up to five threads in one live notification.
