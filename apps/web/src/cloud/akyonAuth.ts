@@ -90,10 +90,10 @@ export function akyonIssuer(): string {
 const setUser = (user: AkyonUser | null) =>
   appAtomRegistry.set(akyonAuthStateAtom, { status: "ready", user });
 
-export function restoreAkyonSession(): void {
+export async function restoreAkyonSession(): Promise<void> {
   if (appAtomRegistry.get(akyonAuthStateAtom).status === "ready") return;
   appAtomRegistry.set(akyonAuthStateAtom, { status: "loading" });
-  akyonSession()
+  await akyonSession()
     .restore()
     .then(setUser, () => {
       appAtomRegistry.set(akyonAuthStateAtom, { status: "failed" });

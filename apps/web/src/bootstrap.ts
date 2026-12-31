@@ -1,3 +1,4 @@
+import { isFirstHostedVisit } from "./components/alcode/firstVisit";
 import { showBootError } from "./lib/bootError";
 import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 
@@ -11,8 +12,11 @@ for (const name of ["dispose", "asyncDispose"] as const) {
 }
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-export const boot = import("./main")
-  .then(({ startup }) => startup)
+export const boot = isFirstHostedVisit()
+  .then(async (firstVisit) => {
+    if (firstVisit) return (await import("./components/alcode/startLanding")).startLanding();
+    return (await import("./main")).startup;
+  })
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);
   });

@@ -31,7 +31,7 @@ import {
 } from "../state/environments";
 import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../state/shell";
 
-const HostedLanding = lazy(() => import("../components/alcode/HostedLanding"));
+const AppLanding = lazy(() => import("../components/alcode/AppLanding"));
 
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
@@ -43,7 +43,7 @@ function ChatIndexRouteView() {
   if (showsHostedLanding) {
     return (
       <Suspense fallback={null}>
-        <HostedLanding />
+        <AppLanding />
       </Suspense>
     );
   }

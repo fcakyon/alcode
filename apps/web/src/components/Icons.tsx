@@ -1,5 +1,5 @@
 import React, { type ReactNode, type SVGProps, useId } from "react";
-import { cn } from "~/lib/utils";
+import { cn } from "~/lib/cn";
 
 import { CLAUDE_LOGO_PATH, OPENAI_LOGO_PATH } from "./logoPaths";
 
