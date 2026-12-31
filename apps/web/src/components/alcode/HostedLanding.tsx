@@ -1,5 +1,4 @@
 /* oxlint-disable shadcn/no-arbitrary-values, shadcn/no-unknown-classes -- the demo stages share the palette and stylesheet of landing.css */
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   ANDROID_APP_URL,
   cliReleaseIndexPageUrl,
@@ -7,10 +6,10 @@ import {
   CLI_RELEASES_PAGE_URL,
   IOS_APP_URL,
 } from "@t3tools/shared/cliRelease";
-import { Link } from "@tanstack/react-router";
+import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
 import approvalsUrl from "../../assets/alcode/approvals.mp4";
 import approvalsPosterUrl from "../../assets/alcode/approvals.webp";
@@ -20,14 +19,12 @@ import desktopUrl from "../../assets/alcode/desktop.webp";
 import pluginsUrl from "../../assets/alcode/plugins.mp4";
 import pluginsPosterUrl from "../../assets/alcode/plugins.webp";
 import markUrl from "../../../../../assets/alcode/mark.svg";
-import { useCloudAuth } from "~/cloud/cloudAuth";
-import { resolveCloudPublicConfig } from "~/cloud/publicConfig";
+import type { CloudAuth } from "~/cloud/cloudAuth";
 import { browserClientOs } from "~/connection/clientMetadata";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { isPageInView, subscribePageInView } from "~/lib/documentActivity";
 import { observeIntersection } from "~/lib/observeIntersection";
-import { cn } from "~/lib/utils";
-import { CloudEnvironmentConnectRows } from "../cloud/CloudEnvironmentConnectList";
+import { cn } from "~/lib/cn";
 import {
   AndroidIcon,
   AntigravityIcon,
@@ -49,7 +46,8 @@ import {
 } from "./landingScenes";
 
 /** The relay's own site, where people manage their account and devices. */
-const CONNECT_URL = resolveCloudPublicConfig().relayUrl ?? undefined;
+const CONNECT_URL =
+  normalizeSecureRelayUrl(import.meta.env.VITE_T3CODE_RELAY_URL ?? "") ?? undefined;
 const REPOSITORY_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}`;
 
 const WindowsIcon: Icon = (props) => (
@@ -456,14 +454,17 @@ function Downloads({
   );
 }
 
+type Auth = Pick<CloudAuth, "isLoaded" | "isSignedIn" | "loadFailed" | "openSignIn">;
+
 function SignInButton({
+  auth: { isLoaded, loadFailed, openSignIn },
   size,
   children,
 }: {
+  readonly auth: Auth;
   readonly size: "default" | "touch";
   readonly children?: ReactNode;
 }) {
-  const { isLoaded, loadFailed, openSignIn } = useCloudAuth();
   return (
     <Button
       size={size}
@@ -476,11 +477,7 @@ function SignInButton({
   );
 }
 
-function Connect() {
-  const { isSignedIn } = useCloudAuth();
-  // The connection runtime adds compatible computers by itself, which unmounts this page.
-  // A checkbox adds one it left out: a computer removed on this device earlier.
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<EnvironmentId>>(() => new Set());
+function Connect({ auth, computers, SettingsLink }: HostedLandingProps) {
   return (
     <section
       id="connect"
@@ -507,34 +504,15 @@ function Connect() {
           </T>
         </li>
         <li className="pl-2">
-          {isSignedIn ? (
-            <CloudEnvironmentConnectRows
-              primaryEnvironmentId={null}
-              savedEnvironments={[]}
-              refreshWhileEmpty
-              selection={{
-                selectedIds,
-                onChange: (environmentId, selected) =>
-                  setSelectedIds((current) => {
-                    const next = new Set(current);
-                    if (selected) next.add(environmentId);
-                    else next.delete(environmentId);
-                    return next;
-                  }),
-              }}
-              empty={
-                <p className="text-muted-foreground">
-                  <T>Waiting for your computer…</T>
-                </p>
-              }
-            />
+          {auth.isSignedIn ? (
+            computers
           ) : (
             <>
               <p>
                 <T>Sign in here with the same account.</T>
               </p>
               <div className="mt-3">
-                <SignInButton size="touch" />
+                <SignInButton auth={auth} size="touch" />
               </div>
             </>
           )}
@@ -543,9 +521,7 @@ function Connect() {
       <p className="text-sm text-muted-foreground lg:col-start-2">
         <T>
           No account?{" "}
-          <Link className="underline underline-offset-2" to="/settings/connections">
-            Add a pairing link
-          </Link>{" "}
+          <SettingsLink className="underline underline-offset-2">Add a pairing link</SettingsLink>{" "}
           instead.
         </T>
       </p>
@@ -578,9 +554,23 @@ function PrimaryDownload({ installers }: { readonly installers: Installers }) {
   );
 }
 
-/** Front page of the hosted app for a browser that has no computer yet. */
-export default function HostedLanding() {
-  const { isSignedIn } = useCloudAuth();
+export interface HostedLandingProps {
+  readonly auth: Auth;
+  /** The signed-in account's computers. */
+  readonly computers?: ReactNode;
+  /** Opens the connection settings, where a pairing link goes. */
+  readonly SettingsLink: ComponentType<{
+    readonly className?: string;
+    readonly children?: ReactNode;
+  }>;
+}
+
+/**
+ * Front page of the hosted app for a browser that has no computer yet. It also runs without the
+ * app (see startLanding.tsx), so import nothing here that reaches the app's state.
+ */
+export function HostedLanding(props: HostedLandingProps) {
+  const { auth, SettingsLink } = props;
   const installers = useInstallers();
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [heroRef, heroOnScreen] = useOnScreen();
@@ -606,12 +596,12 @@ export default function HostedLanding() {
         <Button variant="ghost" className="max-sm:hidden" render={<a href={CONNECT_URL} />}>
           AlCode Connect
         </Button>
-        {isSignedIn ? (
-          <Button variant="outline" render={<Link to="/settings/connections" />}>
+        {auth.isSignedIn ? (
+          <Button variant="outline" render={<SettingsLink />}>
             <T>Settings</T>
           </Button>
         ) : (
-          <SignInButton size="default">
+          <SignInButton auth={auth} size="default">
             <T>Open web app</T>
           </SignInButton>
         )}
@@ -655,7 +645,7 @@ export default function HostedLanding() {
         </section>
         <Additions motion={motion} />
         <Downloads installers={installers} motion={motion} />
-        <Connect />
+        <Connect {...props} />
       </div>
 
       <footer className="mx-auto max-w-6xl px-5 sm:px-8">

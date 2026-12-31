@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import menuBarUrl from "../../assets/alcode/menu-bar.webp";
 import markUrl from "../../../../../assets/alcode/mark.svg";
-import { cn } from "~/lib/utils";
+import { cn } from "~/lib/cn";
 import { AntigravityIcon, ClaudeAI, OpenAI } from "../Icons";
 import "./landing.css";
 
