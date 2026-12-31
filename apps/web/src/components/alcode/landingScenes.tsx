@@ -73,7 +73,7 @@ function ActivityCard({
   const summary = waiting ? `${waiting} needs you` : active ? `${active} active` : "All done";
   const rows = (
     <>
-      <AgentRow title="Rate limit search" detail="harbor-api" state={first} />
+      <AgentRow title="Free up space" detail="harbor-api" state={first} />
       <AgentRow title="Fix checkout test" detail="harbor" state={second} />
     </>
   );
@@ -96,6 +96,39 @@ function ActivityCard({
   );
 }
 
+function StatusBar({ time }: { readonly time?: string }) {
+  return (
+    <div className="al-status">
+      <span>{time}</span>
+      <svg viewBox="0 0 66 14" fill="currentColor">
+        <path d="M0 9h3v4H0zM5 6.5h3V13H5zM10 4h3v9h-3zM15 1h3v12h-3zM31 13l-2.6-2.7a3.8 3.8 0 0 1 5.2 0zM26.6 8.4l-1.7-1.8a8.7 8.7 0 0 1 12.2 0l-1.7 1.8a6.3 6.3 0 0 0-8.8 0zM23.2 4.8 21.5 3a13.6 13.6 0 0 1 19 0l-1.7 1.8a11.2 11.2 0 0 0-15.6 0z" />
+        <rect x="43" y="1" width="20" height="12" rx="3.6" />
+        <rect x="64" y="5" width="1.6" height="4" rx="0.8" />
+      </svg>
+    </div>
+  );
+}
+
+/** An iPhone 18 Pro in silver, or an Android phone with its camera in a hole. */
+function Phone({
+  platform,
+  style,
+  children,
+}: {
+  readonly platform: Platform;
+  readonly style: React.CSSProperties;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="al-phone" data-platform={platform} style={style}>
+      <div className="al-glass">
+        {children}
+        <i className="al-camera" />
+      </div>
+    </div>
+  );
+}
+
 function LockScreen({
   away,
   children,
@@ -107,14 +140,17 @@ function LockScreen({
 }) {
   return (
     <div className="al-lock" data-away={away || undefined}>
-      <p className="al-date">Thursday, December 31</p>
-      <p className="al-clock">9:41</p>
-      <div {...card}>{children}</div>
+      <StatusBar />
+      <p className="al-date">Touching grass</p>
+      <p className="al-clock">4:04</p>
+      <div className="al-notice" {...card}>
+        {children}
+      </div>
     </div>
   );
 }
 
-/** A phone that gets an approval on its lock screen, opens the thread and allows the command. */
+/** A phone that gets an approval on its lock screen, opens the thread and declines the command. */
 function ApprovalPhone({
   platform,
   step,
@@ -124,37 +160,31 @@ function ApprovalPhone({
   readonly step: number;
   readonly style: React.CSSProperties;
 }) {
-  const allowed = step >= 4;
+  const answered = step >= 4;
   return (
-    <div className="al-phone" data-platform={platform} style={style}>
-      <div className="al-status">
-        <span>9:41</span>
-        <span>100%</span>
-      </div>
+    <Phone platform={platform} style={style}>
       <div className="al-app">
-        <h4>Rate limit search</h4>
+        <StatusBar time="4:04" />
+        <h4>Free up space</h4>
         <small style={{ fontSize: "1.1em", color: "#a1a1aa" }}>harbor-api · Workstation</small>
-        <p className="al-bubble">
-          Add a rate limit to public search. 60 requests a minute per key.
-        </p>
-        <p className="al-reply">
-          I added a sliding window. The counters need a new table, so I have to run the migration.
-        </p>
-        <p className="al-reply al-line al-done" data-off={!allowed || undefined}>
-          ✓ Migration applied
+        <p className="al-bubble">My disk is full. Help.</p>
+        <p className="al-reply">The biggest folder is prod, so I'll start there.</p>
+        <p className="al-reply al-line al-denied" data-off={!answered || undefined}>
+          ✕ Declined
         </p>
         <p
           className="al-reply al-line"
           style={{ marginTop: "0.4em" }}
           data-off={step < 5 || undefined}
         >
-          Done. 14 tests pass.
+          Fair. I cleared the Docker cache instead. 38 GB free.
         </p>
-        <div className="al-sheet" data-away={allowed || undefined}>
+        <div className="al-sheet" data-away={answered || undefined}>
           <strong style={{ fontSize: "1.35em" }}>Run a command?</strong>
-          <code>pnpm db:migrate</code>
-          <div className="al-allow" data-pressed={step === 3 || undefined}>
-            Allow once
+          <code>rm -rf ~/prod</code>
+          <div className="al-answers">
+            <div data-pressed={step === 3 || undefined}>hell no</div>
+            <div>lgtm</div>
           </div>
         </div>
       </div>
@@ -165,68 +195,22 @@ function ApprovalPhone({
           second="working"
         />
       </LockScreen>
-    </div>
+    </Phone>
   );
 }
 
 /** Milliseconds each step of the approval story stays up. */
 export const APPROVAL_STEPS = [1500, 2100, 1900, 450, 1500, 2800];
 
-/** One approval, from the desk to the phone and back. */
+/** The phone standing in the grass of the opening. The page cuts it off at the ground. */
 export function HeroScene({ step }: { readonly step: number }) {
-  const state: AgentState = step === 0 || step === 4 ? "working" : step === 5 ? "done" : "approval";
   return (
-    <Scene className="rounded-2xl bg-[#dbe5ff]">
-      <div className="al-canvas" style={{ height: "70em" }}>
-        <div
-          className="al-window"
-          style={{ left: "2.6em", top: "3.6em", width: "58em", height: "38em", fontSize: "1.45em" }}
-        >
-          <div className="al-side">
-            <div className="al-foot" style={{ margin: "0 0 1.4em 0.8em", color: "#f4f4f5" }}>
-              <Mark />
-              AlCode
-            </div>
-            <div className="al-thread" data-open="">
-              <AgentRow title="Rate limits" detail="harbor-api" state={state} />
-            </div>
-            <div className="al-thread">
-              <AgentRow title="Fix checkout" detail="harbor" state="working" />
-            </div>
-            <div className="al-thread">
-              <AgentRow title="Quickstart" detail="fieldnotes" state="done" />
-            </div>
-          </div>
-          <div className="al-main" style={{ paddingRight: "17em" }}>
-            <p className="al-bubble" style={{ marginLeft: "auto", width: "fit-content" }}>
-              Add a rate limit to public search.
-            </p>
-            <p className="al-reply">I added a sliding window of 60 requests a minute.</p>
-            <div className="al-term">
-              <div>$ pnpm db:migrate</div>
-              <div className="al-line al-approval" data-off={step === 0 || step >= 4 || undefined}>
-                Waiting for approval
-              </div>
-              <div
-                className="al-line al-done"
-                style={{ marginTop: "-1.7em" }}
-                data-off={step < 4 || undefined}
-              >
-                ✓ Migration applied
-              </div>
-              <div className="al-line" data-off={step < 5 || undefined}>
-                ✓ 14 tests passed
-              </div>
-            </div>
-            <p className="al-reply al-line" data-off={step < 5 || undefined}>
-              Search now has a limit per API key.
-            </p>
-          </div>
-        </div>
+    <Scene>
+      <div className="al-canvas" style={{ height: "calc(100em + 4rem)" }}>
         <ApprovalPhone
           platform="ios"
           step={step}
-          style={{ right: "3em", top: "4.2em", fontSize: "1.1em" }}
+          style={{ left: "9em", top: "1em", fontSize: "2.2em", rotate: "7deg" }}
         />
       </div>
     </Scene>
@@ -242,7 +226,12 @@ export function PhoneScene({
   readonly step: number;
 }) {
   return (
-    <Scene className={cn("rounded-2xl", platform === "ios" ? "bg-[#dbe5ff]" : "bg-[#c9f2df]")}>
+    <Scene
+      className={cn(
+        "overflow-hidden rounded-2xl",
+        platform === "ios" ? "bg-[#f5f5f7]" : "bg-[#17803f]",
+      )}
+    >
       <div className="al-canvas" style={{ height: "112em" }}>
         <ApprovalPhone
           platform={platform}
@@ -269,16 +258,15 @@ export function ActivityScene({ step }: { readonly step: number }) {
     <Scene>
       <div className="al-canvas al-rise" style={{ height: "62.5em" }}>
         {(["ios", "android"] as const).map((platform, index) => (
-          <div
+          <Phone
             key={platform}
-            className="al-phone"
-            data-platform={platform}
+            platform={platform}
             style={{ left: `${8 + index * 32}em`, top: `${4 + index * 4}em`, fontSize: "1.3em" }}
           >
             <LockScreen style={{ inset: "17em 1.1em auto" }}>
               <ActivityCard platform={platform} first={first} second={second} />
             </LockScreen>
-          </div>
+          </Phone>
         ))}
       </div>
     </Scene>
@@ -385,7 +373,7 @@ export function MenuBarScene({ step }: { readonly step: number }) {
           >
             <Mark />3 active
           </span>
-          <span style={{ fontSize: "1.45em" }}>Thu 9:41</span>
+          <span style={{ fontSize: "1.45em" }}>Thu 4:04</span>
         </div>
         {step > 0 ? (
           <img

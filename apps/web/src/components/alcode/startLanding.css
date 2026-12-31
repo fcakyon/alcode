@@ -3,4 +3,5 @@
 @source "./HostedLanding.tsx";
 @source "./landingScenes.tsx";
 @source "../Icons.tsx";
+@source "../chat/ProviderPackageIcon.tsx";
 @source "../ui/button.tsx";

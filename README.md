@@ -22,7 +22,7 @@
 
 <p align="center">
   <a href="https://github.com/fcakyon/alcode">
-    <img src="./.github/readme/hero.webp" width="100%" alt="AlCode on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
+    <img src="./.github/readme/hero.webp" width="100%" alt="Go touch grass. AlCode on desktop and phone standing in tall grass at night, with the phone asking to approve a command" />
   </a>
 </p>
 
