@@ -174,7 +174,7 @@ function TerribleIdeasPhone({
               </div>
             </>
           ) : (
-            <strong>You're absolutely right! We do need prod.</strong>
+            <strong>You're absolutely right!</strong>
           )}
         </div>
       </LockScreen>
