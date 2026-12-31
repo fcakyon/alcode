@@ -1484,6 +1484,7 @@ export const make = Effect.gen(function* () {
       {
         desktopOrigin: getDesktopOrigin(environment.isDevelopment),
         mainWebContentsId: window.webContents.id,
+        appVersion: environment.appVersion,
         clerkFrontendApiHostname: DesktopClerk.desktopClerkFrontendApiHostname,
         relayOrigin,
         devServerOrigin: Option.getOrUndefined(
