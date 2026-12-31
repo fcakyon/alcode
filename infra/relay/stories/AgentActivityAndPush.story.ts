@@ -16,6 +16,99 @@ const decodeJson = (text: string) => JSON.parse(text) as Record<string, unknown>
 describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
   const story = Story.make({ name: "agent-activity-and-push" });
 
+  it.effect("filters one device's Live Activity while keeping its widget and alerts global", () => {
+    const user = Story.User.ref("filtered");
+    const home = Story.Host.ref("home");
+    const work = Story.Host.ref("work");
+    const phone = Story.Device.ios("phone", {
+      label: "Phone",
+      pushToken: "phone-alert",
+      preferences: { liveActivityEnvironmentId: home.id },
+    });
+    const remotePhone = Story.Device.ios("remote-phone", {
+      label: "Remote Phone",
+      pushToStartToken: "pts-filtered",
+      preferences: { liveActivityEnvironmentId: home.id },
+    });
+    const tablet = Story.Device.ios("tablet", { label: "Tablet" });
+    const readProps = (
+      apnsRequests: ReadonlyArray<{ readonly url: string; readonly bodyText: string }>,
+      token: string,
+    ) => {
+      const request = apnsRequests.find((req) => req.url.endsWith(token));
+      expect(request).toBeDefined();
+      const aps = decodeJson(request!.bodyText).aps as { "content-state": { props: string } };
+      return decodeJson(aps["content-state"].props);
+    };
+    const expectCounts = (label: string, filtered: number, all: number) =>
+      Story.expect(label, ({ ctx }) => {
+        expect(readProps(ctx.http.apnsRequests, "la-phone")).toMatchObject({
+          activeCount: filtered,
+          activities: Array.from({ length: filtered }, () => ({ environmentId: home.id })),
+        });
+        expect(readProps(ctx.http.apnsRequests, "la-tablet")).toMatchObject({ activeCount: all });
+      });
+    return story(
+      Story.User.link(user, home, { managedTunnelsEnabled: false }),
+      Story.User.link(user, work, { managedTunnelsEnabled: false }),
+      Story.User.registerDevice(user, phone),
+      Story.User.registerDevice(user, remotePhone),
+      Story.User.registerDevice(user, tablet),
+      Story.Host.publishActivity(work, "other"),
+      Story.drainApns(),
+      Story.expect("an excluded publish never remote-starts a filtered device", ({ ctx }) => {
+        const tokens = ctx.http.apnsRequests.map((req) => req.url.split("/").at(-1));
+        expect(tokens).not.toContain("pts-filtered");
+      }),
+      Story.External.clearRecorded("apns"),
+      Story.Host.publishActivity(home, "selected"),
+      Story.do("read the widget and Live Activity together", (state) =>
+        state
+          .dpopHttp(
+            user,
+            Story.Dpop.ref("default"),
+            "GET",
+            "/v1/mobile/agent-activity?liveActivityEnvironmentId=home",
+          )
+          .pipe(Effect.asVoid),
+      ),
+      Story.response("only the Live Activity is filtered", (response) => {
+        expect(response.body).toMatchObject({
+          aggregate: { activeCount: 2 },
+          liveActivityAggregate: { activeCount: 1, activities: [{ environmentId: home.id }] },
+        });
+      }),
+      Story.User.registerLiveActivity(user, phone, "la-phone"),
+      Story.User.registerLiveActivity(user, tablet, "la-tablet"),
+      Story.drainApns(),
+      expectCounts("each device replays its own scope", 1, 2),
+      Story.expect("the matching publish remote-started the filtered device", ({ ctx }) => {
+        expect(readProps(ctx.http.apnsRequests, "pts-filtered")).toMatchObject({
+          activeCount: 1,
+          activities: [{ environmentId: home.id }],
+        });
+      }),
+      Story.External.clearRecorded("apns"),
+      Story.advance("5 seconds"),
+      Story.Host.publishActivity(home, "second"),
+      Story.drainApns(),
+      expectCounts("publishes update the two counts independently", 2, 3),
+      Story.External.clearRecorded("apns"),
+      Story.advance("5 seconds"),
+      Story.Host.publishActivity(work, "other", { phase: "waiting_for_approval" }),
+      Story.drainApns(),
+      Story.expect(
+        "an excluded approval still rings without touching the filtered card",
+        ({ ctx }) => {
+          const tokens = ctx.http.apnsRequests.map((req) => req.url.split("/").at(-1));
+          expect(tokens).toContain("phone-alert");
+          expect(tokens).toContain("la-tablet");
+          expect(tokens).not.toContain("la-phone");
+        },
+      ),
+    );
+  });
+
   it.effect(
     "keeps v1 devices iOS-only while v2 lists all platforms, rejects pruned Live Activity devices, and avoids spurious remote-starts",
     () => {

@@ -101,6 +101,20 @@ const ANTIGRAVITY_PROMPT_ACTIVITY: ReadonlySet<string> = new Set([
   "tool_call_update",
   "plan",
 ]);
+// Built-in agy slash commands neutralized inside `<assistant_citations>` before session commands arrive.
+const ANTIGRAVITY_BUILTIN_SLASH_COMMANDS = [
+  "goal",
+  "swarm",
+  "teamwork",
+  "compact",
+  "schedule",
+  "browser",
+  "plan",
+  "grill-me",
+  "learn",
+  "boost",
+  "logout",
+];
 
 /** Thread variables and launch-time permission policy reach the driver here (`makeAntigravityAcpRuntime` ignores them). */
 export type AntigravityAdapterRuntimeInput = Omit<
@@ -488,6 +502,7 @@ export function makeAntigravityAcpAdapterFlavor(
     capabilities: AntigravityProviderCapabilities,
     pendingBackgroundTasks: commandTasks.read,
     supportsNativeGoals: options.supportsNativeGoals ?? Effect.succeed(false),
+    neutralizeCitationSlashCommands: ANTIGRAVITY_BUILTIN_SLASH_COMMANDS,
     // Agents that advertise HTTP MCP skip the stdio bridge process; others keep stdio.
     mcpOverHttp: true,
     // Antigravity freezes its toolbox per turn, so optional T3 tools run through `tool_call`.
