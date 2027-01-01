@@ -1,12 +1,12 @@
-name: AgentCore Release
+name: AlCore Release
 
 on:
   push:
-    tags: ["agent-core-v*"]
+    tags: ["alcore-v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (for example agent-core-v0.1.0). Leave empty for a dry run.
+        description: Release tag (for example alcore-v0.1.0). Leave empty for a dry run.
         type: string
         required: false
 
@@ -26,8 +26,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      AGENT_CORE_TARGET: ${{ matrix.target }}
-      AGENT_CORE_BIN: apps/server/dist-exe/agent-core/${{ matrix.exe }}
+      ALCORE_TARGET: ${{ matrix.target }}
+      ALCORE_BIN: apps/server/dist-exe/alcore/${{ matrix.exe }}
       ARCHIVE_EXT: ${{ matrix.archive_ext }}
     strategy:
       fail-fast: false
@@ -35,23 +35,23 @@ jobs:
         include:
           - target: darwin-arm64
             runner: macos-15
-            exe: agent-core-darwin-arm64
+            exe: alcore-darwin-arm64
             archive_ext: tar.gz
           - target: linux-x64
             runner: ubuntu-latest
-            exe: agent-core-linux-x64
+            exe: alcore-linux-x64
             archive_ext: tar.gz
           - target: linux-arm64
             runner: ubuntu-24.04-arm
-            exe: agent-core-linux-arm64
+            exe: alcore-linux-arm64
             archive_ext: tar.gz
           - target: win-x64
             runner: windows-2025
-            exe: agent-core-win-x64.exe
+            exe: alcore-win-x64.exe
             archive_ext: zip
           - target: win-arm64
             runner: windows-11-arm
-            exe: agent-core-win-arm64.exe
+            exe: alcore-win-arm64.exe
             archive_ext: zip
     steps:
       - name: Resolve version
@@ -59,11 +59,11 @@ jobs:
         run: |
           if [[ -z "$RELEASE_TAG" ]]; then
             version=0.0.0-dryrun
-          elif [[ "$RELEASE_TAG" =~ ^agent-core-v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] &&
+          elif [[ "$RELEASE_TAG" =~ ^alcore-v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] &&
             git check-ref-format "refs/tags/$RELEASE_TAG"; then
-            version=${RELEASE_TAG#agent-core-v}
+            version=${RELEASE_TAG#alcore-v}
           else
-            echo 'Expected an AgentCore release tag such as agent-core-v0.1.0' >&2
+            echo 'Expected an AlCore release tag such as alcore-v0.1.0' >&2
             exit 1
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
@@ -84,18 +84,20 @@ jobs:
           install-args: --filter=t3...
           save-pnpm-store: "false"
 
-      - name: Build AgentCore
-        working-directory: apps/server/src/agentCore
+      - name: Build AlCore
+        working-directory: apps/server/src/alCore
         # Git Bash puts its GNU tar first, which reads C:\... as a remote host.
         shell: pwsh
+        env:
+          ALCORE_VERSION: ${{ steps.version.outputs.value }}
         run: vp pack
 
       # GNU strip moves the Linux SEA payload out of its ELF note segment.
       - name: Strip and sign macOS executable
         if: matrix.target == 'darwin-arm64'
         run: |
-          strip -x "$AGENT_CORE_BIN"
-          codesign --force --sign - "$AGENT_CORE_BIN"
+          strip -x "$ALCORE_BIN"
+          codesign --force --sign - "$ALCORE_BIN"
 
       - name: Setup Rust
         if: startsWith(matrix.target, 'win-')
@@ -107,21 +109,21 @@ jobs:
         if: startsWith(matrix.target, 'win-')
         run: >-
           rustc -C opt-level=s -C strip=symbols -C target-feature=+crt-static
-          --crate-name node --out-dir apps/server/dist-exe/agent-core/antigravity-node
-          apps/server/src/agentCore/antigravity-node-win.rs
+          --crate-name node --out-dir apps/server/dist-exe/alcore/antigravity-node
+          apps/server/src/alCore/antigravity-node-win.rs
 
       - name: Package executable
         if: ${{ !startsWith(matrix.target, 'win-') }}
         env:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
-          directory=$(dirname "$AGENT_CORE_BIN")
-          archive="$RUNNER_TEMP/agent-core-$VERSION-$AGENT_CORE_TARGET.$ARCHIVE_EXT"
-          mv "$AGENT_CORE_BIN" "$directory/agent-core"
-          chmod 0755 "$directory/agent-core"
-          TZ=UTC touch -t 200001010000 "$directory/agent-core"
-          COPYFILE_DISABLE=1 tar --format ustar -czf "$archive" -C "$directory" agent-core
-          wc -c "$directory/agent-core" "$archive"
+          directory=$(dirname "$ALCORE_BIN")
+          archive="$RUNNER_TEMP/alcore-$VERSION-$ALCORE_TARGET.$ARCHIVE_EXT"
+          mv "$ALCORE_BIN" "$directory/alcore"
+          chmod 0755 "$directory/alcore"
+          TZ=UTC touch -t 200001010000 "$directory/alcore"
+          COPYFILE_DISABLE=1 tar --format ustar -czf "$archive" -C "$directory" alcore
+          wc -c "$directory/alcore" "$archive"
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
       # Fixed entry dates and order keep the zip deterministic, and both Windows images have this.
@@ -132,11 +134,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           Add-Type -AssemblyName System.IO.Compression
-          $executable = (Get-Item $env:AGENT_CORE_BIN).FullName
-          $archive = Join-Path $env:RUNNER_TEMP "agent-core-$env:VERSION-$env:AGENT_CORE_TARGET.$env:ARCHIVE_EXT"
+          $executable = (Get-Item $env:ALCORE_BIN).FullName
+          $archive = Join-Path $env:RUNNER_TEMP "alcore-$env:VERSION-$env:ALCORE_TARGET.$env:ARCHIVE_EXT"
           $root = Split-Path $executable
           $files = [ordered]@{
-            'agent-core.exe' = $executable
+            'alcore.exe' = $executable
             'antigravity-node/node.exe' = Join-Path $root 'antigravity-node/node.exe'
           }
           foreach ($file in Get-ChildItem (Join-Path $root 'node_modules') -Recurse -File | Sort-Object FullName) {
@@ -157,6 +159,8 @@ jobs:
           "ARCHIVE=$archive" >> $env:GITHUB_ENV
 
       - name: Smoke test packaged executable
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict'
@@ -168,7 +172,7 @@ jobs:
           import { createInterface } from 'node:readline'
 
           const windows = process.platform === 'win32'
-          const scratch = mkdtempSync(join(tmpdir(), 'agent-core smoke-'))
+          const scratch = mkdtempSync(join(tmpdir(), 'alcore smoke-'))
           const unpacked = join(scratch, 'unpacked')
           const state = join(scratch, 'state')
           mkdirSync(unpacked)
@@ -207,7 +211,7 @@ jobs:
                   APPDATA: state,
                 }
               : { HOME: state, PATH: '', TMPDIR: state }
-            const child = spawn(join(unpacked, windows ? 'agent-core.exe' : 'agent-core'), [state], {
+            const child = spawn(join(unpacked, windows ? 'alcore.exe' : 'alcore'), [state], {
               env,
               stdio: ['pipe', 'pipe', 'inherit'],
               signal: AbortSignal.timeout(30_000),
@@ -221,6 +225,7 @@ jobs:
                 const message = JSON.parse(line)
                 if (!ready) {
                   assert.equal(message.event, 'ready', line)
+                  assert.equal(message.version, process.env.VERSION, line)
                   ready = true
                   for (const provider of pending) {
                     child.stdin.write(JSON.stringify({ method: 'status', provider }) + (windows ? '\r\n' : '\n'))
@@ -231,13 +236,13 @@ jobs:
                 assert.ok(pending.delete(message.provider), line)
                 if (pending.size === 0) child.stdin.end()
               }
-              assert.ok(ready, 'AgentCore exited before ready')
+              assert.ok(ready, 'AlCore exited before ready')
               assert.equal(pending.size, 0, `Missing status for ${[...pending].join(', ')}`)
             }
             try {
               const [[code, signal]] = await Promise.all([closed, read()])
               assert.equal(code, 0, `Expected clean exit after stdin EOF (signal: ${signal})`)
-              console.log('AgentCore emitted ready and all five statuses, then exited 0 after EOF')
+              console.log('AlCore emitted ready and all five statuses, then exited 0 after EOF')
             } finally {
               child.kill('SIGKILL')
               await closed.catch(() => {})
@@ -250,7 +255,7 @@ jobs:
       - name: Upload archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agent-core-${{ matrix.target }}
+          name: alcore-${{ matrix.target }}
           path: ${{ env.ARCHIVE }}
           if-no-files-found: error
           overwrite: true
@@ -264,13 +269,13 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency: agent-core-release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    concurrency: alcore-release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
     steps:
       - name: Download archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: release
-          pattern: agent-core-*
+          pattern: alcore-*
           merge-multiple: true
 
       - name: Publish release
@@ -279,10 +284,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          version=${RELEASE_TAG#agent-core-v}
+          version=${RELEASE_TAG#alcore-v}
           archives=(
-            agent-core-"$version"-{darwin-arm64,linux-arm64,linux-x64}.tar.gz
-            agent-core-"$version"-{win-arm64,win-x64}.zip
+            alcore-"$version"-{darwin-arm64,linux-arm64,linux-x64}.tar.gz
+            alcore-"$version"-{win-arm64,win-x64}.zip
           )
           repository="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           download="$repository/releases/download/$RELEASE_TAG"
@@ -306,7 +311,7 @@ jobs:
           fi
 
           previous=$({
-            gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/agent-core-v" --jq '.[].ref | ltrimstr("refs/tags/")'
+            gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/alcore-v" --jq '.[].ref | ltrimstr("refs/tags/")'
             echo "$RELEASE_TAG"
           } | sort -uV | awk -v tag="$RELEASE_TAG" '$0 == tag { print last } { last = $0 }')
           changes=
@@ -314,12 +319,12 @@ jobs:
             read -r previous_sha since < <(gh api "repos/$GITHUB_REPOSITORY/commits/$previous" \
               --jq '"\(.sha) \(.commit.committer.date)"')
             changes=$(PREVIOUS_SHA=$previous_sha gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/commits" \
-              -f sha="$GITHUB_SHA" -f path=apps/server/src/agentCore -f since="$since" -F per_page=100 \
+              -f sha="$GITHUB_SHA" -f path=apps/server/src/alCore -f since="$since" -F per_page=100 \
               --jq '.[] | select((.parents | length) == 1 and .sha != env.PREVIOUS_SHA) | "- " + (.commit.message | split("\n")[0])')
           fi
 
           {
-            printf 'AgentCore is the standalone agent runtime. Looking for the AlCode app? [Download AlCode](%s/releases/latest).\n\n' "$repository"
+            printf 'AlCore is the standalone agent runtime. Looking for the AlCode app? [Download AlCode](%s/releases/latest).\n\n' "$repository"
             if [[ -n "$changes" ]]; then
               printf '### Changes since %s\n\n%s\n\n### Downloads\n\n' "$previous" "$changes"
             fi
@@ -339,9 +344,9 @@ jobs:
           )
           if [[ -n "$release_id" ]]; then
             gh release upload "$RELEASE_TAG" "${archives[@]}" SHA256SUMS --clobber
-            gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA" --title "AgentCore v$version" \
+            gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA" --title "AlCore v$version" \
               --notes-file release-notes.md --draft=false --prerelease=false --latest=false
           else
             gh release create "$RELEASE_TAG" "${archives[@]}" SHA256SUMS --target "$GITHUB_SHA" \
-              --title "AgentCore v$version" --notes-file release-notes.md --latest=false
+              --title "AlCore v$version" --notes-file release-notes.md --latest=false
           fi

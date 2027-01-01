@@ -47,6 +47,7 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -96,13 +97,10 @@ import {
   materializeChatImages,
   resolveChatRuntimePolicy,
 } from "./turnSupport.ts";
+import { makeEvents } from "./events.ts";
 import * as HostTools from "./hostTools.ts";
-import {
-  type AgentCoreEvent,
-  AgentCoreRequest,
-  type ChatRequest,
-  CoreProvider,
-} from "./protocol.ts";
+import { clearOldChats } from "./oldChats.ts";
+import { AlCoreRequest, type ChatRequest, CoreProvider, PROTOCOL } from "./protocol.ts";
 
 const PROVIDERS = {
   claude: { id: "claudeAgent", driver: ClaudeDriver },
@@ -113,7 +111,19 @@ const PROVIDERS = {
 } as const;
 const FINISHED = ["succeeded", "failed", "cancelled"];
 const OWNER = "host";
-const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AgentCoreRequest));
+const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AlCoreRequest));
+/** What a failed request is about, readable also when the request itself is not valid. */
+const decodeNames = Schema.decodeOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      method: Schema.optional(Schema.String),
+      provider: Schema.optional(Schema.String),
+      chat: Schema.optional(Schema.String),
+    }),
+  ),
+);
+declare const __ALCORE_VERSION__: string | undefined;
+const VERSION = typeof __ALCORE_VERSION__ === "undefined" ? "0.0.0-dev" : __ALCORE_VERSION__;
 
 interface Chat {
   readonly scope: Scope.Closeable;
@@ -141,9 +151,10 @@ const messageOf = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? error.message : String(error);
 };
-const emit = (event: AgentCoreEvent) => void process.stdout.write(`${JSON.stringify(event)}\n`);
+const events = makeEvents((line) => void process.stdout.write(`${line}\n`));
+const { emit, emitChat } = events;
 
-const program = Effect.fn("AgentCore.program")(function* (
+const program = Effect.fn("AlCore.program")(function* (
   tools: HostTools.HostTools,
   baseDir: string,
 ) {
@@ -158,12 +169,12 @@ const program = Effect.fn("AgentCore.program")(function* (
   yield* fileSystem.makeDirectory(chatDirectory, { recursive: true });
   yield* fileSystem.makeDirectory(serverConfig.attachmentsDir, { recursive: true });
 
-  const instanceOf = Effect.fn("AgentCore.instanceOf")(function* (provider: CoreProvider) {
+  const instanceOf = Effect.fn("AlCore.instanceOf")(function* (provider: CoreProvider) {
     const instance = yield* registry.getInstance(ProviderInstanceId.make(PROVIDERS[provider].id));
     return yield* Effect.fromNullishOr(instance);
   });
 
-  const check = Effect.fn("AgentCore.check")(function* (instance: ProviderInstance) {
+  const check = Effect.fn("AlCore.check")(function* (instance: ProviderInstance) {
     const snapshot = yield* instance.snapshot.refresh;
     if (!snapshot.installed || snapshot.auth.status !== "unknown" || !instance.refreshModels) {
       return snapshot;
@@ -173,7 +184,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     return yield* instance.snapshot.getSnapshot;
   });
 
-  const status = Effect.fn("AgentCore.status")(function* (provider: CoreProvider) {
+  const status = Effect.fn("AlCore.status")(function* (provider: CoreProvider) {
     const instance = yield* instanceOf(provider);
     let snapshot = yield* check(instance);
     if (provider === "antigravity" && instance.snapshot.refreshUsage) {
@@ -184,7 +195,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     emit(buildStatusEvent(provider, snapshot));
   });
 
-  const connect = Effect.fn("AgentCore.connect")(function* (provider: CoreProvider) {
+  const connect = Effect.fn("AlCore.connect")(function* (provider: CoreProvider) {
     const instance = yield* instanceOf(provider);
     let current = yield* check(instance);
     if (!current.installed) {
@@ -264,10 +275,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     emit({ event: "connection", provider, phase: "connected" });
   });
 
-  const sendCode = Effect.fn("AgentCore.sendCode")(function* (
-    provider: CoreProvider,
-    code: string,
-  ) {
+  const sendCode = Effect.fn("AlCore.sendCode")(function* (provider: CoreProvider, code: string) {
     const instance = yield* instanceOf(provider);
     const auth = yield* Effect.fromNullishOr(instance.auth);
     const state = Option.getOrUndefined(yield* Stream.runHead(auth.subscribe(OWNER)));
@@ -286,7 +294,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     });
   });
 
-  const endTurn = Effect.fn("AgentCore.endTurn")(function* (
+  const endTurn = Effect.fn("AlCore.endTurn")(function* (
     chatId: string,
     chat: Chat,
     result: DoneResult,
@@ -299,7 +307,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     active.durationMs ??= telemetry?.durationMs;
     active.costUsd ??= telemetry?.costUsd;
     const nowMs = yield* Clock.currentTimeMillis;
-    emit(buildDoneEvent(chatId, active, result, nowMs));
+    emitChat(buildDoneEvent(chatId, active, result, nowMs));
     yield* cleanupAttachmentPaths(active.attachmentPaths).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
     );
@@ -374,7 +382,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       policy: open.policy,
       sent: open.sent,
       event,
-      emit,
+      emit: emitChat,
       onProviderThread: (providerThread) => {
         open.providerThread = providerThread;
       },
@@ -386,7 +394,7 @@ const program = Effect.fn("AgentCore.program")(function* (
       onEndTurn: (result) => endTurn(chatId, chat, result),
     });
 
-  const selectionFor = Effect.fn("AgentCore.selectionFor")(function* (
+  const selectionFor = Effect.fn("AlCore.selectionFor")(function* (
     provider: CoreProvider,
     model: string,
     effort: string | undefined,
@@ -405,7 +413,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     };
   });
 
-  const openChat = Effect.fn("AgentCore.openChat")(function* (
+  const openChat = Effect.fn("AlCore.openChat")(function* (
     request: ChatRequest,
     chat: Chat,
     resolved: Effect.Success<ReturnType<typeof selectionFor>>,
@@ -420,7 +428,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     const providerSessionId = ProviderSessionId.make(`session:${chatId}`);
     const now = yield* DateTime.now;
     yield* mcpSessions.set({
-      environmentId: EnvironmentId.make("agent-core"),
+      environmentId: EnvironmentId.make("alcore"),
       threadId,
       providerSessionId,
       providerInstanceId: instanceId,
@@ -453,7 +461,7 @@ const program = Effect.fn("AgentCore.program")(function* (
         id: threadId,
         createdBy: "user",
         creationSource: "web",
-        projectId: ProjectId.make("agent-core"),
+        projectId: ProjectId.make("alcore"),
         title: "Chat",
         providerInstanceId: instanceId,
         modelSelection: selection,
@@ -483,7 +491,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     return open;
   });
 
-  const startTurn = Effect.fn("AgentCore.startTurn")(function* (request: ChatRequest, chat: Chat) {
+  const startTurn = Effect.fn("AlCore.startTurn")(function* (request: ChatRequest, chat: Chat) {
     const resolved = yield* selectionFor(request.provider, request.model, request.effort);
     const open = chat.open ?? (yield* openChat(request, chat, resolved));
     if (chat.stopping !== undefined) {
@@ -525,7 +533,7 @@ const program = Effect.fn("AgentCore.program")(function* (
     });
   });
 
-  const handle = Effect.fn("AgentCore.handle")(function* (request: AgentCoreRequest) {
+  const handle = Effect.fn("AlCore.handle")(function* (request: AlCoreRequest) {
     switch (request.method) {
       case "status":
         return yield* status(request.provider);
@@ -555,11 +563,12 @@ const program = Effect.fn("AgentCore.program")(function* (
           stopping: undefined,
         };
         if (chat.turn !== undefined) {
-          return emit({ event: "error", message: `Chat ${request.chat} is still answering.` });
+          return yield* Effect.die(new Error(`Chat ${request.chat} is still answering.`));
         }
         chat.turn = makeActiveTurnState(yield* Clock.currentTimeMillis);
         tools.consumeTurnTelemetry(request.chat);
         chats.set(request.chat, chat);
+        events.beginTurn(request.chat);
         // In the chat's scope, so closing the chat also ends an open still under way.
         yield* startTurn(request, chat).pipe(
           Effect.catchCause((cause) => loseChat(request.chat, chat, cause)),
@@ -576,14 +585,29 @@ const program = Effect.fn("AgentCore.program")(function* (
         tools.cancel(request.chat);
         return yield* interrupt(request.chat, chat);
       }
+      case "resume": {
+        const answering = chats.get(request.chat)?.turn !== undefined;
+        const isPending = (call: string) => tools.isPending(request.chat, call);
+        return events.resume(request, answering, isPending)
+          ? undefined
+          : yield* Effect.die(new Error(`Chat ${request.chat} is not open.`));
+      }
       case "close": {
         const chat = chats.get(request.chat);
+        // Only here, so a host that was away when the CLI ended still learns how the turn did.
+        events.close(request.chat);
         return chat === undefined ? undefined : yield* closeChat(request.chat, chat);
       }
     }
   });
 
-  emit({ event: "ready" });
+  yield* clearOldChats(baseDir, serverConfig.stateDir).pipe(
+    // An open chat may be old, and nothing on disk tells it from one that is over.
+    Effect.when(Effect.sync(() => chats.size === 0)),
+    Effect.repeat(Schedule.spaced("1 hour")),
+    Effect.forkIn(rootScope),
+  );
+  emit({ event: "ready", protocol: PROTOCOL, version: VERSION });
   yield* Stream.fromAsyncIterable(
     NodeReadline.createInterface({ input: process.stdin, crlfDelay: Infinity }),
     (cause) => new Cause.UnknownError(cause),
@@ -593,7 +617,13 @@ const program = Effect.fn("AgentCore.program")(function* (
       decodeRequest(line).pipe(
         Effect.flatMap(handle),
         Effect.catchCause((cause) =>
-          Effect.sync(() => emit({ event: "error", message: messageOf(cause) })),
+          Effect.sync(() =>
+            emit({
+              event: "error",
+              ...Option.getOrUndefined(decodeNames(line)),
+              message: messageOf(cause),
+            }),
+          ),
         ),
         // A sign-in stays open for minutes while other requests go on.
         Effect.forkIn(rootScope, { startImmediately: true }),
@@ -709,8 +739,8 @@ const layer = (tools: HostTools.HostTools, baseDir: string) => {
   );
 };
 
-const baseDir = NodePath.resolve(process.argv[2] ?? NodePath.join(NodeOS.homedir(), ".agent-core"));
-const tools = await HostTools.listen((call) => emit({ event: "tool", ...call }));
+const baseDir = NodePath.resolve(process.argv[2] ?? NodePath.join(NodeOS.homedir(), ".alcore"));
+const tools = await HostTools.listen((call) => emitChat({ event: "tool", ...call }));
 await Effect.runPromise(
   program(tools, baseDir).pipe(Effect.scoped, Effect.provide(layer(tools, baseDir))),
 );

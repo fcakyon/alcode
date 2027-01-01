@@ -29,11 +29,12 @@ import {
   resolveAttachmentPath,
 } from "../attachmentStore.ts";
 import { parseBase64DataUrl } from "../imageMime.ts";
+import type { ChatEvent } from "./events.ts";
 import { newestModels } from "./models.ts";
 import type {
-  AgentCoreEvent,
-  AgentCoreItem,
-  AgentCoreUsage,
+  AlCoreEvent,
+  AlCoreItem,
+  AlCoreUsage,
   ChatImage,
   ChatRequest,
   CoreProvider,
@@ -81,13 +82,19 @@ export const isConnected = (
   { auth, status }: Pick<ServerProvider, "auth" | "status">,
 ) => auth.status === "authenticated" && !(provider === "copilot" && status === "error");
 
+/** Lists what is a plan, so a kind of sign-in added later is never taken for one. Pi can mix both. */
+const isSubscription = ({ type, label }: ServerProvider["auth"]) =>
+  type === undefined || type === "pi"
+    ? null
+    : type === "chatgpt" || type === "oauth-personal" || label?.endsWith(" Subscription") === true;
+
 export function buildStatusEvent(
   provider: CoreProvider,
   snapshot: Pick<
     ServerProvider,
     "installed" | "version" | "auth" | "status" | "usageLimits" | "models"
   >,
-): Extract<AgentCoreEvent, { readonly event: "status" }> {
+): Extract<AlCoreEvent, { readonly event: "status" }> {
   return {
     event: "status",
     provider,
@@ -95,6 +102,7 @@ export function buildStatusEvent(
     connected: isConnected(provider, snapshot),
     version: snapshot.version ?? null,
     plan: snapshot.auth.label ?? null,
+    subscription: isSubscription(snapshot.auth),
     email: snapshot.auth.email ?? null,
     usage: (snapshot.usageLimits?.windows ?? []).map(({ label, usedPercent, resetsAt = null }) => ({
       label,
@@ -135,24 +143,21 @@ export function buildModelSelection(input: {
   };
 }
 
-export class AgentCoreTurnError extends Schema.TaggedError<AgentCoreTurnError>()(
-  "AgentCoreTurnError",
-  {
-    detail: Schema.String,
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
+export class AlCoreTurnError extends Schema.TaggedError<AlCoreTurnError>()("AlCoreTurnError", {
+  detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {
   override get message(): string {
     return this.detail;
   }
 }
 
-export const resolveChatRuntimePolicy = Effect.fn("AgentCore.resolveChatRuntimePolicy")(function* (
+export const resolveChatRuntimePolicy = Effect.fn("AlCore.resolveChatRuntimePolicy")(function* (
   request: Pick<ChatRequest, "cwd" | "runtimeMode">,
   chatDirectory: string,
 ): Effect.fn.Return<
   ProviderAdapter.ProviderAdapterRuntimePolicy & { readonly cwd: string },
-  AgentCoreTurnError,
+  AlCoreTurnError,
   FileSystem.FileSystem | Path.Path
 > {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -163,14 +168,14 @@ export const resolveChatRuntimePolicy = Effect.fn("AgentCore.resolveChatRuntimeP
     const info = yield* fileSystem.stat(resolved).pipe(
       Effect.mapError(
         (cause) =>
-          new AgentCoreTurnError({
+          new AlCoreTurnError({
             detail: `cwd does not exist or is not a directory: ${request.cwd}`,
             cause,
           }),
       ),
     );
     if (info.type !== "Directory") {
-      return yield* new AgentCoreTurnError({ detail: `cwd is not a directory: ${request.cwd}` });
+      return yield* new AlCoreTurnError({ detail: `cwd is not a directory: ${request.cwd}` });
     }
     cwd = resolved;
   }
@@ -191,7 +196,7 @@ export function shouldAutoApproveRuntimeRequest(
   return request.kind !== "user_input" && request.kind !== "auth_refresh";
 }
 
-export const cleanupAttachmentPaths = Effect.fn("AgentCore.cleanupAttachmentPaths")(function* (
+export const cleanupAttachmentPaths = Effect.fn("AlCore.cleanupAttachmentPaths")(function* (
   paths: ReadonlyArray<string>,
 ) {
   if (paths.length === 0) return;
@@ -203,118 +208,116 @@ export const cleanupAttachmentPaths = Effect.fn("AgentCore.cleanupAttachmentPath
   );
 });
 
-export const materializeChatImages = Effect.fn("AgentCore.materializeChatImages")(
-  function* (input: {
-    readonly chatId: string;
-    readonly images: ReadonlyArray<ChatImage> | undefined;
-    readonly attachmentsDir: string;
-  }): Effect.fn.Return<
-    {
-      readonly attachments: ReadonlyArray<ChatImageAttachment>;
-      readonly paths: ReadonlyArray<string>;
-    },
-    AgentCoreTurnError,
-    FileSystem.FileSystem
-  > {
-    if (input.images === undefined || input.images.length === 0) {
-      return { attachments: [], paths: [] };
-    }
-    const prepared: Array<{
-      readonly attachment: ChatImageAttachment;
-      readonly filePath: string;
-      readonly bytes: Uint8Array;
-    }> = [];
-    for (const image of input.images) {
-      const parsed = parseBase64DataUrl(image.dataUrl);
-      if (parsed === null) {
-        return yield* new AgentCoreTurnError({
-          detail: `Invalid image dataUrl for "${image.name}".`,
-        });
-      }
-      const declaredMime = image.mimeType.trim().toLowerCase();
-      const mimeType = /^image\//i.test(declaredMime) ? declaredMime : parsed.mimeType;
-      if (!/^image\//i.test(mimeType) || mimeType.length > 100) {
-        return yield* new AgentCoreTurnError({
-          detail: `Unsupported image MIME type "${mimeType}".`,
-        });
-      }
-      const bytes = Buffer.from(parsed.base64, "base64");
-      if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-        return yield* new AgentCoreTurnError({
-          detail: `Image "${image.name}" exceeds maximum size of ${PROVIDER_SEND_TURN_MAX_IMAGE_BYTES} bytes.`,
-        });
-      }
-      const id = createAttachmentId(input.chatId) ?? createAttachmentId("chat");
-      if (id === null) {
-        return yield* new AgentCoreTurnError({ detail: "Failed to allocate attachment id." });
-      }
-      const name = image.name.trim().slice(0, 255) || "image";
-      const attachment: ChatImageAttachment = {
-        type: "image",
-        id: ChatAttachmentId.make(id),
-        name,
-        mimeType,
-        sizeBytes: bytes.byteLength,
-      };
-      const filePath = resolveAttachmentPath({
-        attachmentsDir: input.attachmentsDir,
-        attachment,
-      });
-      if (filePath === null) {
-        return yield* new AgentCoreTurnError({
-          detail: `Failed to resolve attachment path for "${name}".`,
-        });
-      }
-      prepared.push({ attachment, filePath, bytes });
-    }
-
-    const fileSystem = yield* FileSystem.FileSystem;
-    yield* fileSystem.makeDirectory(input.attachmentsDir, { recursive: true }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new AgentCoreTurnError({
-            detail: `Failed to prepare attachmentsDir: ${String(cause)}`,
-            cause,
-          }),
-      ),
-    );
-
-    const writtenPaths: Array<string> = [];
-    yield* Effect.forEach(
-      prepared,
-      ({ attachment, filePath, bytes }) =>
-        fileSystem.writeFile(filePath, bytes).pipe(
-          Effect.tap(() => Effect.sync(() => void writtenPaths.push(filePath))),
-          Effect.mapError(
-            (cause) =>
-              new AgentCoreTurnError({
-                detail: `Failed to write image attachment "${attachment.name}".`,
-                cause,
-              }),
-          ),
-        ),
-      { concurrency: "unbounded", discard: true },
-    ).pipe(Effect.onError(() => cleanupAttachmentPaths(writtenPaths)));
-
-    return {
-      attachments: prepared.map((entry) => entry.attachment),
-      paths: prepared.map((entry) => entry.filePath),
-    };
+export const materializeChatImages = Effect.fn("AlCore.materializeChatImages")(function* (input: {
+  readonly chatId: string;
+  readonly images: ReadonlyArray<ChatImage> | undefined;
+  readonly attachmentsDir: string;
+}): Effect.fn.Return<
+  {
+    readonly attachments: ReadonlyArray<ChatImageAttachment>;
+    readonly paths: ReadonlyArray<string>;
   },
-);
+  AlCoreTurnError,
+  FileSystem.FileSystem
+> {
+  if (input.images === undefined || input.images.length === 0) {
+    return { attachments: [], paths: [] };
+  }
+  const prepared: Array<{
+    readonly attachment: ChatImageAttachment;
+    readonly filePath: string;
+    readonly bytes: Uint8Array;
+  }> = [];
+  for (const image of input.images) {
+    const parsed = parseBase64DataUrl(image.dataUrl);
+    if (parsed === null) {
+      return yield* new AlCoreTurnError({
+        detail: `Invalid image dataUrl for "${image.name}".`,
+      });
+    }
+    const declaredMime = image.mimeType.trim().toLowerCase();
+    const mimeType = /^image\//i.test(declaredMime) ? declaredMime : parsed.mimeType;
+    if (!/^image\//i.test(mimeType) || mimeType.length > 100) {
+      return yield* new AlCoreTurnError({
+        detail: `Unsupported image MIME type "${mimeType}".`,
+      });
+    }
+    const bytes = Buffer.from(parsed.base64, "base64");
+    if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
+      return yield* new AlCoreTurnError({
+        detail: `Image "${image.name}" exceeds maximum size of ${PROVIDER_SEND_TURN_MAX_IMAGE_BYTES} bytes.`,
+      });
+    }
+    const id = createAttachmentId(input.chatId) ?? createAttachmentId("chat");
+    if (id === null) {
+      return yield* new AlCoreTurnError({ detail: "Failed to allocate attachment id." });
+    }
+    const name = image.name.trim().slice(0, 255) || "image";
+    const attachment: ChatImageAttachment = {
+      type: "image",
+      id: ChatAttachmentId.make(id),
+      name,
+      mimeType,
+      sizeBytes: bytes.byteLength,
+    };
+    const filePath = resolveAttachmentPath({
+      attachmentsDir: input.attachmentsDir,
+      attachment,
+    });
+    if (filePath === null) {
+      return yield* new AlCoreTurnError({
+        detail: `Failed to resolve attachment path for "${name}".`,
+      });
+    }
+    prepared.push({ attachment, filePath, bytes });
+  }
 
-function toAgentCoreUsage(input: {
+  const fileSystem = yield* FileSystem.FileSystem;
+  yield* fileSystem.makeDirectory(input.attachmentsDir, { recursive: true }).pipe(
+    Effect.mapError(
+      (cause) =>
+        new AlCoreTurnError({
+          detail: `Failed to prepare attachmentsDir: ${String(cause)}`,
+          cause,
+        }),
+    ),
+  );
+
+  const writtenPaths: Array<string> = [];
+  yield* Effect.forEach(
+    prepared,
+    ({ attachment, filePath, bytes }) =>
+      fileSystem.writeFile(filePath, bytes).pipe(
+        Effect.tap(() => Effect.sync(() => void writtenPaths.push(filePath))),
+        Effect.mapError(
+          (cause) =>
+            new AlCoreTurnError({
+              detail: `Failed to write image attachment "${attachment.name}".`,
+              cause,
+            }),
+        ),
+      ),
+    { concurrency: "unbounded", discard: true },
+  ).pipe(Effect.onError(() => cleanupAttachmentPaths(writtenPaths)));
+
+  return {
+    attachments: prepared.map((entry) => entry.attachment),
+    paths: prepared.map((entry) => entry.filePath),
+  };
+});
+
+function toAlCoreUsage(input: {
   readonly inputTokens?: number | undefined;
   readonly cachedInputTokens?: number | undefined;
   readonly outputTokens?: number | undefined;
   readonly reasoningOutputTokens?: number | undefined;
   readonly fallbackTotalTokens?: number | undefined;
-}): AgentCoreUsage | undefined {
+}): AlCoreUsage | undefined {
   const totalTokens =
     input.inputTokens !== undefined && input.outputTokens !== undefined
       ? input.inputTokens + input.outputTokens
       : input.fallbackTotalTokens;
-  const usage: AgentCoreUsage = {
+  const usage: AlCoreUsage = {
     ...(input.inputTokens === undefined ? {} : { inputTokens: input.inputTokens }),
     ...(input.cachedInputTokens === undefined
       ? {}
@@ -330,11 +333,11 @@ function toAgentCoreUsage(input: {
 
 export function extractTurnUsage(
   providerTurn: Pick<OrchestrationV2ProviderTurn, "turnTokenUsage" | "tokenUsage">,
-  previous?: { readonly usage?: AgentCoreUsage | undefined; readonly fromTurnUsage: boolean },
-): { readonly usage?: AgentCoreUsage | undefined; readonly fromTurnUsage: boolean } {
+  previous?: { readonly usage?: AlCoreUsage | undefined; readonly fromTurnUsage: boolean },
+): { readonly usage?: AlCoreUsage | undefined; readonly fromTurnUsage: boolean } {
   const turn = providerTurn.turnTokenUsage;
   if (turn !== undefined) {
-    const next = toAgentCoreUsage({
+    const next = toAlCoreUsage({
       inputTokens: turn.inputTokens,
       cachedInputTokens: turn.cachedInputTokens,
       outputTokens: turn.outputTokens,
@@ -350,7 +353,7 @@ export function extractTurnUsage(
   }
   const token = providerTurn.tokenUsage;
   if (token !== undefined) {
-    const next = toAgentCoreUsage({
+    const next = toAlCoreUsage({
       inputTokens: token.inputTokens,
       cachedInputTokens: token.cachedInputTokens,
       outputTokens: token.outputTokens,
@@ -364,7 +367,7 @@ export function extractTurnUsage(
   return previous ?? { fromTurnUsage: false };
 }
 
-export function projectTurnItem(turnItem: OrchestrationV2TurnItem): AgentCoreItem | undefined {
+export function projectTurnItem(turnItem: OrchestrationV2TurnItem): AlCoreItem | undefined {
   if (
     "streaming" in turnItem &&
     turnItem.streaming &&
@@ -439,7 +442,7 @@ export interface ActiveTurnState {
   stopped: boolean;
   readonly startedAtMs: number;
   model: string | undefined;
-  usage: AgentCoreUsage | undefined;
+  usage: AlCoreUsage | undefined;
   fromTurnUsage: boolean;
   durationMs: number | undefined;
   costUsd: number | undefined;
@@ -460,10 +463,7 @@ export function makeActiveTurnState(startedAtMs: number): ActiveTurnState {
   };
 }
 
-export type DoneResult = Omit<
-  Extract<AgentCoreEvent, { readonly event: "done" }>,
-  "event" | "chat"
->;
+export type DoneResult = Omit<Extract<AlCoreEvent, { readonly event: "done" }>, "event" | "chat">;
 
 export function nonNegativeNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
@@ -478,7 +478,7 @@ export function buildDoneEvent(
   active: ActiveTurnState,
   result: DoneResult,
   nowMs: number,
-): Extract<AgentCoreEvent, { readonly event: "done" }> {
+): Extract<AlCoreEvent, { readonly event: "done" }> {
   const durationMs =
     result.durationMs ?? active.durationMs ?? Math.max(0, Math.round(nowMs - active.startedAtMs));
   const costUsd = result.costUsd ?? active.costUsd;
@@ -499,7 +499,7 @@ export function handleProviderAdapterEvent(input: {
   readonly policy: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "runtimeMode">;
   readonly sent: Map<string, number>;
   readonly event: ProviderAdapter.ProviderAdapterEvent;
-  readonly emit: (event: AgentCoreEvent) => void;
+  readonly emit: (event: ChatEvent) => void;
   readonly onProviderThread: (
     providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"],
   ) => void;

@@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 
-import type { AgentCoreRequest, ChatRequest } from "./protocol.ts";
+import type { AlCoreRequest, ChatRequest } from "./protocol.ts";
 
 export interface HostToolCall {
   readonly chat: string;
@@ -13,7 +13,7 @@ export interface HostToolCall {
 }
 
 type HostToolResult = Pick<
-  Extract<AgentCoreRequest, { readonly method: "tool.result" }>,
+  Extract<AlCoreRequest, { readonly method: "tool.result" }>,
   "output" | "isError"
 >;
 
@@ -42,7 +42,7 @@ export function hasBuiltInTools<T extends Pick<HostChat, "allowedTools">>(
   return chat !== undefined && chat.allowedTools !== undefined && chat.allowedTools.length > 0;
 }
 
-/** What Pi and Copilot chats refuse, because AgentCore cannot give it to them. */
+/** What Pi and Copilot chats refuse, because AlCore cannot give it to them. */
 export const needsOwnToolsOrSchema = (chat: HostChat) =>
   hasBuiltInTools(chat) || (chat.mcpServers?.length ?? 0) > 0 || chat.outputSchema !== undefined;
 
@@ -204,6 +204,7 @@ export const listen = async (onCall: (call: HostToolCall) => void) => {
       const chat = chats.get(chatId);
       if (chat !== undefined) settle(chat, call, result);
     },
+    isPending: (chatId: string, call: string) => chats.get(chatId)?.pending.has(call) === true,
     cancel,
     close: (chatId: string) => {
       cancel(chatId);

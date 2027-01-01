@@ -231,7 +231,7 @@ it.effect("finds the Antigravity browser helper beside a Windows program", () =>
     const directory = path.join(install, "antigravity-node");
     const prepare = ChatOnly.prepareAntigravityNode(path.join(install, "state")).pipe(
       Effect.provideService(HostProcess.Platform, "win32"),
-      Effect.provideService(HostProcess.ExecutablePath, path.join(install, "agent-core.exe")),
+      Effect.provideService(HostProcess.ExecutablePath, path.join(install, "alcore.exe")),
     );
     assert.isUndefined(yield* prepare);
     yield* fs.makeDirectory(directory);

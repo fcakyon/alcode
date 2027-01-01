@@ -445,6 +445,9 @@ const ANTIGRAVITY_CONFIG = JSON.stringify({
 
 const ANTIGRAVITY_SETTINGS = JSON.stringify({ auth: { type: "oauth-personal" } });
 const ANTIGRAVITY_NO_SERVERS = '{"mcpServers":{}}\n';
+/** AlCore's folder in an Antigravity profile. It keeps its first name, because chats already stored there must be cleared. */
+export const ANTIGRAVITY_HOME = "agent-core";
+export const ANTIGRAVITY_DATA = "antigravity-acp";
 const ANTIGRAVITY_SIGN_IN_FILES = ["antigravity-oauth-token", "acp_token.json"];
 
 interface AntigravityMessage {
@@ -518,8 +521,7 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
             return yield* PlatformError.badArgument({
               module: "ChildProcess",
               method: "spawn",
-              description:
-                "AgentCore requires the Antigravity executable. Install agy.exe on PATH.",
+              description: "AlCore requires the Antigravity executable. Install agy.exe on PATH.",
             });
           }
           const geminiDir = args.indexOf("--gemini-dir") + 1;
@@ -546,9 +548,9 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
           // where it started and runs without them once that is gone, so the folder stays, and a
           // rewrite never leaves another process half a file.
           const profile = String(args[geminiDir]);
-          const home = path.join(profile, "agent-core");
+          const home = path.join(profile, ANTIGRAVITY_HOME);
           const config = path.join(home, "config");
-          const data = "antigravity-acp";
+          const data = ANTIGRAVITY_DATA;
           const configFiles: Array<readonly [string, string]> = [
             [path.join(config, "hooks.json"), hooks],
             [path.join(config, "config.json"), ANTIGRAVITY_CONFIG],
@@ -674,7 +676,7 @@ export const layerAntigravity = (host: AntigravityChatHost) =>
  * brings no Node. Last on that driver's PATH, this answers the one call where none is installed.
  * The Windows package ships it as `antigravity-node/node.exe` beside the program.
  */
-export const prepareAntigravityNode = Effect.fn("AgentCore.prepareAntigravityNode")(function* (
+export const prepareAntigravityNode = Effect.fn("AlCore.prepareAntigravityNode")(function* (
   baseDir: string,
 ) {
   const fs = yield* FileSystem.FileSystem;

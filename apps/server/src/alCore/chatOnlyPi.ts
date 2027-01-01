@@ -25,10 +25,10 @@ const PI_BARE = [
   "--no-builtin-tools",
 ];
 
-const PI_PROMPT_FILE = "agent-core-prompt.mjs";
+const PI_PROMPT_FILE = "alcore-prompt.mjs";
 
 /** Set for every Pi launch, because a Windows shim hides the arguments. */
-export const PI_MARKER_ENV = "ALCODE_AGENT_CORE_PI";
+export const PI_MARKER_ENV = "ALCODE_ALCORE_PI";
 
 /**
  * Loads after the bridge, whose hook adds coding instructions, and the last hook decides the whole prompt. Pi ends
@@ -58,7 +58,7 @@ export const layerPi = (host: Pick<HostTools, "chatOf" | "get">, baseDir: string
             return yield* PlatformError.badArgument({
               module: "ChildProcess",
               method: "spawn",
-              description: "AgentCore cannot restrict Pi when a Windows batch file starts it.",
+              description: "AlCore cannot restrict Pi when a Windows batch file starts it.",
             });
           }
           // No other CLI of this program speaks RPC this way.
@@ -76,7 +76,7 @@ export const layerPi = (host: Pick<HostTools, "chatOf" | "get">, baseDir: string
               module: "ChildProcess",
               method: "spawn",
               description:
-                "AgentCore runs Pi with the host's tools only, and without an output schema.",
+                "AlCore runs Pi with the host's tools only, and without an output schema.",
             });
           }
           // In the host's own folder, so it can clear what a crash leaves behind.

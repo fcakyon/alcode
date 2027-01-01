@@ -2,6 +2,9 @@ import * as Schema from "effect/Schema";
 
 import type { HostToolCall } from "./hostTools.ts";
 
+/** Raised only when a host written for the previous number would break. New fields and events do not raise it. */
+export const PROTOCOL = 1;
+
 export const CoreProvider = Schema.Literals(["claude", "chatgpt", "antigravity", "pi", "copilot"]);
 export type CoreProvider = typeof CoreProvider.Type;
 
@@ -56,7 +59,7 @@ const ChatRequest = Schema.Struct({
 });
 export type ChatRequest = typeof ChatRequest.Type;
 
-export interface AgentCoreItem {
+export interface AlCoreItem {
   readonly id: string;
   readonly type: string;
   readonly status?: string;
@@ -67,7 +70,7 @@ export interface AgentCoreItem {
   readonly text?: string;
 }
 
-export interface AgentCoreUsage {
+export interface AlCoreUsage {
   readonly inputTokens?: number;
   readonly cachedInputTokens?: number;
   readonly outputTokens?: number;
@@ -75,7 +78,7 @@ export interface AgentCoreUsage {
   readonly totalTokens?: number;
 }
 
-export const AgentCoreRequest = Schema.Union([
+export const AlCoreRequest = Schema.Union([
   Schema.Struct({ method: Schema.Literal("status"), provider: CoreProvider }),
   /** Installs a missing CLI and signs in when signed out. Ends in `connected` or `failed`. */
   Schema.Struct({ method: Schema.Literal("connect"), provider: CoreProvider }),
@@ -94,11 +97,18 @@ export const AgentCoreRequest = Schema.Union([
     isError: Schema.Boolean,
   }),
   Schema.Struct({ method: Schema.Literals(["stop", "close"]), chat: Schema.String }),
+  /** Sends the events after number `after` again, for a host whose own connection dropped. Starts with `resumed`. */
+  Schema.Struct({ method: Schema.Literal("resume"), chat: Schema.String, after: Schema.Number }),
 ]);
-export type AgentCoreRequest = typeof AgentCoreRequest.Type;
+export type AlCoreRequest = typeof AlCoreRequest.Type;
 
-export type AgentCoreEvent =
-  | { readonly event: "ready" }
+/** Counts up by chat, from 1. AlCore keeps the events of a chat's last turn until the next turn or `close`. */
+interface Numbered {
+  readonly seq?: number;
+}
+
+export type AlCoreEvent =
+  | { readonly event: "ready"; readonly protocol: number; readonly version: string }
   | {
       readonly event: "status";
       readonly provider: CoreProvider;
@@ -106,6 +116,8 @@ export type AgentCoreEvent =
       readonly connected: boolean;
       readonly version?: string | null;
       readonly plan: string | null;
+      /** False for an API key or a cloud account, which pay for each question. Null when the CLI does not tell. */
+      readonly subscription: boolean | null;
       readonly email: string | null;
       /** The plan's limits in the provider's own words. Empty until the provider reports them. */
       readonly usage: ReadonlyArray<{
@@ -131,27 +143,44 @@ export type AgentCoreEvent =
       readonly needsCode?: true;
       readonly message?: string;
     }
-  | {
+  | (Numbered & {
       readonly event: "text";
       readonly chat: string;
       readonly message: string;
       readonly delta: string;
-    }
-  | {
+    })
+  | (Numbered & {
       readonly event: "item";
       readonly chat: string;
-      readonly item: AgentCoreItem;
-    }
-  | ({ readonly event: "tool" } & HostToolCall)
-  | {
+      readonly item: AlCoreItem;
+    })
+  | (Numbered & { readonly event: "tool" } & HostToolCall)
+  | (Numbered & {
       readonly event: "done";
       readonly chat: string;
       readonly status: "completed" | "interrupted" | "cancelled" | "failed";
       readonly model?: string;
-      readonly usage?: AgentCoreUsage;
+      readonly usage?: AlCoreUsage;
       readonly durationMs?: number;
       readonly costUsd?: number;
       /** Kind `closed` means the CLI is gone: the next message starts the chat without history. */
       readonly error?: { readonly kind: string; readonly message: string };
+    })
+  | {
+      readonly event: "resumed";
+      readonly chat: string;
+      /** The chat's newest event. Those after the host's own follow this one, without tool calls it already answered. */
+      readonly seq: number;
+      /** False when some of them are gone, so the host must not join this answer to what it has. */
+      readonly complete: boolean;
+      /** False once the turn is over. */
+      readonly answering: boolean;
     }
-  | { readonly event: "error"; readonly message: string };
+  /** A request that failed, by the names it was sent with. A chat that fails ends in `done` instead. */
+  | {
+      readonly event: "error";
+      readonly message: string;
+      readonly method?: string | undefined;
+      readonly provider?: string | undefined;
+      readonly chat?: string | undefined;
+    };

@@ -12,7 +12,7 @@ import * as Path from "effect/Path";
 import { HOST_MCP_SERVER_NAME, type HostTools, needsOwnToolsOrSchema } from "./hostTools.ts";
 
 /**
- * Copilot loads the user's own servers, hooks and skills from its home folder, so AgentCore gives it another
+ * Copilot loads the user's own servers, hooks and skills from its home folder, so AlCore gives it another
  * (`COPILOT_HOME` in main.ts). The sign-in is still the user's, because Copilot keeps it in the keychain. A chat then gets the host's prompt and tools alone.
  */
 const chatSession = (
@@ -68,7 +68,7 @@ export const layerCopilot = (host: Pick<HostTools, "find">) =>
             const chat = input.threadId === undefined ? undefined : host.find(input.threadId);
             if (chat === undefined || needsOwnToolsOrSchema(chat)) {
               throw new Error(
-                "AgentCore runs GitHub Copilot with the host's tools only, and without an output schema.",
+                "AlCore runs GitHub Copilot with the host's tools only, and without an output schema.",
               );
             }
             sessions.add(sessionId);

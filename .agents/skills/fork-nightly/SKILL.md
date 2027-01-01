@@ -42,7 +42,7 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
 
 4. **Dispatch nightly release build (if needed):**
    `.openship/workflows/fork-nightly.yml` builds macOS arm64 (Desktop + CLI) on OpenShip (`m5max`) and publishes the combined release. `.github/workflows/fork-nightly.yml` builds Linux x64 CLI and Windows x64 (Desktop + CLI) on GitHub `ubuntu-latest`.
-   - Query the latest nightly target and published tag once (ignoring `agent-core-v*`):
+   - Query the latest nightly target and published tag once (ignoring `alcore-v*`):
      ```bash
      read -r latest_target latest_published < <(
        gh api 'repos/fcakyon/alcode/releases?per_page=50' \

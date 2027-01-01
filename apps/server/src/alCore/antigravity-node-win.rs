@@ -1,4 +1,4 @@
-//! `node.exe` for the Windows AgentCore package, which brings no Node. It answers only the browser
+//! `node.exe` for the Windows AlCore package, which brings no Node. It answers only the browser
 //! helper call of `antigravityAuthSupport.ts`, and that call expects `\n` endings and no stdout.
 use std::io::Write;
 
