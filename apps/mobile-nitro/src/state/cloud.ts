@@ -168,8 +168,10 @@ function activate(user: AkyonUser | null): void {
     return;
   }
   // The same account keeps the session restored at launch, so its connects stay authorized.
-  setManagedRelaySession(appAtomRegistry, { accountId: user.id, readClerkToken: readRelayToken });
-  rememberRelayAccount(user.id, readRelayToken);
+  setManagedRelaySession(appAtomRegistry, {
+    accountId: user.id,
+    readClerkToken: rememberRelayAccount(user.id, readRelayToken),
+  });
   const managedSession = appAtomRegistry.get(managedRelaySessionAtom);
   setPushRegistrationSession(
     managedSession && {
