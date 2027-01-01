@@ -158,8 +158,8 @@ jobs:
       - name: Build and open the release app
         uses: ./.github/actions/fork-build-android
 
-  test_agent_core_windows:
-    name: AgentCore Windows
+  test_alcore_windows:
+    name: AlCore Windows
     needs: changes
     if: ${{ !cancelled() && github.repository == 'fcakyon/alcode' && needs.changes.outputs.test_server != 'false' }}
     runs-on: windows-2025
@@ -179,31 +179,31 @@ jobs:
         with:
           install-args: --filter=t3... --filter=@t3tools/monorepo
 
-      - name: Test AgentCore
+      - name: Test AlCore
         working-directory: apps/server
-        run: vp test run src/agentCore
+        run: vp test run src/alCore
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
 
-      - name: Build AgentCore for Windows x64
-        working-directory: apps/server/src/agentCore
+      - name: Build AlCore for Windows x64
+        working-directory: apps/server/src/alCore
         env:
-          AGENT_CORE_TARGET: win-x64
+          ALCORE_TARGET: win-x64
         run: vp pack
 
       - name: Build the Antigravity browser helper
         run: >-
           rustc -C opt-level=s -C strip=symbols -C target-feature=+crt-static
-          --crate-name node --out-dir apps/server/dist-exe/agent-core/antigravity-node
-          apps/server/src/agentCore/antigravity-node-win.rs
+          --crate-name node --out-dir apps/server/dist-exe/alcore/antigravity-node
+          apps/server/src/alCore/antigravity-node-win.rs
 
-      - name: Smoke-test AgentCore
+      - name: Smoke-test AlCore
         shell: bash
         env:
-          AGENT_CORE_EXE: apps/server/dist-exe/agent-core/agent-core-win-x64.exe
+          ALCORE_EXE: apps/server/dist-exe/alcore/alcore-win-x64.exe
         run: |
           node --input-type=module <<'EOF'
           import assert from "node:assert/strict";
@@ -215,9 +215,9 @@ jobs:
           import { createInterface } from "node:readline";
 
           // Run a copy outside the checkout, so no module of the repository can stand in.
-          const install = mkdtempSync(join(tmpdir(), "agent-core install-"));
-          cpSync(dirname(resolve(process.env.AGENT_CORE_EXE)), install, { recursive: true });
-          const exe = join(install, basename(process.env.AGENT_CORE_EXE));
+          const install = mkdtempSync(join(tmpdir(), "alcore install-"));
+          cpSync(dirname(resolve(process.env.ALCORE_EXE)), install, { recursive: true });
+          const exe = join(install, basename(process.env.ALCORE_EXE));
 
           // The call and the checks of apps/server/src/provider/antigravityAuthSupport.ts.
           const helper = join(dirname(exe), "antigravity-node", "node.exe");
@@ -231,7 +231,7 @@ jobs:
           assert.equal(spawnSync(helper, ["--version"], { timeout: 30_000 }).status, 127);
 
           // Only System32 on PATH, so nothing installed on the runner can stand in.
-          const state = mkdtempSync(join(tmpdir(), "agent-core smoke-"));
+          const state = mkdtempSync(join(tmpdir(), "alcore smoke-"));
           const core = spawn(exe, [state], {
             env: {
               SystemRoot: process.env.SystemRoot,
@@ -255,8 +255,8 @@ jobs:
           const readEvents = async () => {
             const lines = createInterface({ input: core.stdout, crlfDelay: Infinity })[Symbol.asyncIterator]();
             const first = await lines.next();
-            assert(!first.done, "AgentCore exited before ready");
-            assert.deepEqual(JSON.parse(first.value), { event: "ready" });
+            assert(!first.done, "AlCore exited before ready");
+            assert.equal(JSON.parse(first.value).event, "ready");
             for (const provider of pending) {
               core.stdin.write(JSON.stringify({ method: "status", provider }) + "\r\n");
             }
@@ -271,7 +271,7 @@ jobs:
           };
           try {
             const [[code, signal]] = await Promise.all([closed, readEvents()]);
-            assert.equal(code, 0, `AgentCore exited with code ${code} and signal ${signal}`);
+            assert.equal(code, 0, `AlCore exited with code ${code} and signal ${signal}`);
           } finally {
             core.kill();
             await closed.catch(() => {});
@@ -320,6 +320,6 @@ jobs:
           node apps/server/scripts/cli.ts build-exe
           apps/server/dist-exe/t3 --version
 
-      - name: Build AgentCore executable
-        working-directory: apps/server/src/agentCore
+      - name: Build AlCore executable
+        working-directory: apps/server/src/alCore
         run: vp pack

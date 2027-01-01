@@ -48,7 +48,7 @@ Use your existing agent subscription or API key. AlCode is free and open source.
 **Also in AlCode:**
 
 - **[AlCode Connect](https://connect.akyonlabs.com)** reaches your computers from anywhere. Sign in with email, Google, GitHub, Apple or Hugging Face. The sign-in service and relay can be [self-hosted](./docs/operations/02_connect-setup.md).
-- **[AgentCore](https://github.com/fcakyon/alcode/releases?q=agent-core)** runs Claude, ChatGPT, Antigravity, Pi and GitHub Copilot chats inside your own app, as one program for Apple silicon Macs, Linux and Windows.
+- **[AlCore](https://github.com/fcakyon/alcode/releases?q=alcore)** runs Claude, ChatGPT, Antigravity, Pi and GitHub Copilot chats inside your own app, as one program for Apple silicon Macs, Linux and Windows.
 - **MCP servers from a link.** An [install link](./docs/user/tools.md#add-a-server-from-a-link) opens the server's details filled in, and nothing is saved until you add it.
 - **Webhooks that continue a thread.** Deliveries with the same `threadKey` go to the same open thread.
 - **More for Antigravity.** Background commands show in Thread Details on web and desktop, linked Git worktrees work, and most permission changes apply mid-turn.

@@ -22,7 +22,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { resolveAttachmentPath } from "../attachmentStore.ts";
-import { type AgentCoreEvent, AgentCoreRequest } from "./protocol.ts";
+import { type AlCoreEvent, AlCoreRequest } from "./protocol.ts";
 import {
   buildDoneEvent,
   buildModelSelection,
@@ -37,7 +37,7 @@ import {
   shouldAutoApproveRuntimeRequest,
 } from "./turnSupport.ts";
 
-const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AgentCoreRequest));
+const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(AlCoreRequest));
 const now = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
 
 const PNG_1X1_BASE64 =
@@ -187,6 +187,18 @@ it.effect("builds status event with version, efforts, and defaultEffort per prov
     const pi = buildStatusEvent("pi", { ...account, status: "ready" });
     assert.isTrue(pi.connected);
     assert.equal(pi.models[0]?.name, "Claude Haiku 4.5 (anthropic)");
+    assert.isNull(pi.subscription);
+    const subscription = (type: string, label: string) =>
+      buildStatusEvent("claude", {
+        ...account,
+        status: "ready",
+        auth: { status: "authenticated", type, label },
+      }).subscription;
+    assert.isTrue(subscription("max", "Claude Max Subscription"));
+    assert.isTrue(subscription("chatgpt", "ChatGPT Plus Subscription"));
+    assert.isTrue(subscription("oauth-personal", "Google account"));
+    assert.isFalse(subscription("apiKey", "Claude API Key"));
+    assert.isFalse(subscription("bedrock", "Amazon Bedrock"));
     // Copilot names an account that has no Copilot plan too.
     assert.isFalse(buildStatusEvent("copilot", { ...account, status: "error" }).connected);
 
@@ -381,7 +393,7 @@ it.effect(
   "captures executed model, usage, durationMs, costUsd, item traces, and approval decisions",
   () =>
     Effect.gen(function* () {
-      const emitted: Array<AgentCoreEvent> = [];
+      const emitted: Array<AlCoreEvent> = [];
       const responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> = [];
       const driver = ProviderDriverKind.make("claudeAgent");
       const threadId = ThreadId.make("turn-1");
@@ -665,7 +677,7 @@ it.effect(
       // and non-full-access runtimeModes decline pending tool requests.
       const declinedResponses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> =
         [];
-      const adapterTelemetryEmitted: Array<AgentCoreEvent> = [];
+      const adapterTelemetryEmitted: Array<AlCoreEvent> = [];
       const adapterTurn = makeActiveTurnState(3_000);
       for (const runtimeMode of ["approval-required", "auto-accept-edits"] as const) {
         yield* handleProviderAdapterEvent({

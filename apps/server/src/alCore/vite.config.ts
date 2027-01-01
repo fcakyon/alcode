@@ -14,7 +14,7 @@ const pack = serverConfig.pack as Exclude<
   ReadonlyArray<unknown> | undefined
 >;
 const plugins = pack.plugins as ReadonlyArray<{ readonly name: string }>;
-const outDir = "../../dist-exe/agent-core";
+const outDir = "../../dist-exe/alcore";
 const nodeVersion = rootPackageJson.engines.node;
 const targets = {
   "darwin-arm64": { platform: "darwin", arch: "arm64", nodeVersion },
@@ -23,11 +23,11 @@ const targets = {
   "win-x64": { platform: "win", arch: "x64", nodeVersion },
   "win-arm64": { platform: "win", arch: "arm64", nodeVersion },
 } as const;
-const target = process.env.AGENT_CORE_TARGET;
+const target = process.env.ALCORE_TARGET;
 const selectedTarget = Object.entries(targets).find(([name]) => name === target)?.[1];
 if (target !== undefined && selectedTarget === undefined) {
   throw new Error(
-    `Unknown AGENT_CORE_TARGET ${JSON.stringify(target)}. Expected ${Object.keys(targets).join(", ")}.`,
+    `Unknown ALCORE_TARGET ${JSON.stringify(target)}. Expected ${Object.keys(targets).join(", ")}.`,
   );
 }
 
@@ -58,11 +58,15 @@ export default defineConfig({
     entry: ["main.ts"],
     outDir,
     sourcemap: false,
+    define: {
+      ...pack.define,
+      __ALCORE_VERSION__: JSON.stringify(process.env.ALCORE_VERSION || "0.0.0-dev"),
+    },
     hooks: { "build:done": copyRegistryReader },
     // The main of a single executable can only resolve built-ins.
     outputOptions: { ...pack.outputOptions, codeSplitting: false },
     exe: {
-      fileName: "agent-core",
+      fileName: "alcore",
       outDir,
       targets: selectedTarget === undefined ? Object.values(targets) : [selectedTarget],
       // Code cache breaks import().
