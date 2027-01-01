@@ -1,10 +1,13 @@
 # Connection runtime
 
 - Only the [supervisor](../../packages/client-runtime/src/connection/supervisor.ts) retries transport.
-  Connect a better route before replacing a live one. Probe first on network changes.
-  After suspension a socket can die silently, so a slow probe may race a replacement. When the host
-  answers a fresh request while the socket stays silent, connect a replacement beside it and let the
-  first to answer win rather than closing on silence alone.
+  Within an attempt, the [driver](../../packages/client-runtime/src/connection/driver.ts) tries a
+  failed route once more, but only while silent routes are still being checked.
+- Connect a better route before replacing a live one. On a network change, probe the live session
+  and dial a replacement beside it at once. After suspension a socket can die silently, so a slow
+  probe races a replacement too. A better route that connects beats one that is still dialing.
+  On a silent connection, keep the live socket until its replacement is ready or the live socket
+  answers. After a long suspension, replace a silent socket immediately.
 - Phone timers can stop at backgrounding. Send urgent updates on AppState changes.
   Suspend retries unless [background work](../../packages/client-runtime/src/connection/backgroundUse.ts)
   still needs the host.
