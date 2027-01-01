@@ -227,6 +227,18 @@ describe("ManagedRelayClient", () => {
       }).pipe(Effect.provide(layerManagedRelayTest(fetchFn, undefined, accessTokenStore)));
 
       expect(tokenExchangeCount).toBe(1);
+
+      // An opaque token names no account, so only the same one reuses what it was exchanged for.
+      yield* Effect.gen(function* () {
+        const relayClient = yield* ManagedRelay.ManagedRelayClient;
+        yield* relayClient.getEnvironmentStatus(statusInput("at_opaque-1"));
+        yield* relayClient.getEnvironmentStatus(statusInput("at_opaque-1"));
+        expect(tokenExchangeCount).toBe(2);
+        yield* relayClient.getEnvironmentStatus(statusInput("at_opaque-2"));
+        expect(tokenExchangeCount).toBe(3);
+      }).pipe(Effect.provide(layerManagedRelayTest(fetchFn, undefined, accessTokenStore)));
+
+      expect(JSON.stringify(persistedTokens)).not.toContain("at_opaque");
     });
   });
 

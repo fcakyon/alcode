@@ -36,6 +36,7 @@ import {
   type RelayHostRequest,
   type RelayHostRequestId,
 } from "@t3tools/contracts/relay";
+import { computeDpopAccessTokenHash } from "@t3tools/shared/dpop";
 import { encodeOAuthScope, oauthScopeSetEquals } from "@t3tools/shared/oauthScope";
 import { decodeRelayJwt } from "@t3tools/shared/relayJwt";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
@@ -606,12 +607,13 @@ function tokenMatches(
   );
 }
 
+/** An opaque token names no account, so it stands for itself. Hashed, because the store persists it. */
 const relayAccountId = Effect.fn("clientRuntime.managedRelay.relayAccountId")(function* (
   clerkToken: string,
 ) {
   const claims = yield* decodeRelayJwt(clerkToken).pipe(Effect.option);
   const sub = Option.isSome(claims) ? claims.value.sub : undefined;
-  return typeof sub === "string" && sub.length > 0 ? Option.some(sub) : Option.none<string>();
+  return typeof sub === "string" && sub.length > 0 ? sub : computeDpopAccessTokenHash(clerkToken);
 });
 
 function bearerHeaders(clerkToken: string) {
@@ -847,7 +849,7 @@ export const make = Effect.fn("ManagedRelayClient.make")(function* (
       const toCacheEntry = (
         response: RelayDpopAccessTokenResponse,
       ): ManagedRelayAccessTokenCacheEntry => ({
-        accountId: Option.getOrElse(accountId, () => ""),
+        accountId,
         clientId: options.clientId,
         relayUrl,
         thumbprint: input.thumbprint,
@@ -855,15 +857,8 @@ export const make = Effect.fn("ManagedRelayClient.make")(function* (
         accessToken: response.access_token,
         expiresAtMillis: nowMillis + response.expires_in * 1_000,
       });
-      if (Option.isNone(accountId)) {
-        yield* Effect.annotateCurrentSpan({
-          "relay.token_cache.result": "bypass",
-          "relay.token_cache.bypass_reason": "invalid_subject_token",
-        });
-        return toCacheEntry(yield* exchangeAccessToken(input));
-      }
       const match = {
-        accountId: accountId.value,
+        accountId,
         clientId: options.clientId,
         relayUrl,
         thumbprint: input.thumbprint,
@@ -882,7 +877,7 @@ export const make = Effect.fn("ManagedRelayClient.make")(function* (
         "relay.token_cache.result": cached ? "hit" : "miss",
       });
       if (cached) return cached;
-      const join = joinExchange(input, accountId.value, toCacheEntry);
+      const join = joinExchange(input, accountId, toCacheEntry);
       const { token, joined } = yield* join;
       if (!joined) return yield* Deferred.await(token);
       // It may have hung since before this caller came, so its failure is not this caller's.

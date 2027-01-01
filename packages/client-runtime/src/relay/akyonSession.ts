@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/global-fetch, effecttsgo/global-date -- Native and browser sign-in runs before the Effect relay runtime starts.
+// oxlint-disable effecttsgo/global-fetch, effecttsgo/global-date, effecttsgo/global-timers -- Native and browser sign-in runs before the Effect relay runtime starts.
 import { type AkyonSessionClient, readAkyonIdentity } from "@t3tools/shared/akyonIdentity";
 import { CONNECT_OAUTH_SCOPES, normalizeConnectDeviceLabel } from "@t3tools/shared/connectAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
@@ -12,6 +12,12 @@ export interface AkyonUser {
   readonly email: string;
   readonly name: string;
 }
+
+const RESEND_AFTER_MS = 4_000;
+const MAX_SENDS = 3;
+/** Inside the minute in which the issuer repeats its answer. Later, a resent refresh ends the session. */
+const RESEND_WINDOW_MS = 45_000;
+const GIVE_UP_AFTER_MS = 30_000;
 
 const parseGrant = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -41,19 +47,51 @@ export function createAkyonSession(options: {
   if (!origin) throw new Error("Invalid AlCode Connect origin.");
   const issuer = origin;
   const base = issuer + "/oauth/";
-  const post = (path: string, params: Record<string, string>) =>
-    fetch(base + path, {
-      method: "POST",
-      redirect: "error",
-      credentials: "omit",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ ...params, client_id: clientId }).toString(),
-    });
-  type Active = { user: AkyonUser; access: string; expires: number };
+  const form = (params: Record<string, string>): RequestInit => ({
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...params, client_id: clientId }).toString(),
+  });
+  /**
+   * A suspension or network change can leave a request unanswered forever, and every caller shares
+   * it, so send it again and take the first answer. The issuer answers a repeated refresh with the
+   * same tokens, and an earlier request stays open because a slow answer may hold the only new ones.
+   */
+  const request = async (path: string, init: RequestInit) => {
+    const started = Date.now();
+    const send = async () => {
+      const response = await fetch(base + path, {
+        redirect: "error",
+        credentials: "omit",
+        ...init,
+        signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
+      });
+      // A busy issuer's refusal must not win over an earlier request it may still answer.
+      if (response.status === 429 || response.status >= 500)
+        throw new Error(`AlCode Connect answered ${response.status}.`);
+      const body: unknown = await response.json();
+      return { ok: response.ok, status: response.status, body };
+    };
+    const sent: Array<ReturnType<typeof send>> = [];
+    const first = () =>
+      Promise.any(sent).catch((error: AggregateError) => {
+        throw error.errors[0];
+      });
+    do {
+      sent.push(send());
+      const wait = new Promise<undefined>((resolve) => {
+        setTimeout(resolve, RESEND_AFTER_MS);
+      });
+      const answer = await Promise.race([first(), wait]);
+      if (answer) return answer;
+    } while (sent.length < MAX_SENDS && Date.now() - started < RESEND_WINDOW_MS);
+    return await first();
+  };
+  type Active = { subject: string; access: string; expires: number };
   let active: Active | null = null;
   let pending: Promise<Active | null> | undefined;
   let generation = 0;
-  const read = async () => {
+  const readGrant = async () => {
     const raw = await storage.read();
     if (!raw) return null;
     const saved = Schema.decodeSync(storedGrant)(raw);
@@ -71,17 +109,18 @@ export function createAkyonSession(options: {
     if (epoch !== generation) throw new Error("Sign-in cancelled.");
   }
   async function refresh(epoch: number) {
-    const saved = await read();
+    const saved = await readGrant();
     if (!saved || epoch !== generation) return null;
     // Browser tabs share the grant. Tokens name no account, so never hand out another account's.
-    if (active && active.user.id !== saved.subject) return null;
-    const response = await post("token", {
-      grant_type: "refresh_token",
-      refresh_token: saved.refresh,
-    });
-    const body: unknown = await response.json();
-    if (!response.ok) {
-      if (response.status !== 400 || parseError(body).error !== "invalid_grant")
+    if (active && active.subject !== saved.subject) return null;
+    // The answer can wait out a suspension, so the token's lifetime counts from here.
+    const started = Date.now();
+    const { ok, status, body } = await request(
+      "token",
+      form({ grant_type: "refresh_token", refresh_token: saved.refresh }),
+    );
+    if (!ok) {
+      if (status !== 400 || parseError(body).error !== "invalid_grant")
         throw new Error("Could not refresh AlCode Connect.");
       if (epoch === generation) {
         active = null;
@@ -90,18 +129,12 @@ export function createAkyonSession(options: {
       return null;
     }
     const grant = parseGrant(body);
-    const expires = Date.now() + grant.expires_in * 1000;
-    // The issuer already replaced the saved token, so keep the new one even if the next request is lost.
     await save(grant.refresh_token, saved.subject, epoch);
-    const account = await fetch(base + "userinfo", {
-      redirect: "error",
-      credentials: "omit",
-      headers: { Authorization: "Bearer " + grant.access_token },
-    });
-    if (!account.ok) throw new Error("Could not verify your AlCode Connect account.");
-    const user = parseUser(await account.json(), saved.subject);
-    if (epoch !== generation) throw new Error("Sign-in cancelled.");
-    active = { user, access: grant.access_token, expires };
+    active = {
+      subject: saved.subject,
+      access: grant.access_token,
+      expires: started + grant.expires_in * 1000,
+    };
     return active;
   }
   const current = () => {
@@ -111,7 +144,21 @@ export function createAkyonSession(options: {
     }));
   };
   return {
-    restore: async () => (await current())?.user ?? null,
+    async restore() {
+      const epoch = generation;
+      const session = await current();
+      if (!session) return null;
+      const account = await request("userinfo", {
+        headers: { Authorization: "Bearer " + session.access },
+      });
+      if (!account.ok) {
+        // So the next try refreshes and learns whether the session ended.
+        if (active === session) active = null;
+        throw new Error("Could not verify your AlCode Connect account.");
+      }
+      if (epoch !== generation) throw new Error("Sign-in cancelled.");
+      return parseUser(account.body, session.subject);
+    },
     token: async () => (await current())?.access ?? null,
     async signIn(open: (url: string, code: string) => void | Promise<void>, signal?: AbortSignal) {
       const epoch = ++generation;
@@ -130,15 +177,19 @@ export function createAkyonSession(options: {
       const grant = parseGrant(tokens);
       const user = parseUser(tokens.userinfo);
       await save(grant.refresh_token, user.id, epoch);
-      active = { user, access: grant.access_token, expires: started + grant.expires_in * 1000 };
+      active = {
+        subject: user.id,
+        access: grant.access_token,
+        expires: started + grant.expires_in * 1000,
+      };
       return user;
     },
     async signOut() {
       generation++;
       active = null;
-      const saved = await read();
+      const saved = await readGrant();
       await storage.write(null);
-      if (saved) await post("revoke", { token: saved.refresh }).catch(() => undefined);
+      if (saved) await request("revoke", form({ token: saved.refresh })).catch(() => undefined);
     },
   };
 }

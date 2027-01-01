@@ -28,7 +28,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
 
-function setup(routes: Record<string, Array<Response | Error>>) {
+function setup(routes: Record<string, Array<Response | Promise<Response> | Error | "unanswered">>) {
   const calls: Array<{ path: string; body: URLSearchParams }> = [];
   vi.stubGlobal(
     "fetch",
@@ -39,7 +39,10 @@ function setup(routes: Record<string, Array<Response | Error>>) {
       const response = routes[path]?.shift();
       if (!response) throw new Error(`Unexpected request to ${path}`);
       if (response instanceof Error) throw response;
-      return response;
+      if (response !== "unanswered") return response;
+      return await new Promise<never>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
     }),
   );
   let saved: string | null = null;
@@ -59,6 +62,8 @@ function setup(routes: Record<string, Array<Response | Error>>) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -120,6 +125,68 @@ describe("createAkyonSession", () => {
 
     await expect(reopen().restore()).rejects.toThrow();
     expect(saved()).toContain("refresh-2");
+  });
+
+  it("sends an unanswered refresh again, and asks for nothing but the token", async () => {
+    const { session, reopen, calls } = setup({
+      device_authorization: [device("ABCD-EFGH")],
+      token: [json(grant), "unanswered", json({ ...grant, access_token: "access-2" })],
+      userinfo: [json(identity)],
+    });
+    await session.signIn(() => undefined);
+    calls.length = 0;
+    vi.useFakeTimers();
+
+    const reopened = reopen();
+    const tokens = Promise.all([reopened.token(), reopened.token()]);
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(await tokens).toEqual(["access-2", "access-2"]);
+    expect(calls.map(({ path, body }) => [path, body.get("refresh_token")])).toEqual([
+      ["token", "refresh-1"],
+      ["token", "refresh-1"],
+    ]);
+  });
+
+  it("keeps a slow refresh answer after sending the request again", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { session, reopen, calls, saved } = setup({
+      device_authorization: [device("ABCD-EFGH")],
+      token: [
+        json(grant),
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+        json({ error: "temporarily_unavailable" }, 503),
+        "unanswered",
+      ],
+      userinfo: [json(identity)],
+    });
+    await session.signIn(() => undefined);
+    calls.length = 0;
+    vi.useFakeTimers();
+
+    const token = reopen().token();
+    await vi.advanceTimersByTimeAsync(20_000);
+    answer(json({ ...grant, access_token: "access-2", refresh_token: "refresh-2" }));
+
+    expect(await token).toBe("access-2");
+    expect(saved()).toContain("refresh-2");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("refreshes again after the account request rejected its token", async () => {
+    const { session, reopen, saved } = setup({
+      device_authorization: [device("ABCD-EFGH")],
+      token: [json(grant), json(grant), json({ error: "invalid_grant" }, 400)],
+      userinfo: [json(identity), json({ error: "invalid_token" }, 401)],
+    });
+    await session.signIn(() => undefined);
+
+    const reopened = reopen();
+    await expect(reopened.restore()).rejects.toThrow();
+    expect(await reopened.restore()).toBeNull();
+    expect(saved()).toBeNull();
   });
 
   it("revokes the refresh grant and clears storage on sign-out", async () => {
