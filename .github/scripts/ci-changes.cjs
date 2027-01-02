@@ -11,7 +11,6 @@ const INERT = [
   /^[^/]+\.md$/,
   /^LICENSE$/,
   /^\.github\/readme\//,
-  // The hosted web deploy is started by hand, and no PR check runs it.
   /^\.github\/workflows\/fork-web\.yml$/,
 ];
 
