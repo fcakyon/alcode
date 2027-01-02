@@ -44,7 +44,17 @@ html[data-landing]:not(:has(#boot-error-reload)) #landing-shell{display:block;po
  * page of a browser where the app never created its database. Pairing links put their code in the
  * query or the hash. The hero is in English, so visitors who get a translation wait for it.
  */
-const firstVisitScript = ({ links, catalogs }: Pick<LandingFiles, "links" | "catalogs">) => `
+const firstVisitScript = (
+  { links, catalogs }: Pick<LandingFiles, "links" | "catalogs">,
+  connectionLinks: LandingFiles["links"],
+) => `
+const preload = (links) => {
+  for (const attributes of links) {
+    const link = document.createElement("link");
+    for (const name in attributes) link.setAttribute(name, attributes[name]);
+    document.head.append(link);
+  }
+};
 window.alcodeFirstVisit = (async () => {
   try {
     if (!/^\\/(#[a-z]*)?$/.test(location.pathname + location.search + location.hash)) return false;
@@ -58,13 +68,10 @@ window.alcodeFirstVisit = (async () => {
   const language = navigator.languages.map((tag) => tag.slice(0, 2)).find((tag) => tag === "en" || catalogs[tag]) ?? "en";
   if (language === "en") document.documentElement.dataset.landing = "";
   else links.push({ rel: "modulepreload", crossorigin: "", href: catalogs[language] });
-  for (const attributes of links) {
-    const link = document.createElement("link");
-    for (const name in attributes) link.setAttribute(name, attributes[name]);
-    document.head.append(link);
-  }
+  preload(links);
   return true;
 })();
+window.alcodeFirstVisit.then((first) => first || preload(${JSON.stringify(connectionLinks)}));
 `;
 
 type LandingFiles = ReturnType<typeof landingFiles>;
@@ -174,13 +181,26 @@ export function hostedPagePlugin(siteUrl: string | undefined): Plugin | undefine
     apply: "build",
     transformIndexHtml: {
       order: "post",
-      handler: (html, { bundle, filename }) => {
-        if (!bundle || !filename.endsWith("index.html")) return html;
+      handler: (html, { bundle, chunk, filename }) => {
+        if (!bundle || !chunk || !filename.endsWith("index.html")) return html;
         const files = landingFiles(bundle);
+        // The landing page opens no connection, so only the app preloads what connecting needs.
+        const connectionLinks: LandingFiles["links"] = [];
+        const page = html
+          .replace(/<title>[^<]*<\/title>/, `<title>${TITLE}</title>`)
+          .replace(/<link rel="modulepreload" crossorigin href="\/([^"]+)">\s*/g, (link, file) => {
+            if (chunk.imports.includes(file)) return link;
+            connectionLinks.push({ rel: "modulepreload", crossorigin: "", href: `/${file}` });
+            return "";
+          })
+          .replace('<div id="root">', `${HERO}<div id="root">`);
+        if (connectionLinks.length === 0) {
+          throw new Error(
+            "The connection preloads are missing. Update the pattern that moves them.",
+          );
+        }
         return {
-          html: html
-            .replace(/<title>[^<]*<\/title>/, `<title>${TITLE}</title>`)
-            .replace('<div id="root">', `${HERO}<div id="root">`),
+          html: page,
           tags: [
             { tag: "link", attrs: { rel: "canonical", href: home }, injectTo: "head" },
             meta({ name: "description", content: DESCRIPTION }),
@@ -205,7 +225,7 @@ export function hostedPagePlugin(siteUrl: string | undefined): Plugin | undefine
               children: `<style>body{background:#161724;color:#f4f4f5;font-family:system-ui,sans-serif}a{color:inherit}#landing-shell{display:block!important}#boot-shell{display:none!important}</style><p>${DESCRIPTION}</p><p><a href="https://github.com/${CLI_RELEASE_REPOSITORY}#readme">Download AlCode for macOS, Windows, iPhone and Android</a></p>`,
             },
             { tag: "style", children: heroStyle(files.font), injectTo: "head" },
-            { tag: "script", children: firstVisitScript(files), injectTo: "head" },
+            { tag: "script", children: firstVisitScript(files, connectionLinks), injectTo: "head" },
           ],
         };
       },

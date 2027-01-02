@@ -1,6 +1,12 @@
 import { isFirstHostedVisit } from "./components/alcode/firstVisit";
+import { isGuestPage } from "./guestPage";
 import { showBootError } from "./lib/bootError";
-import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+import {
+  chunkLoadState,
+  handleChunkLoadErrors,
+  preloadChunk,
+  trackRequiredChunkLoad,
+} from "./lib/chunkReloadGuard";
 
 handleChunkLoadErrors();
 
@@ -12,11 +18,27 @@ for (const name of ["dispose", "asyncDispose"] as const) {
 }
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-export const boot = isFirstHostedVisit()
-  .then(async (firstVisit) => {
-    if (firstVisit) return (await import("./components/alcode/startLanding")).startLanding();
-    return (await import("./main")).startup;
-  })
+const firstVisit = isFirstHostedVisit();
+const main = trackRequiredChunkLoad(async () =>
+  (await firstVisit) ? import("./components/alcode/startLanding") : import("./main"),
+);
+export const boot = main
+  .then(({ startup }) => startup)
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);
   });
+
+// The hosted page connects to a different origin. Start its normal runtime while the UI loads.
+// Leave links with sign-in or pairing data for the app to process first.
+if (
+  import.meta.env.VITE_HOSTED_APP_CHANNEL &&
+  !window.location.hash &&
+  !window.location.search &&
+  !isGuestPage()
+) {
+  preloadChunk(async () => {
+    if (await firstVisit) return;
+    const { startHostedConnection } = await import("./connection/startHostedConnection");
+    startHostedConnection(main);
+  });
+}

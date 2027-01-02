@@ -42,7 +42,7 @@ function StandaloneLanding({ openApp }: { readonly openApp: () => Promise<void> 
 }
 
 /** Renders the landing page alone. Signing in loads the app, which takes over the page. */
-export async function startLanding(): Promise<void> {
+async function startLanding(): Promise<void> {
   const { catalogLocale } = resolveWebLocaleSelection("system", navigator.languages);
   await setLocale(catalogLocale).catch(() => setLocale(DEFAULT_LOCALE));
 
@@ -70,3 +70,5 @@ export async function startLanding(): Promise<void> {
   );
   delete document.documentElement.dataset.landing;
 }
+
+export const startup = startLanding();
