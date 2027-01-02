@@ -11,13 +11,14 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { toAsciiDigits } from "./asciiDigits.ts";
 
 export const DEFAULT_WEBHOOK_PROMPT = "Handle this webhook:\n{{body}}";
 
 /** Blank means "no limit"; undefined means the input is not a valid limit, which blocks saving. */
 export function parseMaxDeliveryAge(value: string): number | null | undefined {
   if (value.trim() === "") return null;
-  const minutes = Number(value.trim());
+  const minutes = Number(toAsciiDigits(value.trim()));
   return Number.isInteger(minutes) && minutes > 0 && minutes <= MAX_WEBHOOK_DELIVERY_AGE_MINUTES
     ? minutes
     : undefined;
@@ -72,7 +73,7 @@ export function parseWebhookDedupeDraft(
   if ([replayKey, threadKey, coalesceKey].some((key) => key && !isWebhookDedupeTemplate(key)))
     return null;
   const windowText = draft.coalesceWindowSeconds.trim();
-  const coalesceWindowSeconds = windowText ? Number(windowText) : undefined;
+  const coalesceWindowSeconds = windowText ? Number(toAsciiDigits(windowText)) : undefined;
   if (
     coalesceWindowSeconds !== undefined &&
     (!Number.isInteger(coalesceWindowSeconds) ||

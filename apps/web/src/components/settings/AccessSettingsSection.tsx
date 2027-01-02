@@ -25,7 +25,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import { scopedSwitch } from "@t3tools/client-runtime/scoped-switch";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { T, useGT, useMessages } from "gt-react";
+import { getMessages, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useCloudAuth } from "../../cloud/cloudAuth";
@@ -37,7 +37,6 @@ import { isConfirmDialogActive, requestConfirmDialog } from "../../confirmDialog
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
 import { relayEnvironmentDiscovery } from "../../state/relay";
-import { serverEnvironment } from "../../state/server";
 import { environmentSession } from "../../state/session";
 import { textDirection } from "../../textDirection";
 import { Button } from "../ui/button";
@@ -58,6 +57,7 @@ import { useDelayedStatus } from "../../hooks/useDelayedStatus";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { saveEnvironmentSettings } from "../../state/settingsWriter";
 
 export const ACCESS_SETTINGS_SECTION_ID = "access-settings";
 
@@ -79,7 +79,8 @@ const {
   settingsAtom,
   linkStateAtom: cloudLinkStateAtom,
   commands: cloudLinkCommands,
-  updateSettings: serverEnvironment.updateSettings,
+  saveSettings: async (environmentId, patch) =>
+    saveEnvironmentSettings(environmentId, patch, await getMessages()),
   refreshRelayEnvironments: relayEnvironmentDiscovery.refresh,
   onTunnelsChanged: refreshManagedTunnelUsage,
 });

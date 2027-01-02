@@ -51,6 +51,7 @@ import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
 import { ArgumentRows } from "./ArgumentRows";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
+import { saveEnvironmentSettings } from "../../state/settingsWriter";
 
 /** Adding, editing and importing an environment's MCP servers, which every agent there gets. */
 export function useMcpServerDialog(options: {
@@ -121,7 +122,6 @@ function McpServerForm({
   const gt = useGT();
   const m = useMessages();
   const formId = useId();
-  const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const names = new Set(Object.keys(siblingServers(settings, mode)));
@@ -153,7 +153,7 @@ function McpServerForm({
     setFailure(null);
     const { name, config, result } = await saveServerDraft(mode, draft, {
       signOut: (input) => signOut({ environmentId, input }),
-      save: (patch) => save({ environmentId, input: { patch } }),
+      save: (change) => saveEnvironmentSettings(environmentId, change, m),
       hasServer: (server) =>
         Object.hasOwn(
           siblingServers(

@@ -1,3 +1,4 @@
+import { toAsciiDigits } from "@t3tools/client-runtime/ascii-digits";
 import {
   parseMaxDeliveryAge,
   parseWebhookDedupeDraft,
@@ -84,7 +85,7 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
 }
 
 export function parseIntervalMinutes(value: string): number {
-  return Number(value.trim().replace(",", "."));
+  return Number(toAsciiDigits(value.trim()).replace(/[,\u066b]/, "."));
 }
 
 /** The schedule to save, or null when the draft is not a valid schedule. */
