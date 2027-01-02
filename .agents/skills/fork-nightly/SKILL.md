@@ -74,7 +74,7 @@ The 6-hourly maintenance task on `akyon-server` runs from `/home/fatih/dev/alcod
    ```
 
    - When due, run `gh workflow run mobile-nitro-cd.yml --repo fcakyon/alcode --ref nightly -f platform=ios -f upload=true` once and do not wait for it.
-   - Skip while `$state` is `QUEUED`, `WAITING`, `PENDING`, or `IN_PROGRESS`. When `$state` is `ERROR` or `FAILURE`, inspect the run log first and report the cause: if only the `iOS TestFlight public link` job failed, the build is already uploaded, so rerun failed jobs with `gh run rerun <run-id> --failed --repo fcakyon/alcode` instead of uploading again.
+   - Skip while `$state` is `QUEUED`, `WAITING`, `PENDING`, or `IN_PROGRESS`. When `$state` is `ERROR` or `FAILURE`, inspect the run log first and report the cause: `fork-testflight-retry.yml` already reruns an upload that no Mac picked up, up to 3 attempts. If only the `iOS TestFlight public link` job failed, the build is already uploaded, so rerun failed jobs with `gh run rerun <run-id> --failed --repo fcakyon/alcode` instead of uploading again.
 
 6. **Update local `akyon-server` runtime (final step):**
    Compare `/home/fatih/.local/bin/t3 --version` and `/home/fatih/.local/bin/t3 service status` against `$latest_published` from Step 4 (ignore `-`). If a newer nightly is published or the service is still on an older version, schedule the update as the very last action so the turn ends before `t3code.service` restarts (strip the leading `v` from `$latest_published`, or the leading `t3 v` from `t3 --version` when only a restart is pending):
