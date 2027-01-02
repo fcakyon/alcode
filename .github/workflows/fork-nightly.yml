@@ -212,6 +212,25 @@ jobs:
             --archive release-cli/t3-*-linux-x64.tar.gz \
             --expect-version "${{ steps.release_meta.outputs.version }}"
 
+      # Optional, as in upstream's release.yml: without a patch, servers download the full archive.
+      # Uploaded here because publishing starts as soon as the required assets are up.
+      - name: Build and upload Linux x64 CLI update patch
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          T3CODE_RELEASE_BASE_URL: https://github.com/fcakyon/alcode/releases/download
+        run: |
+          set -euo pipefail
+          previous_tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          node .github/scripts/cli-patches.mjs "$previous_tag" "${{ steps.release_meta.outputs.version }}" \
+            release-cli "$RUNNER_TEMP/cli-patches"
+          for patch in "$RUNNER_TEMP"/cli-patches/*.patch
+          do
+            [[ -f "$patch" ]] || continue
+            gh release upload "${{ steps.release_meta.outputs.tag }}" "$patch" --repo "$GITHUB_REPOSITORY" --clobber
+          done
+
       - name: Download and install Windows x64 Node.js for CLI executable
         run: |
           set -euo pipefail

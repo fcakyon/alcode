@@ -408,7 +408,7 @@ jobs:
             --arg linux "t3-${VERSION}-linux-x64.tar.gz" \
             --arg mac "t3-${VERSION}-darwin-arm64.tar.gz" \
             --arg win "t3-${VERSION}-win32-x64.zip" \
-            '.assets | map(select(.name == $linux or .name == $mac or .name == $win)) | sort_by(.name) | if length != 3 then error("Expected 3 CLI archives") else .[] | if (.digest // "" | test("^sha256:[0-9a-f]{64}$")) then "\(.digest | sub("^sha256:"; ""))  \(.name)" else error("Missing sha256 digest for \(.name)") end end' \
+            '.assets | map(select(.name == $linux or .name == $mac or .name == $win)) as $archives | if ($archives | length) != 3 then error("Expected 3 CLI archives") else $archives + map(select((.name | endswith(".patch")) and (.digest // "") != "")) | sort_by(.name)[] | if (.digest // "" | test("^sha256:[0-9a-f]{64}$")) then "\(.digest | sub("^sha256:"; ""))  \(.name)" else error("Missing sha256 digest for \(.name)") end end' \
             > release-cli/SHA256SUMS
           cat release-cli/SHA256SUMS
           gh release upload "$TAG" release-cli/SHA256SUMS --repo "$repo" --clobber
