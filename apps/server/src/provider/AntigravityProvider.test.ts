@@ -884,6 +884,8 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         // A health check inside the refresh interval does not launch agy again.
         yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
         yield* harness.provider.snapshot.refresh;
+        // Limits publish just before the read ends, and a fresh refresh would join that read.
+        yield* harness.provider.snapshot.refreshUsage!();
         expect(yield* Ref.get(reads)).toBe(1);
         yield* Ref.set(usage, {
           checkedAt: "2026-10-09T12:01:00.000Z",

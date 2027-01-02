@@ -14,9 +14,11 @@ import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Settings from "../serverSettings.ts";
+import * as Analytics from "../telemetry/AnalyticsService.ts";
 import { providerDimensions } from "../telemetry/ProviderDimensions.ts";
 import {
   FEEDBACK_AWAITING_APPROVAL_NOTE,
+  FEEDBACK_AWAITING_APPROVAL_TELEMETRY_OFF_NOTE,
   type FeedbackAwaitingApproval,
   type FeedbackInput,
   type FeedbackLimitError,
@@ -81,6 +83,7 @@ const make = Effect.fn("FeedbackService.make")(function* (
   const projects = yield* Projects.ProjectService;
   const providers = yield* Providers.ProviderRegistry;
   const settings = yield* Settings.ServerSettingsService;
+  const analytics = yield* Analytics.AnalyticsService;
   const random = yield* SecureRandom.SecureRandom;
   const store = yield* Store.FeedbackStore;
   const failures = yield* ToolFailures.ToolFailures;
@@ -206,7 +209,13 @@ const make = Effect.fn("FeedbackService.make")(function* (
       preview: { ...fields, trace: traces.outline },
       conversationTrace: traces.conversation.textTurns > 0 ? traces.conversation : null,
     });
-    return { status: "awaiting_approval", note: FEEDBACK_AWAITING_APPROVAL_NOTE } as const;
+    const telemetryOff = (yield* analytics.sendingTier) === "off";
+    return {
+      status: "awaiting_approval",
+      note: telemetryOff
+        ? FEEDBACK_AWAITING_APPROVAL_TELEMETRY_OFF_NOTE
+        : FEEDBACK_AWAITING_APPROVAL_NOTE,
+    } as const;
   });
 
   return FeedbackService.of({ submit });

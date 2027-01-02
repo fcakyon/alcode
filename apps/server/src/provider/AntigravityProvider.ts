@@ -408,8 +408,8 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   // One read at a time; sign-in, sign-out and revoked access interrupt it, so no stale read lands.
   const usageRead = yield* FiberHandle.make<Fiber.Fiber<void, never>, never>();
   const republish = yield* Deferred.make<Effect.Effect<ServerProvider>>();
-  const applyUsageLimits = yield* Deferred.make<ManagedServerProvider["applyUsageLimits"]>();
-  const publishUsage = Deferred.await(republish).pipe(
+  const managedProvider = yield* Deferred.make<ManagedServerProvider>();
+  const republishUsage = Deferred.await(republish).pipe(
     Effect.flatten,
     Effect.provideService(PublishingUsage, true),
   );
@@ -484,13 +484,31 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             }
           }),
         ),
-        // Enrichment preserves published limits, so a health check publishes them.
-        Effect.andThen(publishUsage.pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope))),
+        Effect.andThen(publishUsage),
+        // A health check publishes the limits of a new account together with its address.
+        Effect.andThen(
+          republishUsage.pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope)),
+        ),
       ),
       // Store the fiber before it runs, so a sign-out during the read can interrupt it.
       { onlyIfMissing: true, startImmediately: false },
     );
     return Option.getOrElse(yield* FiberHandle.get(usageRead), () => launched);
+  });
+  // The health check after a read can hang for 90 seconds, so publish the same account's limits now.
+  const publishUsage = Effect.gen(function* () {
+    const { auth, usageLimits } = (yield* SubscriptionRef.get(metadata)).draft;
+    const managed = yield* Deferred.await(managedProvider);
+    const published = yield* managed.getSnapshot;
+    if (usageLimits?.windows.length && auth.email === published.auth.email) {
+      const { checkedAt, windows } = usageLimits;
+      yield* managed.applyUsageLimits({
+        checkedAt,
+        windows,
+        complete: true,
+        keepAuthLabel: true,
+      });
+    }
   });
   const resetUsage = Effect.gen(function* () {
     lastUsageReadAt = undefined;
@@ -509,7 +527,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       const { email: _email, ...auth } = state.draft.auth;
       return [true, { ...state, draft: { ...state.draft, auth, usageLimits: denied } }] as const;
     });
-    if (changed) yield* (yield* Deferred.await(applyUsageLimits))(denied);
+    if (changed) yield* (yield* Deferred.await(managedProvider)).applyUsageLimits(denied);
   });
   const checkProvider = Effect.fn("checkAntigravityProvider")(function* () {
     if (!settings.enabled) return yield* getSnapshot;
@@ -703,7 +721,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       ),
   });
   yield* Deferred.succeed(republish, managed.refresh);
-  yield* Deferred.succeed(applyUsageLimits, managed.applyUsageLimits);
+  yield* Deferred.succeed(managedProvider, managed);
 
   const onSessionStarted = Effect.fn("AntigravityProvider.onSessionStarted")(function* (
     started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
@@ -798,7 +816,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           Effect.gen(function* () {
             pendingAccountClears += 1;
             const modes = yield* storeSession;
-            yield* Effect.interruptible(publishUsage.pipe(Effect.ignoreCause({ log: true }))).pipe(
+            yield* Effect.interruptible(
+              republishUsage.pipe(Effect.ignoreCause({ log: true })),
+            ).pipe(
               Effect.ensuring(Effect.sync(() => void (pendingAccountClears -= 1))),
               Effect.andThen(SubscriptionRef.get(metadata)),
               Effect.flatMap((state) =>
@@ -902,7 +922,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     ]);
     yield* rememberRuntimeModes(previousModes, RUNTIME_MODES_WITHOUT_AUTO);
     // Enrichment keeps published limits, so only a health check removes the old account's.
-    yield* publishUsage.pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
+    yield* republishUsage.pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
     discoveredSkills.clear();
     workspaceCommands.clear();
     thinkingLevels.clear();
@@ -946,7 +966,15 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   return {
     snapshot: {
       ...managed,
-      getSnapshot,
+      // The registry applies snapshots by arrival. A reading returned before the stream publishes
+      // it would be replaced by the older one on the next session update.
+      getSnapshot: Effect.zipWith(getSnapshot, managed.getSnapshot, (current, published) =>
+        current.usageLimits?.windows.length &&
+        published.usageLimits?.windows.length &&
+        current.auth.email === published.auth.email
+          ? { ...current, usageLimits: published.usageLimits }
+          : current,
+      ),
       // A revoked grant clears limits without a health check, which can hang. Each read launches
       // agy, so only a user's refresh skips the interval, and it joins a read already running.
       refreshUsage: Effect.fn("AntigravityProvider.requestUsage")(function* ({
@@ -976,7 +1004,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           return { ...state, draft };
         }),
       ),
-      Effect.andThen(publishUsage),
+      Effect.andThen(republishUsage),
       Effect.asVoid,
     ),
     onSignedOut: clearAccountMetadata(),

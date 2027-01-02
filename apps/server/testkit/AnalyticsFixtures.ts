@@ -10,6 +10,7 @@ export const makeTestAnalytics = (
 ) =>
   AnalyticsService.of({
     status: Effect.succeed({ effectiveTier: "minimal", configuredTier: "minimal" }),
+    sendingTier: Effect.succeed("minimal"),
     statusChanges: Stream.empty,
     setTier: () => Effect.die("Unexpected telemetry change"),
     record,

@@ -153,6 +153,8 @@ export class AnalyticsService extends Context.Service<
   {
     /** This host's tier and any lock or pause. */
     readonly status: Effect.Effect<ServerTelemetryStatus>;
+    /** The tier events leave this host at: off when no analytics host and key are set. */
+    readonly sendingTier: Effect.Effect<TelemetryTier>;
     /** Emits the status now and after each change, for clients that show it. */
     readonly statusChanges: Stream.Stream<ServerTelemetryStatus>;
 
@@ -678,6 +680,7 @@ export const make = Effect.gen(function* () {
   );
 
   return AnalyticsService.of({
+    sendingTier,
     status: syncStatus,
     statusChanges: SubscriptionRef.changes(statusRef),
     record,
