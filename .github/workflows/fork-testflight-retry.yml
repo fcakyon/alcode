@@ -1,0 +1,36 @@
+name: Fork TestFlight Retry
+
+# GitHub drops a job after about 15 minutes when no Mac is free. Nothing was built or uploaded, so
+# the whole run can start again. Real build failures and runs someone cancelled are left alone.
+on:
+  workflow_run:
+    workflows: [Mobile Nitro CD]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Retry without a Mac
+    if: >-
+      github.repository == 'fcakyon/alcode' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Rerun when no Mac started the iOS job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          waited="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq 'any(.jobs[]; .name == "iOS TestFlight" and .conclusion == "cancelled" and .steps == [])')"
+          if [ "$waited" = true ]; then
+            gh run rerun "$RUN_ID"
+            echo "No Mac was free on attempt $ATTEMPT of 3, so the run starts again." >> "$GITHUB_STEP_SUMMARY"
+          fi
